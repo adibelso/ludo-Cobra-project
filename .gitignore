@@ -1,0 +1,22 @@
+# Build output
+target/
+out/
+bin/
+*.class
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Eclipse / VS Code
+.classpath
+.project
+.settings/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local runtime data (created by the app)
+/data/
