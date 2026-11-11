@@ -58,9 +58,11 @@ public class Game {
         return players.get(currentPlayerIndex);
     }
 
+    /**
+     * @return the last roll of the current turn, or null if nothing was rolled yet
+     */
     public DiceRoll getCurrentRoll() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return currentRoll;
     }
 
     /**
@@ -77,8 +79,66 @@ public class Game {
         return players;
     }
 
+    /**
+     * Passes the turn to the next player in the fixed entry order, skipping players who have
+     * finished (SRS FR-TRN-01). Resets the consecutive-sixes counter and any pending extra roll,
+     * and waits for the new player's roll.
+     */
     public void advanceToNextPlayer() {
-        // TODO: implement
+        consecutiveSixes = 0;
+        pendingExtraRoll = false;
+        currentRoll = null;
+        turnStatus = TurnStatus.AWAITING_ROLL;
+        for (int step = 1; step <= players.size(); step++) {
+            int candidate = (currentPlayerIndex + step) % players.size();
+            if (!finishingOrder.contains(players.get(candidate))) {
+                currentPlayerIndex = candidate;
+                return;
+            }
+        }
+    }
+
+    /**
+     * Records a new roll of the current player (SRS FR-TRN-05, FR-TRN-06).
+     * S = 6 grants an extra roll after this roll is resolved; the third S = 6 in a row is
+     * cancelled without any move and the turn passes immediately.
+     *
+     * @param roll the new roll
+     * @return true if the roll is usable; false if it was cancelled and the turn already passed
+     */
+    boolean registerRoll(DiceRoll roll) {
+        currentRoll = roll;
+        if (!roll.isSix()) {
+            pendingExtraRoll = false;
+            return true;
+        }
+        consecutiveSixes++;
+        if (consecutiveSixes >= GameRulesConfig.MAX_CONSECUTIVE_SIXES) {
+            advanceToNextPlayer();
+            return false;
+        }
+        pendingExtraRoll = true;
+        return true;
+    }
+
+    /**
+     * Ends the current roll's step (SRS FR-TRN-04, FR-TRN-05): the same player rolls again if an
+     * extra roll is due (S = 6, even without a legal move); otherwise the turn passes.
+     */
+    void endTurnStep() {
+        if (pendingExtraRoll) {
+            pendingExtraRoll = false;
+            turnStatus = TurnStatus.AWAITING_ROLL;
+        } else {
+            advanceToNextPlayer();
+        }
+    }
+
+    /**
+     * @param turnStatus the new step of the current turn
+     */
+    void setTurnStatus(TurnStatus turnStatus) {
+        this.turnStatus = turnStatus;
     }
 
     public void completePlayer(Player player) {
