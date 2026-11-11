@@ -1,6 +1,8 @@
 package Model;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Facade over the game: starts games, rolls dice, legal moves, executes moves, questions, surprises, end of game.
@@ -14,9 +16,11 @@ public class GameManager {
     private Question pendingQuestion;
     private Piece pendingPiece;
 
+    /**
+     * @return the running game, or null if no game was started
+     */
     public Game getActiveGame() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return activeGame;
     }
 
     public Question getPendingQuestion() {
@@ -29,9 +33,29 @@ public class GameManager {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * Starts a new game (FR-SET-04): builds the board for the chosen difficulty and creates the
+     * players in the order they were entered, each with four pieces in the castle; Player 1 starts
+     * and the elapsed time is 0.
+     *
+     * @param settings validated setup choices
+     * @return the new active game
+     * @throws IllegalArgumentException if the settings are missing or invalid
+     */
     public Game startGame(GameSetting settings) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        if (settings == null || !settings.validate()) {
+            throw new IllegalArgumentException("Invalid game settings");
+        }
+        DifficultyConfig config = DifficultyConfig.forDifficulty(settings.getDifficulty());
+        Board board = new BoardFactory().createBoard(config);
+        List<Player> players = new ArrayList<>();
+        for (Map.Entry<PlayerColor, String> entry : settings.getPlayerNamesByColor().entrySet()) {
+            players.add(new Player(entry.getValue(), entry.getKey()));
+        }
+        activeGame = new Game(config, board, players);
+        pendingQuestion = null;
+        pendingPiece = null;
+        return activeGame;
     }
 
     public DiceRoll rollDice() {

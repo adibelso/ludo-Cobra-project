@@ -1,6 +1,8 @@
 package Model;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * State of one running game: players, board, current roll, turn status, timer and finishing order.
@@ -23,9 +25,37 @@ public class Game {
     private long elapsedSeconds;
     private List<Player> finishingOrder;
 
+    /**
+     * Creates a new game in its initial state (FR-SET-04): elapsed time 0, first entered player to roll.
+     *
+     * @param config  difficulty parameters
+     * @param board   the generated board
+     * @param players players in turn order (order in which they were entered)
+     */
+    public Game(DifficultyConfig config, Board board, List<Player> players) {
+        if (players == null || players.isEmpty()) {
+            throw new IllegalArgumentException("A game needs at least one player");
+        }
+        this.gameId = UUID.randomUUID().toString();
+        this.config = config;
+        this.board = board;
+        this.players = List.copyOf(players);
+        this.questionDeck = null; // questions start in Iteration 2
+        this.currentPlayerIndex = 0;
+        this.consecutiveSixes = 0;
+        this.pendingExtraRoll = false;
+        this.currentRoll = null;
+        this.turnStatus = TurnStatus.AWAITING_ROLL;
+        this.status = GameStatus.ACTIVE;
+        this.elapsedSeconds = 0;
+        this.finishingOrder = new ArrayList<>();
+    }
+
+    /**
+     * @return the player whose turn it is
+     */
     public Player getCurrentPlayer() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return players.get(currentPlayerIndex);
     }
 
     public DiceRoll getCurrentRoll() {
@@ -33,14 +63,18 @@ public class Game {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * @return the board of this game
+     */
     public Board getBoard() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return board;
     }
 
+    /**
+     * @return read-only list of players in turn order
+     */
     public List<Player> getPlayers() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return players;
     }
 
     public void advanceToNextPlayer() {
@@ -61,19 +95,25 @@ public class Game {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * @return the difficulty of this game
+     */
     public Difficulty getDifficulty() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return config.getDifficulty();
     }
 
+    /**
+     * @return the current step of the turn
+     */
     public TurnStatus getTurnStatus() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return turnStatus;
     }
 
+    /**
+     * @return the lifecycle status of the game
+     */
     public GameStatus getStatus() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return status;
     }
 
     public void tick() {

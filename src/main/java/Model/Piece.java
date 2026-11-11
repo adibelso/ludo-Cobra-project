@@ -10,14 +10,31 @@ public class Piece {
     private int number;
     private int pathIndex;
 
-    public int getPathIndex() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+    /** pathIndex of a piece that is in its castle. */
+    public static final int CASTLE_INDEX = -1;
+
+    /**
+     * Creates a piece in its castle (FR-SET-04).
+     *
+     * @param number piece number within its player, starting at 1
+     */
+    public Piece(int number) {
+        this.number = number;
+        this.pathIndex = CASTLE_INDEX;
     }
 
+    /**
+     * @return index on the owner's route, or {@link #CASTLE_INDEX} when in the castle
+     */
+    public int getPathIndex() {
+        return pathIndex;
+    }
+
+    /**
+     * @return true if the piece is in its castle
+     */
     public boolean isInCastle() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return pathIndex == CASTLE_INDEX;
     }
 
     public boolean isFinished(Board board, PlayerColor color) {

@@ -7,6 +7,17 @@ package Model;
  * Generated from the class diagram (docs/ClassDiagram_COBRA.drawio); keep both in sync.</p>
  */
 public class RegularSquare extends Square {
+    /**
+     * Creates a regular square.
+     *
+     * @param id     unique square id on the board
+     * @param row    grid row
+     * @param column grid column
+     */
+    public RegularSquare(int id, int row, int column) {
+        super(id, row, column);
+    }
+
     @Override
     public boolean isProtected() {
         // TODO: implement

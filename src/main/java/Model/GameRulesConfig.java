@@ -9,6 +9,9 @@ import java.util.Map;
  * Generated from the class diagram (docs/ClassDiagram_COBRA.drawio); keep both in sync.</p>
  */
 public class GameRulesConfig {
+    /** Number of pieces each player has (SRS FR-SET-04). */
+    public static final int PIECES_PER_PLAYER = 4;
+
     private Map<Difficulty, Integer> questionSteps;
     private Map<SurpriseType, Integer> surpriseWeights;
 

@@ -1,7 +1,10 @@
 package Model;
 
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * Squares and per-colour routes; movement, blocking and capture on the board.
@@ -13,6 +16,37 @@ public class Board {
     private DifficultyConfig config;
     private Map<Integer, Square> squaresById;
     private Map<PlayerColor, List<Integer>> routes;
+
+    /**
+     * Creates a board from squares and per-colour routes (used by {@link BoardFactory}).
+     *
+     * @param config       difficulty parameters of this board
+     * @param squaresById  all squares keyed by id
+     * @param routes       ordered square ids each colour walks, from its start square to its final home square
+     */
+    public Board(DifficultyConfig config, Map<Integer, Square> squaresById,
+                 Map<PlayerColor, List<Integer>> routes) {
+        this.config = config;
+        this.squaresById = new TreeMap<>(squaresById);
+        Map<PlayerColor, List<Integer>> routesCopy = new EnumMap<>(PlayerColor.class);
+        for (Map.Entry<PlayerColor, List<Integer>> entry : routes.entrySet()) {
+            routesCopy.put(entry.getKey(), List.copyOf(entry.getValue()));
+        }
+        this.routes = Collections.unmodifiableMap(routesCopy);
+    }
+
+    /**
+     * Replaces the square that has the same id (used by {@link BoardFactory} to place random squares).
+     *
+     * @param square the new square
+     * @throws IllegalArgumentException if no square with that id exists
+     */
+    void replaceSquare(Square square) {
+        if (!squaresById.containsKey(square.getId())) {
+            throw new IllegalArgumentException("No square with id " + square.getId());
+        }
+        squaresById.put(square.getId(), square);
+    }
 
     public Square getSquare(int id) {
         // TODO: implement
