@@ -35,6 +35,13 @@ public class DiceRoll {
         return stepsResult == GameRulesConfig.EXTRA_ROLL_FACE;
     }
 
+    /**
+     * @return result S of the steps die (home-path pieces move by S, SRS FR-MOV-03)
+     */
+    public int getStepsResult() {
+        return stepsResult;
+    }
+
     public int getMovementValue() {
         // TODO: implement
         throw new UnsupportedOperationException("Not implemented yet");

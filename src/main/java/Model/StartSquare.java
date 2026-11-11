@@ -27,9 +27,13 @@ public class StartSquare extends Square {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * Capture protection of this square (SRS FR-CAP-02): its owner's start square is protected.
+     *
+     * @return true
+     */
     @Override
     public boolean isProtected() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return true;
     }
 }

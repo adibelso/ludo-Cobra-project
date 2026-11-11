@@ -25,10 +25,14 @@ public class HomeSquare extends Square {
         this.finalSquare = finalSquare;
     }
 
+    /**
+     * Capture protection of this square (SRS FR-CAP-02): home-column squares are protected and admit only their owner's pieces.
+     *
+     * @return true
+     */
     @Override
     public boolean isProtected() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return true;
     }
 
     public PlayerColor getOwnerColor() {

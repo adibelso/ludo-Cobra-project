@@ -117,8 +117,11 @@ public class GameManager {
     }
 
     /**
-     * Executes the chosen move and completes the turn step (SRS FR-TRN-04, FR-TRN-05):
-     * exactly one move per roll; after it the same player rolls again only if S = 6.
+     * Executes the chosen move and completes the turn step (SRS FR-TRN-04, FR-TRN-05, FR-MOV-03,
+     * FR-CAP-01, FR-END-01, FR-END-02): exactly one move per roll, with capture handled by the board.
+     * If the player now has all pieces home they get the next finishing rank and the turn passes
+     * (even after S = 6); if only one unfinished player remains the game is FINISHED. Otherwise the
+     * same player rolls again only if S = 6. The timer is not stopped here.
      *
      * @param move a move from {@link #getLegalMoves()}
      * @throws IllegalArgumentException if move is null
@@ -131,7 +134,14 @@ public class GameManager {
         Game game = requireTurnStatus(TurnStatus.AWAITING_MOVE);
         game.setTurnStatus(TurnStatus.RESOLVING);
         game.getBoard().applyMove(game, move);
-        // TODO session 3 (FR-MOV-03/04, FR-CAP-01/02, FR-END-01): landing, capture, completion.
+        Player player = game.getCurrentPlayer();
+        if (player.hasFinished(game.getBoard())) {
+            game.completePlayer(player);
+            if (!checkGameEnd()) {
+                game.advanceToNextPlayer();
+            }
+            return;
+        }
         nextTurn();
     }
 
@@ -163,9 +173,14 @@ public class GameManager {
         activeGame.endTurnStep();
     }
 
+    /**
+     * Checks whether the game has ended (SRS FR-END-02): only one unfinished player remained,
+     * who has received the last rank.
+     *
+     * @return true if the active game is FINISHED; false if it is still running or no game exists
+     */
     public boolean checkGameEnd() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return activeGame != null && activeGame.isFinished();
     }
 
     public GameRecord finishGame() {

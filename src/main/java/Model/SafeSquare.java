@@ -18,9 +18,13 @@ public class SafeSquare extends Square {
         super(id, row, column);
     }
 
+    /**
+     * Capture protection of this square (SRS FR-CAP-02): safe squares are protected.
+     *
+     * @return true
+     */
     @Override
     public boolean isProtected() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return true;
     }
 }

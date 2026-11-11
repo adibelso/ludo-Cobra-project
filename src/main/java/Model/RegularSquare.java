@@ -18,9 +18,13 @@ public class RegularSquare extends Square {
         super(id, row, column);
     }
 
+    /**
+     * Capture protection of this square (SRS FR-CAP-02): regular squares are not protected.
+     *
+     * @return false
+     */
     @Override
     public boolean isProtected() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return false;
     }
 }

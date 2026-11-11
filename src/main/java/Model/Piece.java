@@ -37,26 +37,63 @@ public class Piece {
         return pathIndex == CASTLE_INDEX;
     }
 
+    /**
+     * A piece is finished when it stands on the final square of its route (SRS FR-END-01).
+     *
+     * @param board the game board
+     * @param color the owner's colour
+     * @return true if the piece reached its final home square
+     */
     public boolean isFinished(Board board, PlayerColor color) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return pathIndex == board.getRoute(color).size() - 1;
     }
 
+    /**
+     * @param board the game board
+     * @param color the owner's colour
+     * @return the square the piece stands on, or null if it is in the castle
+     */
     public Square getCurrentSquare(Board board, PlayerColor color) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        if (isInCastle()) {
+            return null;
+        }
+        return board.getSquareAt(color, pathIndex);
     }
 
+    /**
+     * Places the piece on a route index (SRS FR-MOV-03).
+     *
+     * @param index new index on the owner's route
+     * @throws IllegalArgumentException if index is below {@link #CASTLE_INDEX}
+     */
     public void moveTo(int index) {
-        // TODO: implement
+        if (index < CASTLE_INDEX) {
+            throw new IllegalArgumentException("Invalid route index " + index);
+        }
+        this.pathIndex = index;
     }
 
+    /**
+     * Sends the piece back to its castle (captured, SRS FR-CAP-01).
+     */
     public void returnToCastle() {
-        // TODO: implement
+        this.pathIndex = CASTLE_INDEX;
     }
 
+    /**
+     * Derives where the piece is from its route index.
+     *
+     * @param board the game board
+     * @param color the owner's colour
+     * @return CASTLE, SHARED_TRACK, HOME_PATH or FINISHED
+     */
     public PieceStatus getStatus(Board board, PlayerColor color) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        if (isInCastle()) {
+            return PieceStatus.CASTLE;
+        }
+        if (isFinished(board, color)) {
+            return PieceStatus.FINISHED;
+        }
+        return board.isHomePath(color, pathIndex) ? PieceStatus.HOME_PATH : PieceStatus.SHARED_TRACK;
     }
 }

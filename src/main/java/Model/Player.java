@@ -67,9 +67,19 @@ public class Player {
         return inCastle;
     }
 
+    /**
+     * A player has finished when all of their pieces reached the final home square (SRS FR-END-01).
+     *
+     * @param board the game board
+     * @return true if every piece is finished
+     */
     public boolean hasFinished(Board board) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        for (Piece piece : pieces) {
+            if (!piece.isFinished(board, color)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public void markSkipNextTurn() {

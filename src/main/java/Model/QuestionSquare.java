@@ -27,9 +27,13 @@ public class QuestionSquare extends Square {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * Capture protection of this square (SRS FR-CAP-02): question squares are not protected.
+     *
+     * @return false
+     */
     @Override
     public boolean isProtected() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return false;
     }
 }

@@ -27,9 +27,13 @@ public class ArrowSquare extends Square {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * Capture protection of this square (SRS FR-CAP-02): arrow squares act as regular, unprotected squares.
+     *
+     * @return false
+     */
     @Override
     public boolean isProtected() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return false;
     }
 }

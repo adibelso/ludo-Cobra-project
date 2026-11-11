@@ -141,18 +141,51 @@ public class Game {
         this.turnStatus = turnStatus;
     }
 
+    /**
+     * Records that a player brought all pieces home (SRS FR-END-01, FR-END-02): the player gets the
+     * next finishing rank and is skipped in later turns. When only one unfinished player remains,
+     * that player gets the last rank and the game is FINISHED. The timer is not stopped here.
+     *
+     * @param player the player who has just finished
+     * @throws IllegalArgumentException if the player is not part of this game
+     */
     public void completePlayer(Player player) {
-        // TODO: implement
+        if (!players.contains(player)) {
+            throw new IllegalArgumentException("Player is not part of this game");
+        }
+        if (!finishingOrder.contains(player)) {
+            finishingOrder.add(player);
+        }
+        List<Player> unfinished = getUnfinishedPlayers();
+        if (unfinished.size() <= 1) {
+            finishingOrder.addAll(unfinished);
+            status = GameStatus.FINISHED;
+        }
     }
 
+    /**
+     * @return true if the game ended because only one unfinished player remained (SRS FR-END-02)
+     */
     public boolean isFinished() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return status == GameStatus.FINISHED;
     }
 
+    /**
+     * @return read-only finishing order; index 0 is rank 1 (SRS FR-END-01, FR-END-02)
+     */
     public List<Player> getFinishingOrder() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return List.copyOf(finishingOrder);
+    }
+
+    /** Players who have not finished yet, in turn order. */
+    private List<Player> getUnfinishedPlayers() {
+        List<Player> unfinished = new ArrayList<>();
+        for (Player player : players) {
+            if (!finishingOrder.contains(player)) {
+                unfinished.add(player);
+            }
+        }
+        return unfinished;
     }
 
     /**
