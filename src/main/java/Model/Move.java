@@ -37,27 +37,22 @@ public class Move {
     }
 
     public Piece getPiece() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return piece;
     }
 
     public int getDestinationIndex() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return destinationIndex;
     }
 
     public List<Square> getPath() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return path;
     }
 
     public boolean isCastleExit() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return castleExit;
     }
 
     public boolean isPartial() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return partial;
     }
 }
