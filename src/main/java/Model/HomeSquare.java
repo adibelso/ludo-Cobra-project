@@ -35,13 +35,12 @@ public class HomeSquare extends Square {
         return true;
     }
 
+    
     public PlayerColor getOwnerColor() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return ownerColor;
     }
 
     public boolean isFinalSquare() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return finalSquare;
     }
 }
