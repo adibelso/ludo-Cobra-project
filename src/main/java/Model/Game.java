@@ -1,6 +1,8 @@
 package Model;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * State of one running game: players, board, current roll, turn status, timer and finishing order.
@@ -23,57 +25,188 @@ public class Game {
     private long elapsedSeconds;
     private List<Player> finishingOrder;
 
+    /**
+     * Creates a new game in its initial state (FR-SET-04): elapsed time 0, first entered player to roll.
+     *
+     * @param config  difficulty parameters
+     * @param board   the generated board
+     * @param players players in turn order (order in which they were entered)
+     */
+    public Game(DifficultyConfig config, Board board, List<Player> players) {
+        if (players == null || players.isEmpty()) {
+            throw new IllegalArgumentException("A game needs at least one player");
+        }
+        this.gameId = UUID.randomUUID().toString();
+        this.config = config;
+        this.board = board;
+        this.players = List.copyOf(players);
+        this.questionDeck = null; // questions start in Iteration 2
+        this.currentPlayerIndex = 0;
+        this.consecutiveSixes = 0;
+        this.pendingExtraRoll = false;
+        this.currentRoll = null;
+        this.turnStatus = TurnStatus.AWAITING_ROLL;
+        this.status = GameStatus.ACTIVE;
+        this.elapsedSeconds = 0;
+        this.finishingOrder = new ArrayList<>();
+    }
+
+    /**
+     * @return the player whose turn it is
+     */
     public Player getCurrentPlayer() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return players.get(currentPlayerIndex);
     }
 
+    /**
+     * @return the last roll of the current turn, or null if nothing was rolled yet
+     */
     public DiceRoll getCurrentRoll() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return currentRoll;
     }
 
+    /**
+     * @return the board of this game
+     */
     public Board getBoard() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return board;
     }
 
+    /**
+     * @return read-only list of players in turn order
+     */
     public List<Player> getPlayers() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return players;
     }
 
+    /**
+     * Passes the turn to the next player in the fixed entry order, skipping players who have
+     * finished (SRS FR-TRN-01). Resets the consecutive-sixes counter and any pending extra roll,
+     * and waits for the new player's roll.
+     */
     public void advanceToNextPlayer() {
-        // TODO: implement
+        consecutiveSixes = 0;
+        pendingExtraRoll = false;
+        currentRoll = null;
+        turnStatus = TurnStatus.AWAITING_ROLL;
+        for (int step = 1; step <= players.size(); step++) {
+            int candidate = (currentPlayerIndex + step) % players.size();
+            if (!finishingOrder.contains(players.get(candidate))) {
+                currentPlayerIndex = candidate;
+                return;
+            }
+        }
     }
 
+    /**
+     * Records a new roll of the current player (SRS FR-TRN-05, FR-TRN-06).
+     * S = 6 grants an extra roll after this roll is resolved; the third S = 6 in a row is
+     * cancelled without any move and the turn passes immediately.
+     *
+     * @param roll the new roll
+     * @return true if the roll is usable; false if it was cancelled and the turn already passed
+     */
+    boolean registerRoll(DiceRoll roll) {
+        currentRoll = roll;
+        if (!roll.isSix()) {
+            pendingExtraRoll = false;
+            return true;
+        }
+        consecutiveSixes++;
+        if (consecutiveSixes >= GameRulesConfig.MAX_CONSECUTIVE_SIXES) {
+            advanceToNextPlayer();
+            return false;
+        }
+        pendingExtraRoll = true;
+        return true;
+    }
+
+    /**
+     * Ends the current roll's step (SRS FR-TRN-04, FR-TRN-05): the same player rolls again if an
+     * extra roll is due (S = 6, even without a legal move); otherwise the turn passes.
+     */
+    void endTurnStep() {
+        if (pendingExtraRoll) {
+            pendingExtraRoll = false;
+            turnStatus = TurnStatus.AWAITING_ROLL;
+        } else {
+            advanceToNextPlayer();
+        }
+    }
+
+    /**
+     * @param turnStatus the new step of the current turn
+     */
+    void setTurnStatus(TurnStatus turnStatus) {
+        this.turnStatus = turnStatus;
+    }
+
+    /**
+     * Records that a player brought all pieces home (SRS FR-END-01, FR-END-02): the player gets the
+     * next finishing rank and is skipped in later turns. When only one unfinished player remains,
+     * that player gets the last rank and the game is FINISHED. The timer is not stopped here.
+     *
+     * @param player the player who has just finished
+     * @throws IllegalArgumentException if the player is not part of this game
+     */
     public void completePlayer(Player player) {
-        // TODO: implement
+        if (!players.contains(player)) {
+            throw new IllegalArgumentException("Player is not part of this game");
+        }
+        if (!finishingOrder.contains(player)) {
+            finishingOrder.add(player);
+        }
+        List<Player> unfinished = getUnfinishedPlayers();
+        if (unfinished.size() <= 1) {
+            finishingOrder.addAll(unfinished);
+            status = GameStatus.FINISHED;
+        }
     }
 
+    /**
+     * @return true if the game ended because only one unfinished player remained (SRS FR-END-02)
+     */
     public boolean isFinished() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return status == GameStatus.FINISHED;
     }
 
+    /**
+     * @return read-only finishing order; index 0 is rank 1 (SRS FR-END-01, FR-END-02)
+     */
     public List<Player> getFinishingOrder() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return List.copyOf(finishingOrder);
     }
 
+    /** Players who have not finished yet, in turn order. */
+    private List<Player> getUnfinishedPlayers() {
+        List<Player> unfinished = new ArrayList<>();
+        for (Player player : players) {
+            if (!finishingOrder.contains(player)) {
+                unfinished.add(player);
+            }
+        }
+        return unfinished;
+    }
+
+    /**
+     * @return the difficulty of this game
+     */
     public Difficulty getDifficulty() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return config.getDifficulty();
     }
 
+    /**
+     * @return the current step of the turn
+     */
     public TurnStatus getTurnStatus() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return turnStatus;
     }
 
+    /**
+     * @return the lifecycle status of the game
+     */
     public GameStatus getStatus() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return status;
     }
 
     public void tick() {
