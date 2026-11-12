@@ -49,24 +49,47 @@ public class Board {
         squaresById.put(square.getId(), square);
     }
 
+    
+    /**
+     * Returns a square by its unique ID.
+     */
     public Square getSquare(int id) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return squaresById.get(id);
     }
 
+    /**
+     * Returns all squares on the board.
+     */
     public List<Square> getAllSquares() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return List.copyOf(squaresById.values());
     }
 
+    /**
+     * Returns the ordered route for a player colour.
+     */
     public List<Integer> getRoute(PlayerColor color) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        List<Integer> route = routes.get(color);
+
+        if (route == null) {
+            throw new IllegalArgumentException(
+                    "No route found for colour: " + color);
+        }
+
+        return List.copyOf(route);
     }
 
+    /**
+     * Returns the square at a specific position on a player's route.
+     */
     public Square getSquareAt(PlayerColor color, int index) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        List<Integer> route = getRoute(color);
+
+        if (index < 0 || index >= route.size()) {
+            return null;
+        }
+
+        int squareId = route.get(index);
+        return getSquare(squareId);
     }
 
     /**
@@ -78,6 +101,7 @@ public class Board {
      * @param index current route index ({@link Piece#CASTLE_INDEX} gives the start square)
      * @return the next square, or null if index is the final square of the route
      */
+
     public Square getNextSquare(PlayerColor color, int index) {
         int next = index + 1;
         if (index < Piece.CASTLE_INDEX || next >= getRoute(color).size()) {
@@ -106,17 +130,36 @@ public class Board {
      * @throws IllegalArgumentException if game or roll is null
      */
     public List<Move> getLegalMoves(Game game, DiceRoll roll) {
+
         if (game == null || roll == null) {
-            throw new IllegalArgumentException("Game and roll are required");
+            throw new IllegalArgumentException(
+                    "Game and roll are required");
         }
+
         Player player = game.getCurrentPlayer();
         List<Move> moves = new ArrayList<>();
+
+        boolean fullMoveExists = false;
+
         for (Piece piece : player.getPieces()) {
-            Move move = buildCandidateMove(game, piece, player.getColor(), roll);
+
+            Move move = buildCandidateMove(
+                    game, piece, player.getColor(), roll);
+
             if (move != null) {
                 moves.add(move);
+
+                if (!move.isPartial()) {
+                    fullMoveExists = true;
+                }
             }
         }
+
+        // Full legal moves take priority over partial moves.
+        if (fullMoveExists) {
+            moves.removeIf(Move::isPartial);
+        }
+
         return moves;
     }
 
@@ -163,10 +206,46 @@ public class Board {
         // TODO: implement
     }
 
-    private boolean isBlocked(Game game, Piece mover, PlayerColor color, int index) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+    
+    private boolean isBlocked(
+            Game game, Piece mover, PlayerColor color, int index) {
+
+        Square target = getSquareAt(color, index);
+
+        if (target == null) {
+            return false;
+        }
+
+        for (Player opponent : game.getPlayers()) {
+            if (opponent.getColor() == color) {
+                continue;
+            }
+
+            int count = 0;
+
+            for (Piece piece : opponent.getPieces()) {
+                if (piece.isInCastle()
+                        || piece.isFinished(this, opponent.getColor())) {
+                    continue;
+                }
+
+                Square occupied = getSquareAt(
+                        opponent.getColor(), piece.getPathIndex());
+
+                if (occupied != null
+                        && occupied.getId() == target.getId()) {
+                    count++;
+                }
+
+                if (count >= 2) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
+
 
     /** Captures a single opponent piece on the mover's square unless the square is protected (FR-CAP-01/02). */
     private void captureOpponents(Game game, Piece mover, PlayerColor color) {
@@ -231,26 +310,92 @@ public class Board {
     }
 
     /** Move that takes a piece out of its castle, or null if not allowed. */
-    private Move castleExitMove(Game game, Piece piece, PlayerColor color, DiceRoll roll) {
-        // TODO Alina (FR-MOV-01): castle exit rule.
-        throw new UnsupportedOperationException("FR-MOV-01 not implemented yet (Alina)");
+    private Move castleExitMove(
+            Game game, Piece piece, PlayerColor color, DiceRoll roll) {
+
+        // Only pieces in the castle can exit.
+        if (!piece.isInCastle()) {
+            return null;
+        }
+
+        // A 6 on the steps die is required.
+        if (roll.getStepsResult() != 6) {
+            return null;
+        }
+
+        // The piece enters its own start square.
+        Square start = getSquareAt(color, 0);
+
+        // Exit is forbidden if an opponent's double block is there.
+        if (start == null || isBlocked(game, piece, color, 0)) {
+            return null;
+        }
+
+        return new Move(
+                piece,
+                Piece.CASTLE_INDEX,
+                0,
+                List.of(start),
+                true,
+                false
+        );
     }
+
 
     /** True if the piece is finished and must not be offered a move. */
-    private boolean isExcludedAsFinished(Piece piece, PlayerColor color) {
-        // TODO Alina (FR-MOV-06): finished pieces.
-        throw new UnsupportedOperationException("FR-MOV-06 not implemented yet (Alina)");
+    private boolean isExcludedAsFinished(
+            Piece piece, PlayerColor color) {
+
+        return piece.isFinished(this, color);
     }
+
 
     /** Called when the target passes the final home square: returns the allowed target index, or null if no move. */
-    private Integer resolveHomeEntry(PlayerColor color, int fromIndex, int targetIndex) {
-        // TODO Alina (FR-MOV-05): exact home entry.
-        throw new UnsupportedOperationException("FR-MOV-05 not implemented yet (Alina)");
+    private Integer resolveHomeEntry(
+            PlayerColor color,
+            int fromIndex,
+            int targetIndex) {
+
+        int finalIndex = getRoute(color).size() - 1;
+
+        if (targetIndex > finalIndex) {
+            return null;
+        }
+
+        return targetIndex;
     }
 
-    /** Returns the furthest reachable index up to targetIndex (smaller = partial move), or null if blocked. */
-    private Integer resolveBlocks(Game game, Piece piece, PlayerColor color, int fromIndex, int targetIndex) {
-        // TODO Alina (FR-CAP-03-06, FR-CAP-09): blocks and partial moves (may use isBlocked).
-        throw new UnsupportedOperationException("FR-CAP-03-06/09 not implemented yet (Alina)");
+    
+    /**
+     * Checks whether a move encounters an opponent's double block.
+     * Returns the full destination if the path is clear,
+     * the square before the block if partial movement is possible,
+     * or null if the block is immediately adjacent.
+     */
+    private Integer resolveBlocks(
+            Game game, Piece piece, PlayerColor color,
+            int fromIndex, int targetIndex) {
+
+        if (targetIndex <= fromIndex) {
+            return null;
+        }
+
+        for (int index = fromIndex + 1; index <= targetIndex; index++) {
+
+            if (isBlocked(game, piece, color, index)) {
+
+                // Cannot move if the block is immediately ahead.
+                if (index == fromIndex + 1) {
+                    return null;
+                }
+
+                // Stop immediately before the block.
+                return index - 1;
+            }
+        }
+
+        // No opponent block encountered.
+        return targetIndex;
     }
+
 }

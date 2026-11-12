@@ -25,19 +25,17 @@ public abstract class Square {
     }
 
     public int getId() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
-    }
+    return id;
+}
 
-    public int getRow() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
-    }
+public int getRow() {
+    return row;
+}
 
-    public int getColumn() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
-    }
+public int getColumn() {
+    return column;
+}
+
 
     public abstract boolean isProtected();
 }

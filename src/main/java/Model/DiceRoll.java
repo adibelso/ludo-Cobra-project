@@ -42,14 +42,21 @@ public class DiceRoll {
         return stepsResult;
     }
 
+    
+    /**
+     * Calculates the movement value according to FR-TRN-03.
+     * Easy: M = S
+     * Medium/Hard: M = S * (N - 1)
+     */
     public int getMovementValue() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+    if (specialResult == null) {
+        return stepsResult;
     }
 
-    /**
-     * @return true if a Boost / UltraBoost die was rolled together with the steps die
-     */
+    return stepsResult * (specialResult - 1);
+    }
+
+
     public boolean isSpecialRoll() {
         return specialResult != null;
     }
