@@ -166,10 +166,12 @@ public class GameManager {
      *
      * @throws IllegalStateException if no game is active
      */
+    
     public void nextTurn() {
-        if (activeGame == null) {
+        if (activeGame == null || activeGame.getStatus() != GameStatus.ACTIVE) {
             throw new IllegalStateException("No active game");
         }
+
         activeGame.endTurnStep();
     }
 
