@@ -47,11 +47,9 @@
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
-                <!-- Set the JavaFX entry point here once it exists, e.g.:
                 <configuration>
                     <mainClass>View.MainApp</mainClass>
                 </configuration>
-                -->
             </plugin>
         </plugins>
     </build>

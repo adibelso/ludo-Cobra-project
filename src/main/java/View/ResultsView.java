@@ -57,7 +57,7 @@ public final class ResultsView {
         historyButton.setDisable(true);
         historyButton.setTooltip(new Tooltip("Game history is coming soon."));
         newGameButton = Ui.button("New Game", "primary", onNewGame);
-        mainMenuButton = Ui.button("Home", "secondary", onMainMenu);
+        mainMenuButton = Ui.button("Main Menu", "secondary", onMainMenu);
 
         FlowPane actions = new FlowPane(10, 10);
         actions.setAlignment(Pos.CENTER_LEFT);

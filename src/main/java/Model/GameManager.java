@@ -190,8 +190,17 @@ public class GameManager {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * Leaves the active game after the player confirmed (SRS FR-NAV-04). The game is marked
+     * ABANDONED and is no longer active, so it can never be saved to history.
+     */
     public void abandonGame() {
-        // TODO: implement
+        if (activeGame != null) {
+            activeGame.abandon();
+        }
+        activeGame = null;
+        pendingQuestion = null;
+        pendingPiece = null;
     }
 
     private Game requireTurnStatus(TurnStatus expected) {
