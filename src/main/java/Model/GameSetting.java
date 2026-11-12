@@ -1,5 +1,7 @@
 package Model;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -10,7 +12,22 @@ import java.util.Map;
  */
 public class GameSetting {
     private Difficulty difficulty;
-    private Map<PlayerColor, String> playerNamesByColor;
+    /** Insertion-ordered: iteration order = order in which players were entered (turn order). */
+    private Map<PlayerColor, String> playerNamesByColor = new LinkedHashMap<>();
+
+    /**
+     * @return the chosen difficulty level
+     */
+    public Difficulty getDifficulty() {
+        return difficulty;
+    }
+
+    /**
+     * @return read-only view of player names by colour, in the order the players were entered
+     */
+    public Map<PlayerColor, String> getPlayerNamesByColor() {
+        return Collections.unmodifiableMap(playerNamesByColor);
+    }
 
     public boolean validate() {
         // TODO: implement
