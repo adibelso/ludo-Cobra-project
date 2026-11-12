@@ -121,7 +121,7 @@ public final class GameSetupView {
         summary.setVisible(false);
 
         HBox actions = new HBox(10,
-            Ui.button("Back", "secondary", onBack),
+            Ui.button("Back to Menu", "secondary", onBack),
             Ui.button("Start game", "primary", onStart));
         actions.setAlignment(Pos.CENTER_RIGHT);
         VBox form = Ui.card(

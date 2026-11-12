@@ -55,7 +55,7 @@ public final class GameView {
     private Runnable onLeave = () -> { };
     private Consumer<Move> onMoveSelected = move -> { };
     private final Button rulesButton = Ui.button("Rules", "secondary", () -> onRules.run());
-    private final Button leaveButton = Ui.button("Leave game", "secondary", () -> onLeave.run());
+    private final Button leaveButton = Ui.button("Back to Menu", "secondary", () -> onLeave.run());
     private Boolean narrowLayout;
 
     public GameView() {

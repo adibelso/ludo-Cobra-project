@@ -209,12 +209,29 @@ public class Game {
         return status;
     }
 
+    /**
+     * Adds one second to the game time while the game is active (SRS FR-BRD-05).
+     * A finished or abandoned game keeps its final time.
+     */
     public void tick() {
-        // TODO: implement
+        if (status == GameStatus.ACTIVE) {
+            elapsedSeconds++;
+        }
     }
 
+    /**
+     * @return elapsed game time as mm:ss; minutes keep counting past 59 (SRS FR-BRD-05)
+     */
     public String getElapsedTime() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return String.format("%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60);
+    }
+
+    /**
+     * Ends an unfinished game without a result (SRS FR-NAV-04). A finished game is left unchanged.
+     */
+    public void abandon() {
+        if (status == GameStatus.ACTIVE) {
+            status = GameStatus.ABANDONED;
+        }
     }
 }
