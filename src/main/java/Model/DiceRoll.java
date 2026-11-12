@@ -7,22 +7,57 @@ package Model;
  * Generated from the class diagram (docs/ClassDiagram_COBRA.drawio); keep both in sync.</p>
  */
 public class DiceRoll {
-    private int stepsResult;
-    private Integer specialResult;
-    private RollType rollType;
+    private final int stepsResult;
+    private final Integer specialResult;
+    private final RollType rollType;
 
+    /**
+     * Creates a roll result.
+     *
+     * @param stepsResult   result S of the steps die
+     * @param specialResult result N of the Boost / UltraBoost die, or null if none was rolled
+     * @param rollType      normal roll or surprise extra roll
+     * @throws IllegalArgumentException if rollType is null
+     */
+    public DiceRoll(int stepsResult, Integer specialResult, RollType rollType) {
+        if (rollType == null) {
+            throw new IllegalArgumentException("Roll type is required");
+        }
+        this.stepsResult = stepsResult;
+        this.specialResult = specialResult;
+        this.rollType = rollType;
+    }
+
+    /**
+     * @return true if the steps die shows the extra-roll face (S = 6, SRS FR-TRN-05)
+     */
     public boolean isSix() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return stepsResult == GameRulesConfig.EXTRA_ROLL_FACE;
     }
 
-    public int getMovementValue() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+    /**
+     * @return result S of the steps die (home-path pieces move by S, SRS FR-MOV-03)
+     */
+    public int getStepsResult() {
+        return stepsResult;
     }
+
+    
+    /**
+     * Calculates the movement value according to FR-TRN-03.
+     * Easy: M = S
+     * Medium/Hard: M = S * (N - 1)
+     */
+    public int getMovementValue() {
+    if (specialResult == null) {
+        return stepsResult;
+    }
+
+    return stepsResult * (specialResult - 1);
+    }
+
 
     public boolean isSpecialRoll() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return specialResult != null;
     }
 }
