@@ -1,0 +1,274 @@
+package View;
+
+import Model.Board;
+import Model.DiceRoll;
+import Model.Game;
+import Model.GameStatus;
+import Model.HomeSquare;
+import Model.Move;
+import Model.Player;
+import Model.Square;
+import Model.TurnStatus;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.function.Consumer;
+
+/**
+ * Iteration 1 game screen. The controller supplies game state and legal moves.
+ * All dice, turn and movement decisions remain in the existing Model.
+ * Timer updates and confirmed navigation are supplied by their owners.
+ */
+public final class GameView {
+    private final BorderPane root = new BorderPane();
+    private final BorderPane body = new BorderPane();
+    private final BoardView boardView = new BoardView();
+    private final Label difficulty = Ui.label("Easy", "eyebrow");
+    private final Label timer = Ui.label("00:00", "body");
+    private final Label currentPlayer = Ui.label("", "h1");
+    private final Label prompt = Ui.label("Tap the dice to roll", "muted");
+    private final Label rollSummary = Ui.label("No roll yet", "muted");
+    private final VBox moveButtons = new VBox(8);
+    private final VBox playerRows = new VBox(8);
+    private final VBox messages = new VBox(8);
+    private final VBox sidePanel = new VBox(14);
+    private final ScrollPane sideScroll;
+    private final Button rollButton = new Button();
+    private Runnable onRoll = () -> { };
+    private Runnable onRules = () -> { };
+    private Runnable onLeave = () -> { };
+    private Consumer<Move> onMoveSelected = move -> { };
+    private final Button rulesButton = Ui.button("Rules", "secondary", () -> onRules.run());
+    private final Button leaveButton = Ui.button("Leave game", "secondary", () -> onLeave.run());
+    private Boolean narrowLayout;
+
+    public GameView() {
+        root.setPadding(new Insets(12, 16, 16, 16));
+        root.setMinSize(0, 0);
+
+        FlowPane toolbar = new FlowPane(12, 8);
+        toolbar.setAlignment(Pos.CENTER_LEFT);
+        toolbar.setPadding(new Insets(0, 0, 12, 0));
+        toolbar.getChildren().addAll(difficulty, timer, rulesButton, leaveButton);
+        timer.setAccessibleText("Elapsed game time");
+        root.setTop(toolbar);
+
+        VBox turnCard = Ui.card(Ui.label("CURRENT TURN", "eyebrow"), currentPlayer, prompt);
+        rollButton.getStyleClass().add("primary");
+        rollButton.setMinSize(104, 104);
+        rollButton.setPrefSize(104, 104);
+        rollButton.setMaxSize(104, 104);
+        rollButton.setAccessibleText("Roll the steps die");
+        rollButton.setGraphic(Ui.label("Roll", "h2"));
+        rollButton.setOnAction(event -> onRoll.run());
+        rollButton.setDisable(true);
+
+        HBox diceRow = new HBox(14, rollButton, rollSummary);
+        diceRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(rollSummary, Priority.ALWAYS);
+        VBox diceCard = Ui.card(Ui.label("DICE", "eyebrow"), diceRow,
+                Ui.label("A 6 earns another roll. The third consecutive 6 is cancelled.", "muted"));
+        VBox movesCard = Ui.card(Ui.label("AVAILABLE MOVES", "eyebrow"), moveButtons);
+        VBox playersCard = Ui.card(Ui.label("PLAYERS", "eyebrow"), playerRows);
+        VBox messagesCard = Ui.card(Ui.label("GAME UPDATES", "eyebrow"), messages);
+        sidePanel.getChildren().addAll(turnCard, diceCard, movesCard, playersCard, messagesCard);
+        sideScroll = Ui.scroll(sidePanel);
+        sideScroll.setMinWidth(0);
+
+        VBox legend = new VBox(5,
+                Ui.label("# Start    ★ Safe    → Arrow    ◆ Finish", "muted"),
+                Ui.label("Highlighted pieces can move. A colored border marks a double block.", "muted"));
+        legend.setPadding(new Insets(10, 0, 0, 0));
+        BorderPane boardArea = new BorderPane(boardView);
+        boardArea.setMinSize(0, 0);
+        boardArea.setBottom(legend);
+        body.setCenter(boardArea);
+        body.setMinSize(0, 0);
+        root.setCenter(body);
+
+        boardView.setOnMoveSelected(move -> onMoveSelected.accept(move));
+        root.widthProperty().addListener((observable, oldWidth, width) ->
+                arrangePanels(width.doubleValue() < 960));
+        arrangePanels(false);
+    }
+
+    public Parent getRoot() { return root; }
+
+    public void setOnRoll(Runnable handler) {
+        onRoll = Objects.requireNonNull(handler);
+    }
+
+    public void setOnRules(Runnable handler) {
+        onRules = Objects.requireNonNull(handler);
+    }
+
+    public void setOnLeaveGame(Runnable handler) {
+        onLeave = Objects.requireNonNull(handler);
+    }
+
+    public void setOnMoveSelected(Consumer<Move> handler) {
+        onMoveSelected = Objects.requireNonNull(handler);
+    }
+
+    public void refresh(Game game, List<Move> legalMoves) {
+        Objects.requireNonNull(game);
+        Objects.requireNonNull(legalMoves);
+        boolean active = game.getStatus() == GameStatus.ACTIVE;
+        boolean choosingMove = active && game.getTurnStatus() == TurnStatus.AWAITING_MOVE;
+        // Moves from an earlier roll must never remain selectable.
+        List<Move> displayedMoves = choosingMove ? List.copyOf(legalMoves) : List.of();
+        boardView.render(game, displayedMoves);
+        difficulty.setText(title(game.getDifficulty().name()));
+        Player player = game.getCurrentPlayer();
+        currentPlayer.setText(player.getName());
+        currentPlayer.setStyle("-fx-text-fill: " + BoardView.hex(player.getColor()) + ";");
+        rollButton.setDisable(!active || game.getTurnStatus() != TurnStatus.AWAITING_ROLL);
+
+        if (game.isFinished()) {
+            prompt.setText("Game complete");
+        } else if (choosingMove) {
+            prompt.setText("Choose a highlighted piece");
+        } else if (game.getTurnStatus() == TurnStatus.AWAITING_ROLL) {
+            prompt.setText("Tap the dice to roll");
+        } else {
+            prompt.setText("Resolving the current move");
+        }
+        refreshMoves(game, displayedMoves);
+        refreshPlayers(game);
+    }
+
+    /** Uses the roll returned by rollDice(), even if the Model already passed the turn. */
+    public void showRoll(DiceRoll roll, String playerName) {
+        Objects.requireNonNull(roll);
+        int steps = roll.getStepsResult();
+        rollButton.setGraphic(dieFace(steps));
+        rollSummary.setText(playerName + " rolled " + steps
+                + "\nMovement: " + roll.getMovementValue());
+        rollButton.setAccessibleText("Roll the steps die. Last result: " + steps);
+    }
+
+    /** Called by the timer integration; this screen does not start a timer. */
+    public void updateTimer(String elapsedTime) {
+        timer.setText(Objects.requireNonNull(elapsedTime));
+    }
+
+    public void showMessage(String message) {
+        Label label = Ui.label(Objects.requireNonNull(message), "body");
+        messages.getChildren().add(0, label);
+        while (messages.getChildren().size() > 4) {
+            messages.getChildren().remove(messages.getChildren().size() - 1);
+        }
+    }
+
+    private void refreshMoves(Game game, List<Move> legalMoves) {
+        moveButtons.getChildren().clear();
+        Player player = game.getCurrentPlayer();
+        Board board = game.getBoard();
+        for (Move move : legalMoves) {
+            int number = player.getPieces().indexOf(move.getPiece()) + 1;
+            Square destination = board.getSquareAt(player.getColor(), move.getDestinationIndex());
+            String target = destination instanceof HomeSquare
+                    ? (move.getPiece().isFinished(board, player.getColor())
+                        || move.getDestinationIndex() == board.getRoute(player.getColor()).size() - 1
+                            ? "Finish" : "Home lane")
+                    : "Square " + (destination.getId() + 1);
+            String source = move.getPiece().isInCastle() ? "Castle" : "Board";
+            String caption = player.getColor().name().substring(0, 1) + number
+                    + "  " + source + " → " + target;
+            Button button = Ui.button(caption, "secondary", () -> onMoveSelected.accept(move));
+            button.setWrapText(true);
+            button.setMaxWidth(Double.MAX_VALUE);
+            button.setAlignment(Pos.CENTER_LEFT);
+            moveButtons.getChildren().add(button);
+        }
+        if (legalMoves.isEmpty()) {
+            moveButtons.getChildren().add(Ui.label(
+                    game.isFinished() ? "Game complete." : "Roll the dice to see available moves.", "muted"));
+        }
+    }
+
+    private void refreshPlayers(Game game) {
+        playerRows.getChildren().clear();
+        for (Player player : game.getPlayers()) {
+            Circle marker = new Circle(6, Color.web(BoardView.hex(player.getColor())));
+            Label name = Ui.label(player.getName(), "body");
+            long finishedPieces = player.getPieces().stream()
+                    .filter(piece -> piece.isFinished(game.getBoard(), player.getColor())).count();
+            int rankIndex = game.getFinishingOrder().indexOf(player);
+            String status = rankIndex >= 0 ? "Rank " + (rankIndex + 1)
+                    : finishedPieces + "/" + player.getPieces().size() + " home";
+            Label progress = Ui.label(status, "muted");
+            HBox row = new HBox(8, marker, name, progress);
+            row.setAlignment(Pos.CENTER_LEFT);
+            HBox.setHgrow(name, Priority.ALWAYS);
+            name.setMaxWidth(Double.MAX_VALUE);
+            if (!game.isFinished() && player == game.getCurrentPlayer()) {
+                name.setStyle("-fx-text-fill: " + BoardView.hex(player.getColor())
+                        + "; -fx-font-weight: bold;");
+            }
+            playerRows.getChildren().add(row);
+        }
+    }
+
+    private void arrangePanels(boolean narrow) {
+        if (narrowLayout != null && narrowLayout == narrow) return;
+        narrowLayout = narrow;
+        body.setRight(null);
+        body.setBottom(null);
+        if (narrow) {
+            sideScroll.setPrefWidth(-1);
+            sideScroll.setPrefHeight(240);
+            sideScroll.setMinHeight(120);
+            sideScroll.setMaxWidth(Double.MAX_VALUE);
+            sidePanel.setPadding(new Insets(12, 0, 0, 0));
+            body.setBottom(sideScroll);
+        } else {
+            sideScroll.setMinHeight(0);
+            sideScroll.setPrefHeight(-1);
+            sideScroll.setPrefWidth(340);
+            sideScroll.setMaxWidth(340);
+            sidePanel.setPadding(new Insets(0, 0, 0, 16));
+            body.setRight(sideScroll);
+        }
+    }
+
+    private static StackPane dieFace(int value) {
+        GridPane grid = new GridPane();
+        grid.setHgap(7);
+        grid.setVgap(7);
+        grid.setAlignment(Pos.CENTER);
+        boolean[][] dots = new boolean[3][3];
+        if (value % 2 == 1) dots[1][1] = true;
+        if (value >= 2) { dots[0][0] = true; dots[2][2] = true; }
+        if (value >= 4) { dots[0][2] = true; dots[2][0] = true; }
+        if (value == 6) { dots[1][0] = true; dots[1][2] = true; }
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 3; column++) {
+                Circle dot = new Circle(5, dots[row][column]
+                        ? Color.web("#1A0F29") : Color.TRANSPARENT);
+                grid.add(dot, column, row);
+            }
+        }
+        return new StackPane(grid);
+    }
+
+    private static String title(String text) {
+        return text.substring(0, 1) + text.substring(1).toLowerCase(Locale.ROOT);
+    }
+}
