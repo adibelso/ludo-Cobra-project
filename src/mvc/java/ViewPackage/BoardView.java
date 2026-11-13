@@ -1,0 +1,322 @@
+package ViewPackage;
+
+import ModelPackage.*;
+import javafx.geometry.Insets;
+import javafx.scene.Cursor;
+import javafx.scene.Group;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Polygon;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.transform.Scale;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+
+/**
+ * Iteration 1 board presentation: Easy's 15 x 15 grid.
+ * Draws model coordinates and offers only the moves supplied by the controller.
+ * Does not calculate legal moves, roll dice, or mutate the Model.
+ */
+public final class BoardView extends Region {
+    private static final int GRID_SIZE = 15;
+    private static final double CELL = 40;
+    private static final double SIZE = GRID_SIZE * CELL;
+
+    private final Group drawing = new Group();
+    private final Scale scale = new Scale(1, 1, 0, 0);
+    private Consumer<Move> onMoveSelected = move -> { };
+
+    private record PieceDisplay(Player player, Piece piece, int number) { }
+
+    public BoardView() {
+        setMinSize(180, 180);
+        setPrefSize(SIZE, SIZE);
+        drawing.setManaged(false);
+        drawing.getTransforms().add(scale);
+        getChildren().add(drawing);
+        setAccessibleText("Ludo game board");
+    }
+
+    public void setOnMoveSelected(Consumer<Move> handler) {
+        onMoveSelected = Objects.requireNonNull(handler);
+    }
+
+    public void render(Game game, List<Move> legalMoves) {
+        Objects.requireNonNull(game);
+        Objects.requireNonNull(legalMoves);
+        drawing.getChildren().clear();
+
+        Rectangle background = rectangle(0, 0, SIZE, SIZE, "#170F26");
+        background.setArcWidth(18);
+        background.setArcHeight(18);
+        drawing.getChildren().add(background);
+
+        for (PlayerColor color : PlayerColor.values()) {
+            boolean active = game.getPlayers().stream()
+                    .anyMatch(player -> player.getColor() == color);
+            drawCastle(color, active);
+        }
+        drawCenter();
+
+        Board board = game.getBoard();
+        for (Square square : board.getAllSquares()) {
+            drawSquare(square);
+        }
+
+        Map<Integer, List<PieceDisplay>> occupants = new LinkedHashMap<>();
+        for (Player player : game.getPlayers()) {
+            List<Piece> pieces = player.getPieces();
+            for (int index = 0; index < pieces.size(); index++) {
+                Piece piece = pieces.get(index);
+                PieceDisplay item = new PieceDisplay(player, piece, index + 1);
+                if (piece.isInCastle()) {
+                    drawCastlePiece(item, game, legalMoves);
+                } else {
+                    Square square = piece.getCurrentSquare(board, player.getColor());
+                    if (square != null) {
+                        occupants.computeIfAbsent(square.getId(), key -> new ArrayList<>())
+                                .add(item);
+                    }
+                }
+            }
+        }
+
+        for (var entry : occupants.entrySet()) {
+            drawOccupants(board.getSquare(entry.getKey()), entry.getValue(), game, legalMoves);
+        }
+        requestLayout();
+    }
+
+    private void drawCastle(PlayerColor color, boolean active) {
+        double x = castleX(color);
+        double y = castleY(color);
+        Group castle = new Group();
+        Rectangle outer = rectangle(x + 3, y + 3, 6 * CELL - 6, 6 * CELL - 6, hex(color));
+        outer.setArcWidth(28);
+        outer.setArcHeight(28);
+        Rectangle inner = rectangle(x + .7 * CELL, y + .7 * CELL,
+                4.6 * CELL, 4.6 * CELL, "#0E0818");
+        inner.setArcWidth(24);
+        inner.setArcHeight(24);
+        castle.getChildren().addAll(outer, inner);
+        for (int index = 0; index < 4; index++) {
+            Circle slot = new Circle(
+                    x + (index % 2 == 0 ? 2 : 4) * CELL,
+                    y + (index < 2 ? 2 : 4) * CELL, 19);
+            slot.setFill(Color.web(hex(color), .14));
+            slot.setStroke(Color.web(hex(color), .55));
+            castle.getChildren().add(slot);
+        }
+        castle.setOpacity(active ? 1 : .35);
+        drawing.getChildren().add(castle);
+    }
+
+    private void drawCenter() {
+        double low = 6 * CELL;
+        double high = 9 * CELL;
+        double center = 7.5 * CELL;
+        triangle(PlayerColor.RED, low, low, low, high, center, center);
+        triangle(PlayerColor.GREEN, low, low, high, low, center, center);
+        triangle(PlayerColor.YELLOW, high, low, high, high, center, center);
+        triangle(PlayerColor.BLUE, low, high, high, high, center, center);
+    }
+
+    private void triangle(PlayerColor color, double... points) {
+        Polygon shape = new Polygon(points);
+        shape.setFill(Color.web(hex(color), .7));
+        shape.setStroke(Color.web("#170F26"));
+        drawing.getChildren().add(shape);
+    }
+
+    private void drawSquare(Square square) {
+        double x = square.getColumn() * CELL;
+        double y = square.getRow() * CELL;
+        String fill = "#2C2042";
+        String symbol = "";
+        String textColor = "#F4ECFB";
+
+        if (square instanceof StartSquare start) {
+            fill = hex(start.getOwnerColor());
+            symbol = "#";
+            textColor = "#170F26";
+        } else if (square instanceof SafeSquare) {
+            fill = "#2D2149";
+            symbol = "★";
+            textColor = "#BC92F7";
+        } else if (square instanceof ArrowSquare arrow) {
+            symbol = arrowSymbol(arrow.getOwnerColor());
+            textColor = hex(arrow.getOwnerColor());
+        } else if (square instanceof HomeSquare home) {
+            fill = hex(home.getOwnerColor());
+            symbol = home.isFinalSquare() ? "◆" : "";
+            textColor = "#170F26";
+        }
+
+        Rectangle tile = rectangle(x + 1, y + 1, CELL - 2, CELL - 2, fill);
+        tile.setArcWidth(10);
+        tile.setArcHeight(10);
+        tile.setStroke(Color.web("#4A3864"));
+        drawing.getChildren().add(tile);
+        if (!symbol.isEmpty()) {
+            StackPane glyph = text(symbol, CELL, 23, textColor);
+            glyph.relocate(x, y);
+            glyph.setMouseTransparent(true);
+            drawing.getChildren().add(glyph);
+        }
+    }
+
+    private void drawCastlePiece(PieceDisplay item, Game game, List<Move> moves) {
+        int slot = item.number() - 1;
+        double x = castleX(item.player().getColor()) + (slot % 2 == 0 ? 2 : 4) * CELL;
+        double y = castleY(item.player().getColor()) + (slot < 2 ? 2 : 4) * CELL;
+        drawPiece(item, x, y, 17, game, moves);
+    }
+
+    private void drawOccupants(Square square, List<PieceDisplay> items,
+                               Game game, List<Move> moves) {
+        double x = square.getColumn() * CELL;
+        double y = square.getRow() * CELL;
+        int columns = (int) Math.ceil(Math.sqrt(items.size()));
+        int rows = (int) Math.ceil((double) items.size() / columns);
+        double step = CELL / Math.max(columns, rows);
+        double radius = items.size() == 1 ? 15 : step * .37;
+
+        Map<PlayerColor, Integer> counts = new LinkedHashMap<>();
+        for (PieceDisplay item : items) {
+            counts.merge(item.player().getColor(), 1, Integer::sum);
+        }
+        // A visual border indicates a double block; the Model determines its rules.
+        PlayerColor blockColor = counts.entrySet().stream()
+                .filter(entry -> entry.getValue() >= 2)
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+        if (blockColor != null) {
+            Rectangle border = rectangle(x + 1, y + 1, CELL - 2, CELL - 2, "transparent");
+            border.setArcWidth(12);
+            border.setArcHeight(12);
+            border.setStroke(Color.web(hex(blockColor)));
+            border.setStrokeWidth(3);
+            drawing.getChildren().add(border);
+        }
+        for (int index = 0; index < items.size(); index++) {
+            double cx = x + (CELL - columns * step) / 2 + (index % columns + .5) * step;
+            double cy = y + (CELL - rows * step) / 2 + (index / columns + .5) * step;
+            drawPiece(items.get(index), cx, cy, radius, game, moves);
+        }
+    }
+
+    private void drawPiece(PieceDisplay item, double x, double y, double radius,
+                           Game game, List<Move> moves) {
+        Move selectedMove = moves.stream()
+                .filter(move -> move.getPiece() == item.piece()).findFirst().orElse(null);
+        boolean selectable = selectedMove != null
+                && game.getStatus() == GameStatus.ACTIVE
+                && game.getTurnStatus() == TurnStatus.AWAITING_MOVE
+                && game.getCurrentPlayer() == item.player();
+
+        double size = radius * 2 + 8;
+        StackPane token = new StackPane();
+        token.setMinSize(size, size);
+        token.setPrefSize(size, size);
+        token.setMaxSize(size, size);
+        token.resize(size, size);
+        token.relocate(x - size / 2, y - size / 2);
+        if (selectable) {
+            Circle halo = new Circle(radius + 3, Color.web("#F08BCB", .35));
+            halo.setStroke(Color.web("#FFB8E4"));
+            halo.setStrokeWidth(2);
+            token.getChildren().add(halo);
+        }
+        Circle body = new Circle(radius, Color.web(hex(item.player().getColor())));
+        body.setStroke(Color.WHITE);
+        body.setStrokeWidth(2);
+        Label label = new Label(item.player().getColor().name().substring(0, 1) + item.number());
+        label.setFont(Font.font("System", FontWeight.BOLD, Math.max(7, radius * .75)));
+        label.setTextFill(item.player().getColor() == PlayerColor.YELLOW
+                ? Color.web("#271E31") : Color.WHITE);
+        label.setMouseTransparent(true);
+        token.getChildren().addAll(body, label);
+        String description = item.player().getName() + ", piece " + item.number();
+        token.setAccessibleText(description + (selectable ? ", can move" : ""));
+        Tooltip.install(token, new Tooltip(description));
+        token.setFocusTraversable(selectable);
+        token.setCursor(selectable ? Cursor.HAND : Cursor.DEFAULT);
+        if (selectable) {
+            token.setOnMouseClicked(event -> onMoveSelected.accept(selectedMove));
+            token.setOnKeyPressed(event -> {
+                if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
+                    event.consume();
+                    onMoveSelected.accept(selectedMove);
+                }
+            });
+        }
+        token.setPadding(Insets.EMPTY);
+        drawing.getChildren().add(token);
+    }
+
+    private static StackPane text(String value, double size, double fontSize, String fill) {
+        Label label = new Label(value);
+        label.setTextFill(Color.web(fill));
+        label.setFont(Font.font("System", FontWeight.BOLD, fontSize));
+        StackPane box = new StackPane(label);
+        box.setMinSize(size, size);
+        box.setPrefSize(size, size);
+        box.setMaxSize(size, size);
+        box.resize(size, size);
+        return box;
+    }
+
+    private static Rectangle rectangle(double x, double y, double width,
+                                       double height, String fill) {
+        Rectangle shape = new Rectangle(x, y, width, height);
+        shape.setFill(Color.web(fill));
+        return shape;
+    }
+
+    public static String hex(PlayerColor color) {
+        return switch (color) {
+            case RED -> "#EC4D5A";
+            case GREEN -> "#2FB36A";
+            case YELLOW -> "#F4B526";
+            case BLUE -> "#4A82F0";
+        };
+    }
+
+    private static double castleX(PlayerColor color) {
+        return (color == PlayerColor.GREEN || color == PlayerColor.YELLOW) ? 9 * CELL : 0;
+    }
+
+    private static double castleY(PlayerColor color) {
+        return (color == PlayerColor.BLUE || color == PlayerColor.YELLOW) ? 9 * CELL : 0;
+    }
+
+    private static String arrowSymbol(PlayerColor color) {
+        return switch (color) {
+            case RED -> "→";
+            case GREEN -> "↓";
+            case YELLOW -> "←";
+            case BLUE -> "↑";
+        };
+    }
+
+    @Override protected void layoutChildren() {
+        double availableWidth = Math.max(0, getWidth() - snappedLeftInset() - snappedRightInset());
+        double availableHeight = Math.max(0, getHeight() - snappedTopInset() - snappedBottomInset());
+        double side = Math.min(availableWidth, availableHeight);
+        scale.setX(side / SIZE);
+        scale.setY(side / SIZE);
+        drawing.setLayoutX(snappedLeftInset() + (availableWidth - side) / 2);
+        drawing.setLayoutY(snappedTopInset() + (availableHeight - side) / 2);
+    }
+}
