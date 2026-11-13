@@ -40,8 +40,22 @@ public final class GameSetupView {
     private int playerCount = 2;
     private boolean updatingColors;
 
+    /**
+     * Below this window height the screen uses its compact layout (FR-UI-11);
+     * the full four-player form needs about 990 px, so taller windows never scroll either.
+     */
+    private static final double COMPACT_HEIGHT = 1000;
+    private final HBox counts = new HBox();
+    private final Label countHeading = Ui.label("Number of players", "h3");
+    private final HBox countRow = new HBox(16);
+    private final Label stepLabel = Ui.label("STEP 1 OF 1", "eyebrow");
+    private final List<ToggleButton> levelButtons = new ArrayList<>();
+    private final List<Label> fieldLabels = new ArrayList<>();
+    private VBox form;
+    private VBox page;
+    private Boolean compactLayout;
+
     public GameSetupView(Runnable onBack, Runnable onStart) {
-        HBox counts = new HBox();
         counts.getStyleClass().add("seg");
         for (int count = 2; count <= 4; count++) {
             final int selectedCount = count;
@@ -70,15 +84,13 @@ public final class GameSetupView {
                 Ui.label(description(difficulty), "muted"));
             graphic.setPrefWidth(180);
             button.setGraphic(graphic);
-            button.setMinHeight(170);
-            button.setPrefHeight(170);
-            button.setMaxHeight(170);
             button.setMinWidth(0);
             button.setPrefWidth(220);
             button.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(button, Priority.ALWAYS);
             button.setOnAction(event -> button.setSelected(true));
             levels.getChildren().add(button);
+            levelButtons.add(button);
         }
 
         String[] initialNames = {"Noa", "Itay", "Maya", "Liam"};
@@ -124,14 +136,15 @@ public final class GameSetupView {
             Ui.button("Back to Menu", "secondary", onBack),
             Ui.button("Start game", "primary", onStart));
         actions.setAlignment(Pos.CENTER_RIGHT);
-        VBox form = Ui.card(
-            Ui.label("Number of players", "h3"), counts,
+        countRow.setAlignment(Pos.CENTER_LEFT);
+        form = Ui.card(
+            countHeading, counts,
             Ui.label("Difficulty", "h3"), levels,
             Ui.label("Players", "h3"), playerRows, summary, actions);
         form.setSpacing(20);
 
-        VBox page = new VBox(16,
-            Ui.label("STEP 1 OF 1", "eyebrow"),
+        page = new VBox(16,
+            stepLabel,
             Ui.label("New game", "h1"),
             Ui.label("Choose the number of players and the difficulty, give each player a name and a different color, then press Start game.", "muted"),
             form);
@@ -139,10 +152,57 @@ public final class GameSetupView {
         page.getStyleClass().add("setup-wrap");
         StackPane centered = new StackPane(page);
         centered.setAlignment(Pos.TOP_CENTER);
+        // The scroll bar remains only as a fallback for windows smaller than 1024x600.
         root = Ui.scroll(centered);
+        root.heightProperty().addListener((observable, oldHeight, height) ->
+                applyDensity(height.doubleValue() > 0 && height.doubleValue() < COMPACT_HEIGHT));
+        applyDensity(false);
     }
 
     public Parent getRoot() { return root; }
+
+    /**
+     * FR-UI-11: below {@link #COMPACT_HEIGHT} the form puts the player count beside its
+     * heading, shortens the difficulty cards, hides the Name/Color captions and tightens
+     * spacing, so four players and Start game fit a 1280x680 or 1024x600 window.
+     */
+    private void applyDensity(boolean compact) {
+        if (compactLayout != null && compactLayout == compact) return;
+        compactLayout = compact;
+
+        countRow.getChildren().clear();
+        if (compact) {
+            root.getStyleClass().add("setup-compact");
+            int index = form.getChildren().indexOf(countHeading);
+            if (index >= 0) {
+                form.getChildren().removeAll(countHeading, counts);
+                countRow.getChildren().addAll(countHeading, counts);
+                form.getChildren().add(index, countRow);
+            }
+        } else {
+            root.getStyleClass().remove("setup-compact");
+            int index = form.getChildren().indexOf(countRow);
+            if (index >= 0) {
+                form.getChildren().set(index, countHeading);
+                form.getChildren().add(index + 1, counts);
+            }
+        }
+        double levelHeight = compact ? 96 : 170;
+        for (ToggleButton button : levelButtons) {
+            button.setMinHeight(levelHeight);
+            button.setPrefHeight(levelHeight);
+            button.setMaxHeight(levelHeight);
+        }
+        form.setSpacing(compact ? 10 : 20);
+        page.setSpacing(compact ? 8 : 16);
+        stepLabel.setVisible(!compact);
+        stepLabel.setManaged(!compact);
+        playerRows.setSpacing(compact ? 8 : 12);
+        for (Label label : fieldLabels) {
+            label.setVisible(!compact);
+            label.setManaged(!compact);
+        }
+    }
 
     public int getPlayerCount() { return playerCount; }
 
@@ -201,10 +261,18 @@ public final class GameSetupView {
             }
         }
         playerRows.getChildren().clear();
+        fieldLabels.clear();
+        boolean showCaptions = compactLayout != Boolean.TRUE;
         for (int index = 0; index < playerCount; index++) {
-            VBox name = new VBox(5,
-                Ui.label("Name", "field-label"), names.get(index), errors.get(index));
-            VBox color = new VBox(5, Ui.label("Color", "field-label"), colors.get(index));
+            Label nameCaption = Ui.label("Name", "field-label");
+            Label colorCaption = Ui.label("Color", "field-label");
+            for (Label caption : List.of(nameCaption, colorCaption)) {
+                caption.setVisible(showCaptions);
+                caption.setManaged(showCaptions);
+                fieldLabels.add(caption);
+            }
+            VBox name = new VBox(5, nameCaption, names.get(index), errors.get(index));
+            VBox color = new VBox(5, colorCaption, colors.get(index));
             color.setPrefWidth(150);
             HBox row = new HBox(16,
                 Ui.label("Player " + (index + 1), "h3"), name, color);
