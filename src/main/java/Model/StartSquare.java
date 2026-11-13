@@ -23,8 +23,7 @@ public class StartSquare extends Square {
     }
 
     public PlayerColor getOwnerColor() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+    return ownerColor;
     }
 
     /**
