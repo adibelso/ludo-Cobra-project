@@ -1,0 +1,260 @@
+package Controller;
+
+import ModelPackage.DiceRoll;
+import ModelPackage.Game;
+import ModelPackage.GameManager;
+import ModelPackage.GameSetting;
+import ModelPackage.GameStatus;
+import ModelPackage.Move;
+import ModelPackage.Piece;
+import ModelPackage.Player;
+import ModelPackage.TurnStatus;
+import ViewPackage.GameView;
+
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+
+/**
+ * Connects the Iteration 1 game screen to the existing GameManager.
+ * Rules and state changes remain in the Model. The view receives only moves
+ * offered by the Model, and the Controller never advances a turn a second time.
+ *
+ * Create one Controller per game screen. Navigation owns leave confirmation;
+ * timer lifecycle and final-screen navigation belong to the supplied callbacks.
+ * All methods that touch the View must run on the JavaFX Application Thread.
+ */
+public final class GameController {
+    private final GameManager manager;
+    private final GameView view;
+    private final Consumer<Game> onFinished;
+
+    private Game game;
+    private boolean acceptingActions;
+    private boolean completionNotified;
+    private boolean handlingAction;
+
+    public GameController(
+            GameManager manager,
+            GameView view,
+            Runnable onRules,
+            Runnable onLeaveRequested,
+            Consumer<Game> onFinished) {
+
+        this.manager = Objects.requireNonNull(manager);
+        this.view = Objects.requireNonNull(view);
+        this.onFinished = Objects.requireNonNull(onFinished);
+        Objects.requireNonNull(onRules);
+        Objects.requireNonNull(onLeaveRequested);
+
+        view.setOnRoll(this::rollDice);
+        view.setOnMoveSelected(this::selectMove);
+        view.setOnRules(onRules);
+        view.setOnLeaveGame(onLeaveRequested);
+    }
+
+    public GameView getView() {
+        return view;
+    }
+
+    public Game getGame() {
+        return game;
+    }
+
+    /**
+     * Uses Model validation and board creation. Unsupported difficulties remain
+     * unsupported: the caller should present a suitable message before navigation.
+     */
+    public void startGame(GameSetting settings) {
+        if (game != null) {
+            throw new IllegalStateException("Create a new GameController for each new game.");
+        }
+        game = manager.startGame(Objects.requireNonNull(settings));
+        acceptingActions = true;
+        completionNotified = false;
+        view.updateTimer("00:00");
+        refreshView();
+        view.showMessage(game.getCurrentPlayer().getName() + " starts. Roll the dice.");
+    }
+
+    public void rollDice() {
+        if (!canAct(TurnStatus.AWAITING_ROLL) || handlingAction) {
+            return;
+        }
+
+        handlingAction = true;
+        try {
+            Player roller = game.getCurrentPlayer();
+            // rollDice() may already change the current player, so retain both
+            // the actor and the returned roll for the visible result.
+            DiceRoll roll = manager.rollDice();
+            view.showRoll(roll, roller.getName());
+
+            if (game.getTurnStatus() == TurnStatus.AWAITING_MOVE) {
+                view.showMessage(roller.getName() + " rolled " + roll.getStepsResult()
+                        + ". Choose a highlighted piece.");
+            } else if (roll.isSix() && game.getCurrentPlayer() != roller) {
+                view.showMessage(roller.getName()
+                        + " rolled a third consecutive 6. This roll is cancelled. "
+                        + game.getCurrentPlayer().getName() + " plays next.");
+            } else if (roll.isSix()) {
+                view.showMessage(roller.getName()
+                        + " has no legal move, but the 6 earns another roll.");
+            } else {
+                view.showMessage(roller.getName() + " rolled " + roll.getStepsResult()
+                        + " and has no legal move. "
+                        + game.getCurrentPlayer().getName() + " plays next.");
+            }
+            refreshView();
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            reportActionFailure();
+        } finally {
+            handlingAction = false;
+        }
+    }
+
+    public void selectMove(Move requestedMove) {
+        if (!canAct(TurnStatus.AWAITING_MOVE) || handlingAction) {
+            return;
+        }
+
+        handlingAction = true;
+        try {
+            // A callback from an old rendering must not execute an obsolete move.
+            // The Model creates new Move objects, so compare the represented move.
+            Move currentMove = findCurrentMove(requestedMove);
+            if (currentMove == null) {
+                view.showMessage("Choose one of the currently highlighted pieces.");
+                refreshView();
+                return;
+            }
+
+            Player player = game.getCurrentPlayer();
+            int pieceNumber = player.getPieces().indexOf(currentMove.getPiece()) + 1;
+            Map<Piece, Integer> previousPositions = snapshotPositions();
+            int previousRankCount = game.getFinishingOrder().size();
+
+            // Executes movement, capture, finishing and turn advancement in Model.
+            manager.executeMove(currentMove);
+
+            String message = player.getName() + " moved piece " + pieceNumber;
+            if (currentMove.isCastleExit()) {
+                message += " out of the castle.";
+            } else if (currentMove.getPiece().isFinished(game.getBoard(), player.getColor())) {
+                message += " to the finish.";
+            } else if (currentMove.isPartial()) {
+                message += " to the square before a block.";
+            } else {
+                message += ".";
+            }
+            view.showMessage(message);
+            describeCaptures(previousPositions);
+
+            if (game.getFinishingOrder().size() > previousRankCount
+                    && player.hasFinished(game.getBoard())) {
+                int rank = game.getFinishingOrder().indexOf(player) + 1;
+                view.showMessage(player.getName() + " finished in position " + rank + ".");
+            }
+
+            if (!game.isFinished()) {
+                if (game.getCurrentPlayer() == player) {
+                    view.showMessage(player.getName() + " rolls again.");
+                } else {
+                    view.showMessage(game.getCurrentPlayer().getName() + " plays next.");
+                }
+            }
+            refreshView();
+        } catch (IllegalArgumentException | IllegalStateException exception) {
+            reportActionFailure();
+        } finally {
+            handlingAction = false;
+        }
+    }
+
+    public void refreshView() {
+        if (game == null || manager.getActiveGame() != game) {
+            return;
+        }
+        List<Move> moves = acceptingActions && game.getStatus() == GameStatus.ACTIVE
+                && game.getTurnStatus() == TurnStatus.AWAITING_MOVE
+                ? manager.getLegalMoves() : List.of();
+        view.refresh(game, moves);
+
+        if (game.isFinished() && !completionNotified) {
+            acceptingActions = false;
+            completionNotified = true;
+            // Integration callback: stop Roni's timer, retain its final value,
+            // and navigate to ResultsView. No history saving in Iteration 1.
+            onFinished.accept(game);
+        }
+    }
+
+    /** Forward actual timer updates here; this Controller does not own a timer. */
+    public void updateElapsedTime(String elapsedTime) {
+        if (acceptingActions && game != null && !game.isFinished()) {
+            view.updateTimer(Objects.requireNonNull(elapsedTime));
+        }
+    }
+
+    /**
+     * Call only after leave confirmation, or when disposing this game screen.
+     * Model abandonment and timer cleanup remain with their respective owners.
+     */
+    public void deactivate() {
+        acceptingActions = false;
+        view.setOnRoll(() -> { });
+        view.setOnMoveSelected(move -> { });
+        view.setOnRules(() -> { });
+        view.setOnLeaveGame(() -> { });
+    }
+
+    private boolean canAct(TurnStatus expected) {
+        return acceptingActions && game != null
+                && manager.getActiveGame() == game
+                && game.getStatus() == GameStatus.ACTIVE
+                && game.getTurnStatus() == expected;
+    }
+
+    private Move findCurrentMove(Move requested) {
+        if (requested == null) {
+            return null;
+        }
+        return manager.getLegalMoves().stream()
+                .filter(move -> move.getPiece() == requested.getPiece()
+                        && move.getDestinationIndex() == requested.getDestinationIndex()
+                        && move.isCastleExit() == requested.isCastleExit()
+                        && move.isPartial() == requested.isPartial())
+                .findFirst().orElse(null);
+    }
+
+    private Map<Piece, Integer> snapshotPositions() {
+        Map<Piece, Integer> positions = new IdentityHashMap<>();
+        for (Player player : game.getPlayers()) {
+            for (Piece piece : player.getPieces()) {
+                positions.put(piece, piece.getPathIndex());
+            }
+        }
+        return positions;
+    }
+
+    private void describeCaptures(Map<Piece, Integer> previousPositions) {
+        for (Player player : game.getPlayers()) {
+            for (int index = 0; index < player.getPieces().size(); index++) {
+                Piece piece = player.getPieces().get(index);
+                Integer previous = previousPositions.get(piece);
+                if (previous != null && previous != Piece.CASTLE_INDEX && piece.isInCastle()) {
+                    view.showMessage(player.getName() + "'s piece " + (index + 1)
+                            + " was captured and returned to the castle.");
+                }
+            }
+        }
+    }
+
+    private void reportActionFailure() {
+        // No attempt to repair or invent Model state after a rejected action.
+        view.showMessage("The action could not be completed. Please check the current game state.");
+        refreshView();
+    }
+}

@@ -47,11 +47,11 @@ Compiles the code, runs all JUnit tests and creates `target/ludo-cobra-iteration
 ## Project structure
 
 ```
-src/main/java/
-  Model/        game state and rules (Game, GameManager, Board, BoardFactory, Dice, ...)
-  View/         JavaFX screens (MainApp, MainMenuView, GameSetupView, GameView, BoardView, ...)
+src/mvc/java/
+  ModelPackage/ game state and rules (Game, GameManager, Board, BoardFactory, Dice, ...)
+  ViewPackage/  JavaFX screens (MainApp, MainMenuView, GameSetupView, GameView, BoardView, ...)
   Controller/   connects screens and Model (AppNavigator, GameController, GameTimer)
-src/main/resources/   styles, fonts, images
+src/mvc/resources/    styles, fonts, images
 src/test/java/        JUnit 5 tests of the Model
 docs/ClassDiagram_COBRA.drawio   class diagram of the Model (keep in sync with the code)
 WORK_PLAN.md          iterations, tasks and owners
