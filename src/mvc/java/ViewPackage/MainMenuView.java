@@ -3,18 +3,28 @@ package ViewPackage;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.*;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 
 /** FR-UI-01 / FR-NAV-01: HTML prototype's hero and How to play card. */
 public final class MainMenuView {
+    /**
+     * Below this window height the screen uses its compact layout (FR-UI-11);
+     * the full menu needs about 890 px, so taller windows never scroll either.
+     */
+    private static final double COMPACT_HEIGHT = 900;
+
     private final ScrollPane root;
+    private final ImageView logo = Ui.logo("/images/cobra-logo.png", 300);
+    private final Label title = Ui.label("Ludo", "display");
+    private final VBox hero = new VBox(18);
+    private final VBox actions = new VBox(10);
+    private final VBox instructions;
+
     public MainMenuView(Runnable newGame, Runnable rules, Runnable history,
                         Runnable administration, Runnable exit) {
-        VBox hero = new VBox(18);
-        hero.getChildren().addAll(Ui.logo("/images/cobra-logo.png", 300),
-            Ui.label("Ludo", "display"),
+        hero.getChildren().addAll(logo, title,
             Ui.label("Classic Ludo for 2–4 players sharing one computer. The Medium and Hard boards add bigger routes, Software Engineering questions and surprise squares.", "lead"));
-        VBox actions = new VBox(10);
         actions.setMaxWidth(320);
         actions.getChildren().addAll(Ui.button("▶  New Game", "primary", newGame),
             Ui.button("☰  Game History", "secondary", history),
@@ -22,7 +32,7 @@ public final class MainMenuView {
             Ui.button("Game Rules", "secondary", rules), Ui.button("Exit", "secondary", exit));
         actions.getChildren().forEach(node -> ((Button) node).setMaxWidth(Double.MAX_VALUE));
         hero.getChildren().add(actions);
-        VBox instructions = Ui.card(Ui.label("How to play", "h2"));
+        instructions = Ui.card(Ui.label("How to play", "h2"));
         String[] steps = {
             "Tap the dice to roll them. Pieces that can move are highlighted.",
             "Click a highlighted piece, or its button in the side panel, to move it.",
@@ -51,7 +61,40 @@ public final class MainMenuView {
         });
         VBox wrapper = new VBox(columns); wrapper.setMaxWidth(1120); wrapper.getStyleClass().add("home-wrap");
         StackPane centered = new StackPane(wrapper); centered.setAlignment(Pos.TOP_CENTER);
+        // The scroll bar remains only as a fallback for windows smaller than 1024x600.
         root = Ui.scroll(centered);
+        root.heightProperty().addListener((o, old, height) -> fitHeight(height.doubleValue()));
     }
+
     public Parent getRoot() { return root; }
+
+    /**
+     * FR-UI-11: scales the logo, title and spacing with the window height so all
+     * menu buttons stay visible without scrolling down to a 1024x600 window.
+     */
+    private void fitHeight(double height) {
+        if (height <= 0) return;
+        boolean compact = height < COMPACT_HEIGHT;
+        if (compact) {
+            if (!root.getStyleClass().contains("menu-compact")) root.getStyleClass().add("menu-compact");
+            logo.setFitWidth(0);
+            logo.setFitHeight(clamp(height * 0.25, 80, 377));
+            title.setStyle("-fx-font-size: " + Math.round(clamp(height * 0.07, 36, 64)) + "px;");
+            hero.setSpacing(clamp(height * 0.012, 6, 18));
+            actions.setSpacing(clamp(height * 0.01, 5, 10));
+            instructions.setSpacing(clamp(height * 0.012, 6, 14));
+        } else {
+            root.getStyleClass().remove("menu-compact");
+            logo.setFitHeight(0);
+            logo.setFitWidth(300);
+            title.setStyle("");
+            hero.setSpacing(18);
+            actions.setSpacing(10);
+            instructions.setSpacing(14);
+        }
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
 }

@@ -23,6 +23,8 @@
 .home-wrap { -fx-padding: 48px 24px 30px; } .setup-wrap { -fx-padding: 24px 16px; }
 .card { -fx-background-color: #1E1430; -fx-border-color: #382851; -fx-border-radius: 16px; -fx-background-radius: 16px; -fx-padding: 22px; }
 .scroll-pane,.scroll-pane > .viewport { -fx-background-color: transparent; }
+/* A screen whose root is a ScrollPane keeps the page background when its content is shorter than the window */
+.root.scroll-pane { -fx-background-color: radial-gradient(center 85% 0%, radius 90%, #29142F 0%, #130C1F 70%); }
 .scroll-bar { -fx-background-color: #130C1F; } .scroll-bar .thumb { -fx-background-color: #4C3A6A; }
 .text-field,.combo-box { -fx-background-color: #170F27; -fx-text-fill: #F4ECFB; -fx-border-color: #4C3A6A; -fx-border-width: 1.5px; -fx-border-radius: 10px; -fx-background-radius: 10px; -fx-padding: 9px 12px; -fx-min-height: 42px; }
 .text-field { -fx-prompt-text-fill: #7E6E96; }
@@ -39,3 +41,36 @@
 .dialog-pane { -fx-background-color: #1E1430; } .dialog-pane .header-panel { -fx-background-color: #281B3E; }
 .rules-content { -fx-padding: 20px; } .rules-table { -fx-hgap: 10px; -fx-vgap: 12px; }
 .table-heading { -fx-text-fill: #BC92F7; -fx-font-weight: bold; } .table-cell { -fx-font-size: 13px; }
+
+/* FR-UI-11: compact game screen for window heights below 800 (e.g. 1280x680 at 150% scaling) */
+.game-compact .card { -fx-padding: 10px 12px; -fx-spacing: 4px; }
+.game-compact .h1 { -fx-font-size: 22px; }
+.game-compact .body, .game-compact .muted { -fx-font-size: 13px; -fx-line-spacing: 1px; }
+.game-compact .move-button { -fx-min-height: 30px; -fx-padding: 4px 10px; -fx-font-size: 13px; }
+.game-compact .button { -fx-min-height: 34px; -fx-padding: 6px 12px; }
+.game-compact .card-list { -fx-spacing: 4px; }
+
+/* FR-UI-11: compact Main Menu for window heights below 800 */
+.menu-compact .home-wrap { -fx-padding: 12px 24px 12px; }
+.menu-compact .lead { -fx-font-size: 14px; -fx-line-spacing: 2px; }
+.menu-compact .button { -fx-min-height: 36px; -fx-padding: 6px 16px; }
+.menu-compact .card { -fx-padding: 14px 18px; }
+.menu-compact .body { -fx-font-size: 13px; -fx-line-spacing: 1px; }
+
+/* FR-UI-11: compact Game Setup for window heights below 800 */
+.setup-compact .setup-wrap { -fx-padding: 10px 16px; }
+.setup-compact .card { -fx-padding: 14px 18px; }
+.setup-compact .h1 { -fx-font-size: 24px; }
+.setup-compact .level-card { -fx-min-height: 0; -fx-padding: 10px 12px; }
+.setup-compact .level-card .muted { -fx-font-size: 12px; }
+.setup-compact .muted { -fx-font-size: 13px; }
+.setup-compact .button, .setup-compact .toggle-button, .setup-compact .text-field, .setup-compact .combo-box { -fx-min-height: 36px; }
+.setup-compact .text-field, .setup-compact .combo-box { -fx-padding: 6px 12px; }
+.setup-compact .button, .setup-compact .toggle-button { -fx-padding: 6px 14px; }
+.setup-compact .combo-box { -fx-padding: 0px 4px; }
+.setup-compact .combo-box .list-cell { -fx-padding: 4px 8px; }
+
+/* FR-UI-11: compact results screen for window heights below 800 */
+.results-compact .card { -fx-padding: 12px 18px; -fx-spacing: 8px; }
+.results-compact .result-row { -fx-padding: 6px 12px; }
+.results-compact .h1 { -fx-font-size: 26px; }

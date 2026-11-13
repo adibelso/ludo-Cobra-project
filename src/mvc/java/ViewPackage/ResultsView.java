@@ -9,6 +9,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -35,12 +36,19 @@ public final class ResultsView {
     private final VBox ranking = new VBox(10);
     private final Button newGameButton;
     private final Button mainMenuButton;
+    private final ImageView mark = Ui.logo("/images/cobra-mark.png", 72);
+    private final VBox title;
+    private final VBox page;
+    private Boolean compactLayout;
+
+    /** Below this window height the results use a compact layout (FR-UI-11); the full page needs about 770 px. */
+    private static final double COMPACT_HEIGHT = 800;
 
     public ResultsView(Runnable onNewGame, Runnable onMainMenu) {
         Objects.requireNonNull(onNewGame);
         Objects.requireNonNull(onMainMenu);
 
-        VBox title = new VBox(10,
+        title = new VBox(10,
                 Ui.label("FINAL RESULTS", "eyebrow"), heading, description);
 
         VBox timeCard = Ui.card(Ui.label("GAME TIME", "eyebrow"), elapsed);
@@ -63,14 +71,33 @@ public final class ResultsView {
         actions.setAlignment(Pos.CENTER_LEFT);
         actions.getChildren().addAll(historyButton, newGameButton, mainMenuButton);
 
-        VBox page = new VBox(22,
-                Ui.logo("/images/cobra-mark.png", 72), title, summary, rankingCard, actions);
+        page = new VBox(22, mark, title, summary, rankingCard, actions);
         page.setMaxWidth(760);
-        page.setPadding(new Insets(28, 16, 32, 16));
 
         StackPane centered = new StackPane(page);
         centered.setAlignment(Pos.TOP_CENTER);
+        // The scroll bar remains only as a fallback for windows smaller than 1024x600.
         root = Ui.scroll(centered);
+        root.heightProperty().addListener((observable, oldHeight, height) ->
+                applyDensity(height.doubleValue() > 0 && height.doubleValue() < COMPACT_HEIGHT));
+        applyDensity(false);
+    }
+
+    /** FR-UI-11: hides the logo mark and tightens spacing so four ranked players fit a 1024x600 window. */
+    private void applyDensity(boolean compact) {
+        if (compactLayout != null && compactLayout == compact) return;
+        compactLayout = compact;
+        if (compact) {
+            root.getStyleClass().add("results-compact");
+        } else {
+            root.getStyleClass().remove("results-compact");
+        }
+        mark.setVisible(!compact);
+        mark.setManaged(!compact);
+        page.setSpacing(compact ? 10 : 22);
+        page.setPadding(compact ? new Insets(10, 16, 10, 16) : new Insets(28, 16, 32, 16));
+        title.setSpacing(compact ? 4 : 10);
+        ranking.setSpacing(compact ? 6 : 10);
     }
 
     public Parent getRoot() {
@@ -112,6 +139,7 @@ public final class ResultsView {
             HBox row = new HBox(12, rank, color, name, colorName);
             row.setAlignment(Pos.CENTER_LEFT);
             row.setPadding(new Insets(12));
+            row.getStyleClass().add("result-row");
             row.setStyle("-fx-background-color: " + (index == 0 ? "#2D2149" : "#170F27")
                     + "; -fx-background-radius: 10;");
             ranking.getChildren().add(row);
