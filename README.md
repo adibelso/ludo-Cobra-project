@@ -4,11 +4,13 @@ Desktop Ludo game for 2–4 players on one computer, with Software Engineering q
 surprise squares (Medium and Hard boards, Iterations 2–3).
 Software Engineering course project, University of Haifa — team **COBRA**.
 
-Java 17 · JavaFX 17 · Maven · MVC (`Model`, `View`, `Controller` packages) · JUnit 5
+Java 17 · JavaFX 17 · Maven · MVC (`ModelPackage`, `ViewPackage`, `Controller` packages) · JUnit 5
+
+**Latest release:** [Iteration 1 (`v0.1-iteration1`)](https://github.com/adibelso/ludo-Cobra-project/releases/tag/v0.1-iteration1) — download `ludo-cobra-iteration1.jar` there.
 
 ## Run the game
 
-**Runnable jar** (Windows and macOS on Apple Silicon):
+**Runnable jar** (tested on Windows and macOS on Apple Silicon):
 
 ```
 java -jar ludo-cobra-iteration1.jar
@@ -29,7 +31,7 @@ mvn clean javafx:run
 mvn clean package
 ```
 
-Compiles the code, runs all JUnit tests and creates `target/ludo-cobra-iteration1.jar`
+Compiles the code, runs all 99 JUnit tests and creates `target/ludo-cobra-iteration1.jar`
 (one runnable jar that contains JavaFX).
 
 ## What Iteration 1 includes
@@ -43,6 +45,7 @@ Compiles the code, runs all JUnit tests and creates `target/ludo-cobra-iteration
 - Capture (opponents sent back to the castle), protected squares, double blocks
 - Finishing ranks, end of game when one player is left, results screen with the time
 - Game timer (mm:ss), leave-game confirmation (an unfinished game is not saved)
+- Every screen fits the window down to 1024×600 (also on Windows with display scaling)
 
 ## Project structure
 
@@ -52,13 +55,22 @@ src/mvc/java/
   ViewPackage/  JavaFX screens (MainApp, MainMenuView, GameSetupView, GameView, BoardView, ...)
   Controller/   connects screens and Model (AppNavigator, GameController, GameTimer)
 src/mvc/resources/    styles, fonts, images
-src/test/java/        JUnit 5 tests of the Model
-docs/ClassDiagram_COBRA.drawio   class diagram of the Model (keep in sync with the code)
+src/test/java/ModelPackage/   JUnit 5 tests, including acceptance tests US2–US6
+docs/ClassDiagram_COBRA.drawio      class diagram of the whole system (keep in sync with the code)
+docs/AcceptanceTests_Iteration1.md  acceptance tests: automated list and manual checklist
 WORK_PLAN.md          iterations, tasks and owners
 ```
 
+![Class diagram of the whole system](docs/ClassDiagram_COBRA.png)
+
 Classes planned for Iterations 2–3 (questions, surprises, history, administrator) already
 exist as stubs: they throw `UnsupportedOperationException` and are not used by the Easy game.
+
+## Tests
+
+`mvn test` runs 99 JUnit 5 tests in 18 classes: the game rules (board, dice, turns, movement,
+capture, blocks, ranking, timer) and automated acceptance tests for user stories US2–US6.
+The manual checklist for US1–US6 is in `docs/AcceptanceTests_Iteration1.md`.
 
 ## Team
 
