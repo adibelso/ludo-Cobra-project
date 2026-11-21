@@ -1,11 +1,38 @@
 package ModelPackage;
 
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Singleton: the only access to questions.enc, history.csv and admin.dat.
+ * SRS: DC-05, FR-SI-03 (question bank loaded at startup), NFR-SEC-01 (bank stored encrypted),
+ * NFR-REL-01 (a missing or invalid file is reported, the application keeps running),
+ * NFR-POR-01 (no machine-specific paths).
  *
- * <p>Owner: TBD &middot; first needed in iteration 3.
+ * <p>The files live in {@code ~/.cobra-ludo}. On the first run the default question bank
+ * packed in the jar ({@code /data/questions.enc}) is copied there, so later changes made by the
+ * administrator (Iteration 3) are kept between runs.</p>
+ *
+ * <p>{@code questions.enc} is the question CSV (header
+ * {@code id,level,question,answer1,answer2,answer3,answer4,correctAnswer}, correctAnswer 1–4)
+ * encrypted with AES-GCM: a 12-byte random IV followed by the ciphertext and its tag.</p>
+ *
+ * <p>Owner: Roni &middot; first needed in iteration 2.
  * Generated from the class diagram (docs/ClassDiagram_COBRA.drawio); keep both in sync.</p>
  */
 public class SysData {
@@ -17,23 +44,60 @@ public class SysData {
     private static final String HISTORY_FILE = "history.csv";
     private static final String ADMIN_FILE = "admin.dat";
 
+    /** Default question bank packed in the jar. */
+    static final String DEFAULT_QUESTIONS_RESOURCE = "/data/" + QUESTIONS_FILE;
+    static final String CSV_HEADER = "id,level,question,answer1,answer2,answer3,answer4,correctAnswer";
+    private static final int CSV_COLUMNS = 8;
+
+    private static final String CIPHER = "AES/GCM/NoPadding";
+    private static final int IV_LENGTH = 12;
+    private static final int TAG_BITS = 128;
+    /** Fixed application key: keeps the bank unreadable as plain text (NFR-SEC-01). */
+    private static final byte[] KEY = {
+        0x43, 0x4F, 0x42, 0x52, 0x41, 0x2D, 0x4C, 0x75,
+        0x64, 0x6F, 0x2D, 0x51, 0x42, 0x61, 0x6E, 0x6B
+    };
+
+    private final Path dataDirectory;
+
     private SysData() {
-        // TODO: implement
+        this(Path.of(System.getProperty("user.home"), ".cobra-ludo"));
     }
 
-    public static SysData getInstance() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+    /**
+     * Creates an instance on another data folder. Only for tests; the application uses {@link #getInstance()}.
+     */
+    SysData(Path dataDirectory) {
+        this.dataDirectory = dataDirectory;
+        this.questions = List.of();
     }
 
+    public static synchronized SysData getInstance() {
+        if (instance == null) {
+            instance = new SysData();
+        }
+        return instance;
+    }
+
+    /**
+     * FR-SI-03: reads and decrypts the question bank. If the data folder has no bank yet, the
+     * default bank from the jar is copied there first.
+     *
+     * @return the loaded questions (unmodifiable)
+     * @throws IllegalStateException with a message for the user if the file is missing,
+     *                               cannot be decrypted or is not in the expected format;
+     *                               the previously loaded questions are kept
+     */
     public List<Question> loadQuestions() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        decryptQuestions();
+        return questions;
     }
 
+    /**
+     * @return the questions loaded last (unmodifiable; empty before the first successful load)
+     */
     public List<Question> getQuestions() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return questions;
     }
 
     public List<String> addQuestion(Question question) {
@@ -51,13 +115,32 @@ public class SysData {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * FR-QM-02: checks every loaded question and that no two questions share an ID.
+     *
+     * @return the problems found, each starting with the question ID; empty if the bank is valid
+     */
     public List<String> validateQuestionBank() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        List<String> errors = new ArrayList<>();
+        Set<Integer> ids = new HashSet<>();
+        for (Question question : questions) {
+            for (String error : question.validate()) {
+                errors.add("Question " + question.getId() + ": " + error);
+            }
+            if (!ids.add(question.getId())) {
+                errors.add("Question " + question.getId() + ": ID is used by another question");
+            }
+        }
+        return errors;
     }
 
+    /**
+     * Writes the current questions to {@code questions.enc}, encrypted.
+     *
+     * @throws IllegalStateException if the file cannot be written
+     */
     public void saveQuestions() {
-        // TODO: implement
+        encryptQuestions();
     }
 
     public List<GameRecord> loadHistory() {
@@ -89,10 +172,186 @@ public class SysData {
     }
 
     private void encryptQuestions() {
-        // TODO: implement
+        try {
+            Files.createDirectories(dataDirectory);
+            byte[] encrypted = encrypt(toCsv(questions).getBytes(StandardCharsets.UTF_8));
+            Files.write(dataDirectory.resolve(QUESTIONS_FILE), encrypted);
+        } catch (IOException e) {
+            throw new IllegalStateException("The question bank could not be saved: " + e.getMessage(), e);
+        }
     }
 
     private void decryptQuestions() {
-        // TODO: implement
+        Path file = dataDirectory.resolve(QUESTIONS_FILE);
+        byte[] encrypted;
+        try {
+            encrypted = Files.exists(file) ? Files.readAllBytes(file) : installDefaultBank(file);
+        } catch (IOException e) {
+            throw new IllegalStateException("The question bank could not be read: " + e.getMessage(), e);
+        }
+        String csv;
+        try {
+            csv = new String(decrypt(encrypted), StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(
+                    "The question bank file " + file + " is damaged or was not encrypted by COBRA Ludo.", e);
+        }
+        questions = Collections.unmodifiableList(parseCsv(csv));
+    }
+
+    /**
+     * Copies the default bank from the jar into the data folder. If the folder is not writable the
+     * default bank is still returned, so the game can run.
+     */
+    private static byte[] installDefaultBank(Path file) throws IOException {
+        byte[] bank;
+        try (InputStream in = SysData.class.getResourceAsStream(DEFAULT_QUESTIONS_RESOURCE)) {
+            if (in == null) {
+                throw new IOException("the default question bank is missing from the application");
+            }
+            bank = in.readAllBytes();
+        }
+        try {
+            Files.createDirectories(file.getParent());
+            Files.write(file, bank);
+        } catch (IOException ignored) {
+            // Read-only home folder: play with the default bank without saving a copy.
+        }
+        return bank;
+    }
+
+    // ----- encryption (package-private for tests and the bank tool) -----
+
+    static byte[] encrypt(byte[] plain) {
+        try {
+            byte[] iv = new byte[IV_LENGTH];
+            new SecureRandom().nextBytes(iv);
+            Cipher cipher = Cipher.getInstance(CIPHER);
+            cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(KEY, "AES"), new GCMParameterSpec(TAG_BITS, iv));
+            byte[] body = cipher.doFinal(plain);
+            byte[] result = Arrays.copyOf(iv, IV_LENGTH + body.length);
+            System.arraycopy(body, 0, result, IV_LENGTH, body.length);
+            return result;
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("AES-GCM is not available", e);
+        }
+    }
+
+    /**
+     * @throws GeneralSecurityException if the data is too short, was changed or used another key
+     */
+    static byte[] decrypt(byte[] encrypted) throws GeneralSecurityException {
+        if (encrypted.length <= IV_LENGTH) {
+            throw new GeneralSecurityException("File too short");
+        }
+        Cipher cipher = Cipher.getInstance(CIPHER);
+        cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(KEY, "AES"),
+                new GCMParameterSpec(TAG_BITS, encrypted, 0, IV_LENGTH));
+        return cipher.doFinal(encrypted, IV_LENGTH, encrypted.length - IV_LENGTH);
+    }
+
+    // ----- CSV format (package-private for tests and the bank tool) -----
+
+    /**
+     * Parses the question CSV. Field values may be quoted ("...") to contain commas, quotes ("")
+     * or line breaks. The header row is required.
+     *
+     * @throws IllegalStateException naming the line of the first row that cannot be read
+     */
+    static List<Question> parseCsv(String csv) {
+        List<List<String>> rows = splitCsv(csv);
+        if (rows.isEmpty() || !String.join(",", rows.get(0)).trim().equalsIgnoreCase(CSV_HEADER)) {
+            throw new IllegalStateException("The question bank has no valid header row.");
+        }
+        List<Question> result = new ArrayList<>();
+        for (int index = 1; index < rows.size(); index++) {
+            List<String> row = rows.get(index);
+            if (row.size() == 1 && row.get(0).isBlank()) {
+                continue;
+            }
+            String where = "The question bank row " + (index + 1);
+            if (row.size() != CSV_COLUMNS) {
+                throw new IllegalStateException(where + " has " + row.size() + " fields instead of " + CSV_COLUMNS + ".");
+            }
+            try {
+                int id = Integer.parseInt(row.get(0).trim());
+                Difficulty level = Difficulty.valueOf(row.get(1).trim().toUpperCase(Locale.ROOT));
+                int correct = Integer.parseInt(row.get(7).trim()) - 1;
+                result.add(new Question(id, row.get(2).trim(), level,
+                        List.of(row.get(3).trim(), row.get(4).trim(), row.get(5).trim(), row.get(6).trim()),
+                        correct));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalStateException(where + " has an invalid ID, level or correct answer.", e);
+            }
+        }
+        return result;
+    }
+
+    static String toCsv(List<Question> bank) {
+        StringBuilder csv = new StringBuilder(CSV_HEADER).append('\n');
+        for (Question question : bank) {
+            List<String> fields = new ArrayList<>();
+            fields.add(String.valueOf(question.getId()));
+            fields.add(question.getLevel().name());
+            fields.add(question.getText());
+            fields.addAll(question.getAnswers());
+            fields.add(String.valueOf(question.getCorrectAnswerIndex() + 1));
+            for (int index = 0; index < fields.size(); index++) {
+                if (index > 0) {
+                    csv.append(',');
+                }
+                csv.append(quote(fields.get(index)));
+            }
+            csv.append('\n');
+        }
+        return csv.toString();
+    }
+
+    private static String quote(String field) {
+        if (field.contains(",") || field.contains("\"") || field.contains("\n") || field.contains("\r")) {
+            return '"' + field.replace("\"", "\"\"") + '"';
+        }
+        return field;
+    }
+
+    private static List<List<String>> splitCsv(String csv) {
+        List<List<String>> rows = new ArrayList<>();
+        List<String> row = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean quoted = false;
+        String text = csv.startsWith("﻿") ? csv.substring(1) : csv;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (quoted) {
+                if (c == '"' && i + 1 < text.length() && text.charAt(i + 1) == '"') {
+                    field.append('"');
+                    i++;
+                } else if (c == '"') {
+                    quoted = false;
+                } else {
+                    field.append(c);
+                }
+            } else if (c == '"') {
+                quoted = true;
+            } else if (c == ',') {
+                row.add(field.toString());
+                field.setLength(0);
+            } else if (c == '\n' || c == '\r') {
+                if (c == '\r' && i + 1 < text.length() && text.charAt(i + 1) == '\n') {
+                    i++;
+                }
+                row.add(field.toString());
+                field.setLength(0);
+                rows.add(row);
+                row = new ArrayList<>();
+            } else {
+                field.append(c);
+            }
+        }
+        if (field.length() > 0 || !row.isEmpty()) {
+            row.add(field.toString());
+            rows.add(row);
+        }
+        return rows;
     }
 }
