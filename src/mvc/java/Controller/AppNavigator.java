@@ -4,6 +4,7 @@ import ModelPackage.Game;
 import ModelPackage.GameManager;
 import ModelPackage.GameSetting;
 import ModelPackage.GameStatus;
+import ModelPackage.SysData;
 import ViewPackage.Dialogs;
 import ViewPackage.GameSetupView;
 import ViewPackage.GameView;
@@ -64,6 +65,28 @@ public final class AppNavigator {
                         "Question management will be available in a later version."),
                 this::requestExit);
         show(menu.getRoot());
+    }
+
+    /**
+     * FR-SI-03: loads the encrypted question bank at startup. A missing, damaged or invalid bank
+     * is reported and the application keeps running (NFR-REL-01); the Easy board needs no questions.
+     * Call after the stage is shown so the notice has an owner window.
+     */
+    public void loadQuestionBank() {
+        SysData data = SysData.getInstance();
+        try {
+            data.loadQuestions();
+        } catch (IllegalStateException exception) {
+            Dialogs.notice(stage, "Question bank not loaded",
+                    exception.getMessage() + "\n\nQuestion squares will be skipped until the bank is fixed.");
+            return;
+        }
+        List<String> problems = data.validateQuestionBank();
+        if (!problems.isEmpty()) {
+            Dialogs.notice(stage, "Question bank has problems",
+                    String.join("\n", problems.subList(0, Math.min(5, problems.size())))
+                            + (problems.size() > 5 ? "\n… and " + (problems.size() - 5) + " more." : ""));
+        }
     }
 
     public void showGameSetup() {

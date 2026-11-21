@@ -18,9 +18,11 @@ public final class MainApp extends Application {
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
         stage.setMinWidth(Math.min(640, screen.getWidth()));
         stage.setMinHeight(Math.min(520, screen.getHeight()));
-        new AppNavigator(stage, new GameManager()).showMainMenu();
+        AppNavigator navigator = new AppNavigator(stage, new GameManager());
+        navigator.showMainMenu();
         stage.show();
         fitToScreen(stage, screen);
+        navigator.loadQuestionBank();
     }
 
     /**
