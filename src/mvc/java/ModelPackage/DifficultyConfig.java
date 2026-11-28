@@ -56,18 +56,68 @@ public class DifficultyConfig {
      * @return the configuration for that level
      * @throws UnsupportedOperationException for levels not supported yet
      */
+    
+    /**
+     * Returns the board parameters for the selected difficulty
+     * according to Table 2 of the SRS.
+     *
+     * @param level difficulty level
+     * @return the configuration for that level
+     */
     public static DifficultyConfig forDifficulty(Difficulty level) {
-        if (level == Difficulty.EASY) {
-            Map<Difficulty, Integer> noQuestions = new EnumMap<>(Difficulty.class);
-            for (Difficulty questionLevel : Difficulty.values()) {
-                noQuestions.put(questionLevel, 0);
-            }
-            return new DifficultyConfig(Difficulty.EASY, EASY_TRACK_LENGTHS, EASY_HOME_PATH_LENGTH,
-                    EASY_SAFE_SQUARE_COUNT, EASY_ARROW_SQUARE_COUNT, noQuestions,
-                    EASY_SURPRISE_SQUARE_COUNT, EASY_DICE_TYPES);
-        }
-        throw new UnsupportedOperationException("Difficulty " + level + " is planned for Iteration 2");
+        return switch (level) {
+            case EASY -> new DifficultyConfig(
+                    Difficulty.EASY,
+                    EASY_TRACK_LENGTHS,
+                    EASY_HOME_PATH_LENGTH,
+                    EASY_SAFE_SQUARE_COUNT,
+                    EASY_ARROW_SQUARE_COUNT,
+                    createQuestionCounts(0),
+                    EASY_SURPRISE_SQUARE_COUNT,
+                    EASY_DICE_TYPES
+            );
+
+            case MEDIUM -> new DifficultyConfig(
+                    Difficulty.MEDIUM,
+                    List.of(52, 64),
+                    6,
+                    8,
+                    8,
+                    createQuestionCounts(2),
+                    2,
+                    List.of(DiceType.STEPS, DiceType.BOOST)
+            );
+
+            case HARD -> new DifficultyConfig(
+                    Difficulty.HARD,
+                    List.of(52, 64, 72),
+                    6,
+                    12,
+                    12,
+                    createQuestionCounts(3),
+                    3,
+                    List.of(DiceType.STEPS, DiceType.ULTRABOOST)
+            );
+        };
     }
+
+
+    /**
+     * Creates question-square counts for all question levels.
+     *
+     * @param count number of question squares per difficulty
+     * @return question counts by difficulty
+     */
+    private static Map<Difficulty, Integer> createQuestionCounts(int count) {
+        Map<Difficulty, Integer> counts = new EnumMap<>(Difficulty.class);
+
+        for (Difficulty questionLevel : Difficulty.values()) {
+            counts.put(questionLevel, count);
+        }
+
+        return counts;
+    }
+
 
     /**
      * @return the difficulty level of this configuration
@@ -129,9 +179,15 @@ public class DifficultyConfig {
     public int getQuestionCount(Difficulty level) {
         return questionCounts.getOrDefault(level, 0);
     }
-
+    
+    /**
+     * Checks whether the selected difficulty uses the given die.
+     *
+     * @param type dice type
+     * @return true if the die is used by this difficulty
+     */
     public boolean usesDie(DiceType type) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return diceTypes.contains(type);
     }
+
 }
