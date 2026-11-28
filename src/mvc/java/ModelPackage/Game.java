@@ -19,6 +19,7 @@ public class Game {
     private int currentPlayerIndex;
     private int consecutiveSixes;
     private boolean pendingExtraRoll;
+    private boolean pendingSurpriseRoll;
     private DiceRoll currentRoll;
     private TurnStatus turnStatus;
     private GameStatus status;
@@ -44,6 +45,7 @@ public class Game {
         this.currentPlayerIndex = 0;
         this.consecutiveSixes = 0;
         this.pendingExtraRoll = false;
+        this.pendingSurpriseRoll = false;
         this.currentRoll = null;
         this.turnStatus = TurnStatus.AWAITING_ROLL;
         this.status = GameStatus.ACTIVE;
@@ -81,20 +83,27 @@ public class Game {
 
     /**
      * Passes the turn to the next player in the fixed entry order, skipping players who have
-     * finished (SRS FR-TRN-01). Resets the consecutive-sixes counter and any pending extra roll,
+     * finished (SRS FR-TRN-01) and players who lose this turn because of a surprise (SRS FR-SUR-04;
+     * the lost turn is used up). Resets the consecutive-sixes counter and any pending extra roll,
      * and waits for the new player's roll.
      */
     public void advanceToNextPlayer() {
         consecutiveSixes = 0;
         pendingExtraRoll = false;
+        pendingSurpriseRoll = false;
         currentRoll = null;
         turnStatus = TurnStatus.AWAITING_ROLL;
         for (int step = 1; step <= players.size(); step++) {
             int candidate = (currentPlayerIndex + step) % players.size();
-            if (!finishingOrder.contains(players.get(candidate))) {
-                currentPlayerIndex = candidate;
-                return;
+            Player player = players.get(candidate);
+            if (finishingOrder.contains(player)) {
+                continue;
             }
+            if (candidate != currentPlayerIndex && player.consumeSkippedTurn()) {
+                continue;
+            }
+            currentPlayerIndex = candidate;
+            return;
         }
     }
 
@@ -108,6 +117,14 @@ public class Game {
      */
     boolean registerRoll(DiceRoll roll) {
         currentRoll = roll;
+        if (roll.getRollType() == RollType.SURPRISE_EXTRA) {
+            // SRS FR-SUR-03: the surprise roll neither counts toward nor resets the three-sixes
+            // sequence; its own 6 still grants another roll, and an earlier 6 stays due.
+            if (roll.isSix()) {
+                pendingExtraRoll = true;
+            }
+            return true;
+        }
         if (!roll.isSix()) {
             pendingExtraRoll = false;
             return true;
@@ -126,12 +143,61 @@ public class Game {
      * extra roll is due (S = 6, even without a legal move); otherwise the turn passes.
      */
     void endTurnStep() {
-        if (pendingExtraRoll) {
+        if (pendingSurpriseRoll) {
+            turnStatus = TurnStatus.AWAITING_ROLL;
+        } else if (pendingExtraRoll) {
             pendingExtraRoll = false;
             turnStatus = TurnStatus.AWAITING_ROLL;
         } else {
             advanceToNextPlayer();
         }
+    }
+
+    /**
+     * Grants the immediate extra roll of a surprise (SRS FR-SUR-01, FR-SUR-03): the current
+     * player's next roll uses the steps and UltraBoost dice.
+     */
+    void grantSurpriseRoll() {
+        pendingSurpriseRoll = true;
+    }
+
+    /**
+     * Uses up the surprise extra roll, when it is rolled.
+     *
+     * @return true if the roll about to be made is the surprise extra roll
+     */
+    boolean takeSurpriseRoll() {
+        boolean due = pendingSurpriseRoll;
+        pendingSurpriseRoll = false;
+        return due;
+    }
+
+    /**
+     * @return true if the current player's next roll is the surprise extra roll (steps + UltraBoost,
+     *         SRS FR-SUR-03), so the screen can say so
+     */
+    public boolean isSurpriseRollDue() {
+        return pendingSurpriseRoll;
+    }
+
+    /**
+     * Cancels an extra roll earned by a 6 (lose-next-turn surprise, SRS FR-SUR-04).
+     */
+    void cancelExtraRoll() {
+        pendingExtraRoll = false;
+    }
+
+    /**
+     * @param piece a piece of this game
+     * @return the player who owns the piece, or null if no player of this game owns it
+     */
+    public Player getOwner(Piece piece) {
+        for (Player player : players) {
+            if (player.getPieces().contains(piece)) {
+                return player;
+            }
+        }
+        return null;
     }
 
     /**

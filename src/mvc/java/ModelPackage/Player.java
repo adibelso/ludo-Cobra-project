@@ -82,12 +82,28 @@ public class Player {
         return true;
     }
 
+    /**
+     * Marks that this player loses their next turn (lose-next-turn surprise, SRS FR-SUR-04).
+     */
     public void markSkipNextTurn() {
-        // TODO: implement
+        skipNextTurn = true;
     }
 
+    /**
+     * Uses up a lost turn (SRS FR-SUR-04): called when the turn would pass to this player.
+     *
+     * @return true if the player had to lose this turn (the mark is then cleared); false otherwise
+     */
     public boolean consumeSkippedTurn() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        boolean skipped = skipNextTurn;
+        skipNextTurn = false;
+        return skipped;
+    }
+
+    /**
+     * @return true if this player will lose their next turn (shown to the players, SRS FR-SUR-04)
+     */
+    public boolean isSkippingNextTurn() {
+        return skipNextTurn;
     }
 }
