@@ -23,8 +23,7 @@ public class QuestionSquare extends Square {
     }
 
     public Difficulty getQuestionLevel() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return questionLevel;
     }
 
     /**

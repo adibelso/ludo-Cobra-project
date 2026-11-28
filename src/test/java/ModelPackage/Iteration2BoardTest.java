@@ -1,0 +1,211 @@
+package ModelPackage;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Iteration 2: FR-BRD-01/02/03, FR-MOV-03 and NFR-MNT-01. */
+class Iteration2BoardTest {
+
+    @Test
+    void difficultyConfigurationsMatchSrs() {
+        assertConfig(Difficulty.EASY, 1, 52, 4, 4, 0, 0, false, false);
+        assertConfig(Difficulty.MEDIUM, 2, 116, 8, 8, 2, 2, true, false);
+        assertConfig(Difficulty.HARD, 3, 188, 12, 12, 3, 3, false, true);
+    }
+
+    private void assertConfig(Difficulty difficulty, int tracks, int shared,
+                              int safe, int arrows, int questionsPerLevel,
+                              int surprises, boolean boost, boolean ultraBoost) {
+        DifficultyConfig config = DifficultyConfig.forDifficulty(difficulty);
+        assertEquals(difficulty, config.getDifficulty());
+        assertEquals(tracks, config.getTrackCount());
+        assertEquals(shared, config.getTotalTrackLength());
+        assertEquals(6, config.getHomePathLength());
+        assertEquals(safe, config.getSafeSquareCount());
+        assertEquals(arrows, config.getArrowSquareCount());
+        assertEquals(surprises, config.getSurpriseSquareCount());
+        for (Difficulty level : Difficulty.values()) {
+            assertEquals(questionsPerLevel, config.getQuestionCount(level));
+        }
+        assertTrue(config.usesDie(DiceType.STEPS));
+        assertEquals(boost, config.usesDie(DiceType.BOOST));
+        assertEquals(ultraBoost, config.usesDie(DiceType.ULTRABOOST));
+    }
+
+    @Test
+    void mediumBoardHasExactCountsAndUniqueCoordinates() {
+        assertBoardCounts(Difficulty.MEDIUM, 116, 8, 8, 2, 2, 17);
+    }
+
+    @Test
+    void hardBoardHasExactCountsAndUniqueCoordinates() {
+        assertBoardCounts(Difficulty.HARD, 188, 12, 12, 3, 3, 19);
+    }
+
+    private void assertBoardCounts(Difficulty difficulty, int shared, int safe,
+                                   int arrows, int questionsPerLevel,
+                                   int surprises, int gridSize) {
+        Board board = createBoard(difficulty, 42);
+        List<Square> squares = board.getAllSquares();
+        assertEquals(shared + 24, squares.size());
+        assertEquals(4L, count(squares, StartSquare.class));
+        assertEquals((long) arrows, count(squares, ArrowSquare.class));
+        assertEquals((long) safe, count(squares, SafeSquare.class));
+        assertEquals((long) surprises, count(squares, SurpriseSquare.class));
+        assertEquals(24L, count(squares, HomeSquare.class));
+        assertEquals(3L * questionsPerLevel, count(squares, QuestionSquare.class));
+        for (Difficulty level : Difficulty.values()) {
+            assertEquals((long) questionsPerLevel, squares.stream()
+                    .filter(s -> s instanceof QuestionSquare q && q.getQuestionLevel() == level)
+                    .count());
+        }
+        Set<Integer> ids = new HashSet<>();
+        Set<String> coordinates = new HashSet<>();
+        for (Square square : squares) {
+            assertTrue(ids.add(square.getId()), "Duplicate ID");
+            assertTrue(coordinates.add(square.getRow() + ":" + square.getColumn()),
+                    "Duplicate coordinates");
+            assertTrue(square.getRow() >= 0 && square.getRow() < gridSize);
+            assertTrue(square.getColumn() >= 0 && square.getColumn() < gridSize);
+            if (square instanceof HomeSquare) {
+                assertTrue(square.getId() >= shared);
+            } else {
+                assertTrue(square.getId() >= 0 && square.getId() < shared);
+            }
+        }
+        for (PlayerColor color : PlayerColor.values()) {
+            Square start = board.getSquareAt(color, 0);
+            assertTrue(start instanceof StartSquare);
+            assertEquals(color, ((StartSquare) start).getOwnerColor());
+            int edge = gridSize - 1;
+            int[][] corners = {{0, 0}, {0, edge}, {edge, edge}, {edge, 0}};
+            assertEquals(corners[color.ordinal()][0], start.getRow());
+            assertEquals(corners[color.ordinal()][1], start.getColumn());
+            assertEquals(arrows / 4L, squares.stream()
+                    .filter(s -> s instanceof ArrowSquare a && a.getOwnerColor() == color)
+                    .count());
+        }
+    }
+
+    @Test
+    void mediumRoutesFollowBothTracksAndOwnHome() {
+        assertRoutes(Difficulty.MEDIUM, new int[]{0, 52, 116});
+    }
+
+    @Test
+    void hardRoutesFollowAllThreeTracksAndOwnHome() {
+        assertRoutes(Difficulty.HARD, new int[]{0, 52, 116, 188});
+    }
+
+    private void assertRoutes(Difficulty difficulty, int[] boundaries) {
+        Board board = createBoard(difficulty, 42);
+        int trackCount = boundaries.length - 1;
+        for (PlayerColor color : PlayerColor.values()) {
+            List<Integer> route = board.getRoute(color);
+            assertEquals(route.size(), new HashSet<>(route).size());
+            assertTrue(board.getSquareAt(color, 0) instanceof StartSquare s
+                    && s.getOwnerColor() == color);
+            int homeStart = route.size() - 6;
+            int currentTrack = trackCount - 1;
+            int transitions = 0;
+            for (int i = 0; i < route.size(); i++) {
+                Square square = board.getSquareAt(color, i);
+                assertNotNull(square);
+                assertEquals(i >= homeStart, board.isHomePath(color, i));
+                if (i >= homeStart) {
+                    assertTrue(square instanceof HomeSquare);
+                    HomeSquare home = (HomeSquare) square;
+                    assertEquals(color, home.getOwnerColor());
+                    assertEquals(i == route.size() - 1, home.isFinalSquare());
+                } else {
+                    assertEquals(currentTrack, trackOf(square.getId(), boundaries));
+                    int nextTrack = trackOf(route.get(i + 1), boundaries);
+                    boolean ownArrow = square instanceof ArrowSquare a && a.getOwnerColor() == color;
+                    if (ownArrow) {
+                        assertEquals(currentTrack - 1, nextTrack, "Own arrow must leave current track");
+                        currentTrack--;
+                        transitions++;
+                    } else {
+                        assertEquals(currentTrack, nextTrack, "Only own arrows may change tracks");
+                        int offset = boundaries[currentTrack];
+                        int length = boundaries[currentTrack + 1] - offset;
+                        assertEquals(offset + (square.getId() - offset + 1) % length,
+                                route.get(i + 1).intValue(), "Clockwise track order");
+                    }
+                }
+                if (i + 1 < route.size()) {
+                    Square next = board.getSquareAt(color, i + 1);
+                                       int rowDistance = Math.abs(square.getRow() - next.getRow());
+                    int columnDistance = Math.abs(square.getColumn() - next.getColumn());
+
+                    boolean adjacent = rowDistance + columnDistance == 1;
+
+                    boolean innerCorner = square.getId() < 52
+                            && next.getId() < 52
+                            && square.getId() % 13 == 4
+                            && next.getId() == square.getId() + 1
+                            && rowDistance == 1
+                            && columnDistance == 1;
+
+                    assertTrue(adjacent || innerCorner,
+                            "Disconnected route for " + color + " at " + i);
+                }
+            }
+            assertEquals(trackCount, transitions);
+            assertEquals(-1, currentTrack);
+            assertNull(board.getNextSquare(color, route.size() - 1));
+        }
+    }
+
+    private int trackOf(int id, int[] boundaries) {
+        for (int i = 0; i < boundaries.length - 1; i++) {
+            if (id >= boundaries[i] && id < boundaries[i + 1]) return i;
+        }
+        return -1; // home squares are after all shared tracks
+    }
+
+    @Test
+    void randomSpecialPlacementPreservesFixedSquares() {
+        for (Difficulty difficulty : List.of(Difficulty.MEDIUM, Difficulty.HARD)) {
+            Board baseline = createBoard(difficulty, 0);
+            Set<Set<Integer>> layouts = new HashSet<>();
+            for (int seed = 0; seed < 10; seed++) {
+                Board board = createBoard(difficulty, seed);
+                Set<Integer> specialIds = new HashSet<>();
+                for (Square square : board.getAllSquares()) {
+                    Square fixed = baseline.getSquare(square.getId());
+                    if (fixed instanceof StartSquare || fixed instanceof ArrowSquare
+                            || fixed instanceof HomeSquare) {
+                        assertEquals(fixed.getClass(), square.getClass());
+                        assertEquals(fixed.getRow(), square.getRow());
+                        assertEquals(fixed.getColumn(), square.getColumn());
+                    }
+                    if (square instanceof SafeSquare || square instanceof QuestionSquare
+                            || square instanceof SurpriseSquare) {
+                        assertTrue(specialIds.add(square.getId()));
+                        assertFalse(fixed instanceof StartSquare || fixed instanceof ArrowSquare
+                                || fixed instanceof HomeSquare);
+                    }
+                }
+                assertEquals(difficulty == Difficulty.MEDIUM ? 16 : 24, specialIds.size());
+                layouts.add(specialIds);
+            }
+            assertTrue(layouts.size() > 1, "Placement should vary across seeds");
+        }
+    }
+
+    private long count(List<Square> squares, Class<? extends Square> type) {
+        return squares.stream().filter(type::isInstance).count();
+    }
+
+    private Board createBoard(Difficulty difficulty, long seed) {
+        return new BoardFactory(new Random(seed))
+                .createBoard(DifficultyConfig.forDifficulty(difficulty));
+    }
+}
