@@ -12,11 +12,21 @@ import java.util.Random;
  * Generated from the class diagram (docs/ClassDiagram_COBRA.drawio); keep both in sync.</p>
  */
 public class GameManager {
+    /** Safety limit for squares activated one after another in one turn step (SRS FR-QST-04). */
+    private static final int MAX_CHAINED_ACTIVATIONS = 20;
+
     private Game activeGame;
     private final Random random;
+    private final GameRulesConfig rules;
     private DiceRollStrategy diceStrategy;
+    private DiceRollStrategy surpriseDiceStrategy;
+    private Dice setbackDie;
     private Question pendingQuestion;
     private Piece pendingPiece;
+    private List<Piece> surpriseTargets = List.of();
+    private SurpriseType lastSurprise;
+    private final List<String> notices = new ArrayList<>();
+    private int chainedActivations;
 
     /**
      * Creates a game manager whose dice use their own random source.
@@ -34,10 +44,25 @@ public class GameManager {
      * @throws IllegalArgumentException if random is null
      */
     public GameManager(Random random) {
+        this(random, new GameRulesConfig());
+    }
+
+    /**
+     * Creates a game manager with given rule values (tests use it to choose the surprise drawn).
+     *
+     * @param random random source shared by the dice
+     * @param rules  question steps, surprise weights and the surprise draw
+     * @throws IllegalArgumentException if random or rules is null
+     */
+    GameManager(Random random, GameRulesConfig rules) {
         if (random == null) {
             throw new IllegalArgumentException("Random source is required");
         }
+        if (rules == null) {
+            throw new IllegalArgumentException("Rule values are required");
+        }
         this.random = random;
+        this.rules = rules;
     }
 
     /**
@@ -52,9 +77,37 @@ public class GameManager {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * Opponent pieces the current player may choose for the opponent-setback surprise
+     * (SRS FR-SUR-02): pieces on a shared track that can move back at least one square. Use
+     * {@link Game#getOwner(Piece)} to group them by opponent.
+     *
+     * @return the pieces to choose from while the turn waits for a target; otherwise an empty list
+     */
     public List<Piece> getSurpriseTargets() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        if (activeGame == null || activeGame.getTurnStatus() != TurnStatus.AWAITING_TARGET) {
+            return List.of();
+        }
+        return List.copyOf(surpriseTargets);
+    }
+
+    /**
+     * @return the surprise drawn during the last roll or move, or null if none was drawn
+     */
+    public SurpriseType getLastSurprise() {
+        return lastSurprise;
+    }
+
+    /**
+     * Returns and clears the notices of the last actions, in plain English, for the game screen
+     * (for example the surprise that was applied, or a cancelled setback, SRS FR-SUR-02).
+     *
+     * @return the notices, oldest first; empty if there are none
+     */
+    public List<String> pollNotices() {
+        List<String> polled = List.copyOf(notices);
+        notices.clear();
+        return polled;
     }
 
     /**
@@ -78,8 +131,10 @@ public class GameManager {
         }
         activeGame = new Game(config, board, players);
         diceStrategy = selectDiceStrategy(config);
-        pendingQuestion = null;
-        pendingPiece = null;
+        surpriseDiceStrategy = new HardDiceRollStrategy(random);
+        setbackDie = new Dice(DiceType.STEPS, GameRulesConfig.STEPS_DIE_SIDES, random);
+        clearTurnData();
+        notices.clear();
         return activeGame;
     }
 
@@ -88,14 +143,18 @@ public class GameManager {
      * S only in Easy, S and Boost in Medium, S and UltraBoost in Hard. The third S = 6 in a row is
      * cancelled and the turn passes. If no legal move exists the turn step ends at once (same
      * player rolls again after S = 6, also when M = 0, otherwise the turn passes); else the game
-     * waits for the player's move.
+     * waits for the player's move. The extra roll of a surprise uses the steps and UltraBoost dice
+     * in every difficulty and is not counted in the three-sixes sequence (SRS FR-SUR-03).
      *
      * @return the roll that was made
      * @throws IllegalStateException if no game is active or the turn is not waiting for a roll
      */
     public DiceRoll rollDice() {
         Game game = requireTurnStatus(TurnStatus.AWAITING_ROLL);
-        DiceRoll roll = diceStrategy.roll(RollType.NORMAL);
+        lastSurprise = null;
+        DiceRoll roll = game.takeSurpriseRoll()
+                ? surpriseDiceStrategy.roll(RollType.SURPRISE_EXTRA)
+                : diceStrategy.roll(RollType.NORMAL);
         if (!game.registerRoll(roll)) {
             return roll;
         }
@@ -123,6 +182,8 @@ public class GameManager {
     /**
      * Executes the chosen move and completes the turn step (SRS FR-TRN-04, FR-TRN-05, FR-MOV-03,
      * FR-CAP-01, FR-END-01, FR-END-02): exactly one move per roll, with capture handled by the board.
+     * The square the piece lands on is then applied: a question or a surprise (SRS FR-QST-01,
+     * FR-SUR-01), which may make the turn wait for an answer or a setback target.
      * If the player now has all pieces home they get the next finishing rank and the turn passes
      * (even after S = 6); if only one unfinished player remains the game is FINISHED. Otherwise the
      * same player rolls again only if S = 6. The timer is not stopped here.
@@ -137,16 +198,10 @@ public class GameManager {
         }
         Game game = requireTurnStatus(TurnStatus.AWAITING_MOVE);
         game.setTurnStatus(TurnStatus.RESOLVING);
+        lastSurprise = null;
+        chainedActivations = 0;
         game.getBoard().applyMove(game, move);
-        Player player = game.getCurrentPlayer();
-        if (player.hasFinished(game.getBoard())) {
-            game.completePlayer(player);
-            if (!checkGameEnd()) {
-                game.advanceToNextPlayer();
-            }
-            return;
-        }
-        nextTurn();
+        handleLanding(move.getPiece());
     }
 
     public boolean answerQuestion(int answerIndex) {
@@ -159,8 +214,32 @@ public class GameManager {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * Applies the opponent-setback surprise to the chosen piece (SRS FR-SUR-01, FR-SUR-02): the
+     * steps die is rolled and the piece moves back &lceil;S / 2&rceil; squares (1&rarr;1, 3&rarr;2,
+     * 5&rarr;3) with the special-movement rules; it may capture on the square it reaches. Then the
+     * turn step is completed. The moved opponent piece does not activate the square it reaches.
+     *
+     * @param target one of {@link #getSurpriseTargets()}
+     * @throws IllegalStateException    if no game is active or the turn is not waiting for a target
+     * @throws IllegalArgumentException if target is not one of the offered pieces
+     */
     public void chooseSurpriseTarget(Piece target) {
-        // TODO: implement
+        Game game = requireTurnStatus(TurnStatus.AWAITING_TARGET);
+        if (target == null || !surpriseTargets.contains(target)) {
+            throw new IllegalArgumentException("Choose one of the offered opponent pieces");
+        }
+        Player owner = game.getOwner(target);
+        game.setTurnStatus(TurnStatus.RESOLVING);
+        int steps = setbackDie.roll();
+        int back = (steps + 1) / 2;
+        boolean moved = game.getBoard().moveSpecial(game, target, owner.getColor(), -back);
+        notices.add(owner.getName() + " rolled " + steps + ": piece " + pieceNumber(owner, target)
+                + (moved ? " moves back " + back + (back == 1 ? " square." : " squares.")
+                         : " cannot move back and stays."));
+        surpriseTargets = List.of();
+        pendingPiece = null;
+        completeMoveStep();
     }
 
     /**
@@ -203,8 +282,8 @@ public class GameManager {
             activeGame.abandon();
         }
         activeGame = null;
-        pendingQuestion = null;
-        pendingPiece = null;
+        clearTurnData();
+        notices.clear();
     }
 
     private Game requireTurnStatus(TurnStatus expected) {
@@ -239,15 +318,171 @@ public class GameManager {
         return new EasyDiceRollStrategy(random);
     }
 
+    /**
+     * Applies the square a piece of the current player has just reached (SRS FR-QST-01,
+     * FR-SUR-01, FR-CAP-08): capture has already happened on the board. A question square asks a
+     * question, a surprise square applies a random surprise; any other square completes the step.
+     */
     private void handleLanding(Piece piece) {
-        // TODO: implement
+        Game game = activeGame;
+        Square square = piece.getCurrentSquare(game.getBoard(), game.getCurrentPlayer().getColor());
+        if (square instanceof QuestionSquare questionSquare) {
+            if (startQuestion(piece, questionSquare)) {
+                return;
+            }
+        } else if (square instanceof SurpriseSquare) {
+            applySurprise(rules.drawSurprise(), piece);
+            return;
+        }
+        completeMoveStep();
     }
 
+    /**
+     * Question branch of {@link #handleLanding} (SRS FR-QST-01 to FR-QST-03, FR-QST-06).
+     * Roni: draw a question of {@code square.getQuestionLevel()}, keep it in pendingQuestion and the
+     * piece in pendingPiece, set {@link TurnStatus#AWAITING_ANSWER} and return true. If the level
+     * has no question, add a notice and return false so the step completes. In
+     * {@link #answerQuestion(int)}, move the piece with {@link Board#moveSpecial} by
+     * &plusmn;{@link GameRulesConfig#getQuestionSteps} and finish with {@link #afterSpecialMove}.
+     *
+     * @return true if the turn now waits for an answer
+     */
+    private boolean startQuestion(Piece piece, QuestionSquare square) {
+        return false;
+    }
+
+    /**
+     * Applies one surprise effect to the piece that landed on the surprise square (Table 4,
+     * SRS FR-SUR-01 to FR-SUR-04), then completes the turn step, or waits for the player to
+     * choose a setback target.
+     */
     private void applySurprise(SurpriseType type, Piece piece) {
-        // TODO: implement
+        Game game = activeGame;
+        Board board = game.getBoard();
+        Player player = game.getCurrentPlayer();
+        PlayerColor color = player.getColor();
+        lastSurprise = type;
+        String pieceName = player.getName() + "'s piece " + pieceNumber(player, piece);
+        switch (type) {
+            case DIRECT_HOME -> {
+                notices.add("Surprise: " + pieceName + " goes straight home.");
+                board.sendDirectHome(game, piece, color);
+                completeMoveStep();
+            }
+            case OPPONENT_BACK -> startOpponentSetback(piece, player);
+            case RETURN_CASTLE -> {
+                notices.add("Surprise: " + pieceName + " returns to the castle.");
+                board.sendToCastle(piece);
+                completeMoveStep();
+            }
+            case BACK_THREE -> {
+                notices.add("Surprise: " + pieceName + " moves " + GameRulesConfig.SURPRISE_BACK_STEPS
+                        + " squares back.");
+                afterSpecialMove(piece, board.moveSpecial(game, piece, color, -GameRulesConfig.SURPRISE_BACK_STEPS));
+            }
+            case LOSE_NEXT_TURN -> {
+                notices.add("Surprise: " + player.getName() + " loses the next turn.");
+                player.markSkipNextTurn();
+                game.cancelExtraRoll();
+                completeMoveStep();
+            }
+            case EXTRA_ROLL -> {
+                notices.add("Surprise: " + player.getName() + " gets an extra roll with the steps and UltraBoost dice.");
+                game.grantSurpriseRoll();
+                completeMoveStep();
+            }
+            default -> throw new IllegalStateException("Unknown surprise " + type);
+        }
     }
 
+    /**
+     * Opponent setback (SRS FR-SUR-02): waits for the player to choose one of the opponent pieces
+     * that can move back; if there is none the effect is cancelled with a notice.
+     */
+    private void startOpponentSetback(Piece piece, Player player) {
+        Game game = activeGame;
+        Board board = game.getBoard();
+        List<Piece> targets = new ArrayList<>();
+        for (Player opponent : game.getPlayers()) {
+            if (opponent == player) {
+                continue;
+            }
+            for (Piece candidate : opponent.getPieces()) {
+                if (board.canMoveSpecial(game, candidate, opponent.getColor(), -1)) {
+                    targets.add(candidate);
+                }
+            }
+        }
+        if (targets.isEmpty()) {
+            notices.add("Surprise: an opponent piece should move back, but no opponent piece can. The surprise is cancelled.");
+            completeMoveStep();
+            return;
+        }
+        notices.add("Surprise: " + player.getName() + " chooses an opponent piece to move back.");
+        surpriseTargets = targets;
+        pendingPiece = piece;
+        game.setTurnStatus(TurnStatus.AWAITING_TARGET);
+    }
+
+    /**
+     * Continues after a question or surprise moved the current player's piece (SRS FR-QST-04):
+     * if it moved, the square it reached is activated in the same turn; if it did not move, its
+     * current square is not activated again and the step completes.
+     *
+     * @param piece the piece that was moved
+     * @param moved result of {@link Board#moveSpecial}
+     */
+    private void afterSpecialMove(Piece piece, boolean moved) {
+        if (moved) {
+            resolveSpecialLanding(piece);
+        } else {
+            completeMoveStep();
+        }
+    }
+
+    /**
+     * Activates the question or surprise square a special movement ended on, in the same turn
+     * (SRS FR-QST-04). Captures were already applied by the movement.
+     */
     private void resolveSpecialLanding(Piece piece) {
-        // TODO: implement
+        chainedActivations++;
+        if (chainedActivations > MAX_CHAINED_ACTIVATIONS) {
+            completeMoveStep();
+            return;
+        }
+        handleLanding(piece);
+    }
+
+    /**
+     * Completes the current turn step after a move and its square effects (SRS FR-TRN-05,
+     * FR-END-01, FR-END-02): a player whose pieces are all home gets the next rank and the turn
+     * passes (the game ends if one unfinished player is left); otherwise the same player rolls
+     * again if an extra roll is due, or the turn passes.
+     */
+    private void completeMoveStep() {
+        Game game = activeGame;
+        Player player = game.getCurrentPlayer();
+        if (player.hasFinished(game.getBoard())) {
+            game.completePlayer(player);
+            if (!checkGameEnd()) {
+                game.advanceToNextPlayer();
+            }
+            return;
+        }
+        nextTurn();
+    }
+
+    /** Clears the per-turn data of questions and surprises. */
+    private void clearTurnData() {
+        pendingQuestion = null;
+        pendingPiece = null;
+        surpriseTargets = List.of();
+        lastSurprise = null;
+        chainedActivations = 0;
+    }
+
+    /** Number (1 to 4) of a piece within its player, as shown on the board. */
+    private static int pieceNumber(Player player, Piece piece) {
+        return player.getPieces().indexOf(piece) + 1;
     }
 }

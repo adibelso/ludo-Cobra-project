@@ -184,9 +184,71 @@ public class Board {
         captureOpponents(game, piece, player.getColor());
     }
 
+    /**
+     * Moves a piece because of a question or a surprise (SRS FR-MOV-05, FR-MOV-07, FR-CAP-01,
+     * FR-CAP-07). Positive steps move forward, negative steps move backward along the piece's route.
+     * <ul>
+     *   <li>The movement stops immediately before an opponent's double block and the remaining
+     *       steps are discarded; if the block is adjacent the piece stays where it is.</li>
+     *   <li>Forward movement that would overshoot the final home square leaves the piece in place.</li>
+     *   <li>Backward movement stops on the start square if more steps remain (never into the
+     *       castle); a piece in its home column is never moved backward.</li>
+     *   <li>If the piece ends on an unprotected square holding exactly one opponent piece, that
+     *       piece is captured.</li>
+     * </ul>
+     * Pieces in the castle and finished pieces do not move.
+     *
+     * @param game  the running game
+     * @param piece the piece to move (it may belong to any player)
+     * @param color colour of the piece's owner
+     * @param steps squares to move: positive forward, negative backward
+     * @return true if the piece moved at least one square
+     * @throws IllegalArgumentException if game, piece or color is null
+     */
     public boolean moveSpecial(Game game, Piece piece, PlayerColor color, int steps) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        if (game == null || piece == null || color == null) {
+            throw new IllegalArgumentException("Game, piece and colour are required");
+        }
+        if (steps == 0 || piece.isInCastle() || piece.isFinished(this, color)) {
+            return false;
+        }
+        int fromIndex = piece.getPathIndex();
+        int reachedIndex = specialTarget(game, piece, color, steps);
+        if (reachedIndex == fromIndex) {
+            return false;
+        }
+        piece.moveTo(reachedIndex);
+        captureOpponents(game, piece, color);
+        return true;
+    }
+
+    /**
+     * Checks, without moving anything, whether {@link #moveSpecial} would move the piece at least
+     * one square (used to find the pieces an opponent setback may target, SRS FR-SUR-02).
+     *
+     * @param game  the running game
+     * @param piece the piece to check
+     * @param color colour of the piece's owner
+     * @param steps squares to move: positive forward, negative backward
+     * @return true if the piece would move
+     * @throws IllegalArgumentException if game, piece or color is null
+     */
+    public boolean canMoveSpecial(Game game, Piece piece, PlayerColor color, int steps) {
+        if (game == null || piece == null || color == null) {
+            throw new IllegalArgumentException("Game, piece and colour are required");
+        }
+        if (steps == 0 || piece.isInCastle() || piece.isFinished(this, color)) {
+            return false;
+        }
+        return specialTarget(game, piece, color, steps) != piece.getPathIndex();
+    }
+
+    /** Route index a special movement would reach (the current index if the piece stays). */
+    private int specialTarget(Game game, Piece piece, PlayerColor color, int steps) {
+        int fromIndex = piece.getPathIndex();
+        return steps > 0
+                ? specialForwardTarget(game, piece, color, fromIndex, steps)
+                : specialBackwardTarget(game, piece, color, fromIndex, -steps);
     }
 
     /**
@@ -202,8 +264,59 @@ public class Board {
         piece.returnToCastle();
     }
 
+    /**
+     * Moves a piece straight to its final home square (direct-home surprise, SRS FR-SUR-01,
+     * FR-MOV-05, FR-CAP-07): blocks and the exact-count rule are ignored. The home square is
+     * protected, so nothing is captured. A piece in the castle is not moved.
+     *
+     * @param game  the running game
+     * @param piece the piece that goes home
+     * @param color colour of the piece's owner
+     * @throws IllegalArgumentException if game, piece or color is null
+     */
     public void sendDirectHome(Game game, Piece piece, PlayerColor color) {
-        // TODO: implement
+        if (game == null || piece == null || color == null) {
+            throw new IllegalArgumentException("Game, piece and colour are required");
+        }
+        if (piece.isInCastle()) {
+            return;
+        }
+        piece.moveTo(getRoute(color).size() - 1);
+    }
+
+    /**
+     * Forward target of a special movement (SRS FR-MOV-05, FR-CAP-07): the piece stays if the
+     * movement would overshoot home, and stops before the first opponent block on the way.
+     */
+    private int specialForwardTarget(Game game, Piece piece, PlayerColor color, int fromIndex, int steps) {
+        int targetIndex = fromIndex + steps;
+        if (targetIndex > getRoute(color).size() - 1) {
+            return fromIndex;
+        }
+        for (int index = fromIndex + 1; index <= targetIndex; index++) {
+            if (isBlocked(game, piece, color, index)) {
+                return index - 1;
+            }
+        }
+        return targetIndex;
+    }
+
+    /**
+     * Backward target of a special movement (SRS FR-MOV-07, FR-CAP-07): a piece in the home column
+     * stays; otherwise it walks back, stops on its start square at the latest, and stops before
+     * the first opponent block behind it.
+     */
+    private int specialBackwardTarget(Game game, Piece piece, PlayerColor color, int fromIndex, int steps) {
+        if (isHomePath(color, fromIndex)) {
+            return fromIndex;
+        }
+        int targetIndex = Math.max(0, fromIndex - steps);
+        for (int index = fromIndex - 1; index >= targetIndex; index--) {
+            if (isBlocked(game, piece, color, index)) {
+                return index + 1;
+            }
+        }
+        return targetIndex;
     }
 
     

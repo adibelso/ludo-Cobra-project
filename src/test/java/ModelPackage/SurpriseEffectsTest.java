@@ -1,0 +1,339 @@
+package ModelPackage;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Every surprise effect of Table 4 applied through {@link GameManager} (SRS FR-SUR-01 to FR-SUR-04,
+ * FR-QST-04). The surprise drawn is fixed by a test rule set and the dice by a scripted random
+ * source. Red's piece stands on red route index 20 and a roll of S = 3 brings it onto a surprise
+ * square at index 23.
+ */
+class SurpriseEffectsTest {
+
+    private static final int START = 20;
+    private static final int SURPRISE = 23;
+
+    // ----- direct home -----
+
+    @Test
+    void directHomeSendsThePieceToItsFinalSquare() {
+        Setup s = new Setup(rules(SurpriseType.DIRECT_HOME), 2, 2);
+
+        s.rollAndMove();
+
+        assertTrue(s.piece.isFinished(s.board, PlayerColor.RED));
+        assertSame(s.green, s.game.getCurrentPlayer(), "S = 3: the turn passes");
+        assertEquals(SurpriseType.DIRECT_HOME, s.manager.getLastSurprise());
+    }
+
+    @Test
+    void directHomeOfTheLastPieceFinishesThePlayer() {
+        Setup s = new Setup(rules(SurpriseType.DIRECT_HOME), 2, 2);
+        int finalIndex = s.board.getRoute(PlayerColor.RED).size() - 1;
+        for (Piece other : s.red.getPieces()) {
+            if (other != s.piece) {
+                other.moveTo(finalIndex);
+            }
+        }
+
+        s.rollAndMove();
+
+        assertEquals(List.of(s.red, s.green), s.game.getFinishingOrder());
+        assertEquals(GameStatus.FINISHED, s.game.getStatus(), "two players: the game ends");
+    }
+
+    // ----- return to castle -----
+
+    @Test
+    void returnToCastleSendsThePieceBack() {
+        Setup s = new Setup(rules(SurpriseType.RETURN_CASTLE), 2, 2);
+
+        s.rollAndMove();
+
+        assertTrue(s.piece.isInCastle());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    // ----- three squares back -----
+
+    @Test
+    void backThreeMovesThePieceBackAndCaptures() {
+        Setup s = new Setup(rules(SurpriseType.BACK_THREE), 2, 2);
+        s.makeRegular(START);
+        Piece victim = s.green.getPieces().get(0);
+        s.placeOnRedIndex(victim, PlayerColor.GREEN, START);
+
+        s.rollAndMove();
+
+        assertEquals(START, s.piece.getPathIndex());
+        assertTrue(victim.isInCastle(), "FR-CAP-01: surprise movement captures");
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    @Test
+    void backThreeOntoAnotherSurpriseSquareActivatesItInTheSameTurn() {
+        Setup s = new Setup(rules(SurpriseType.BACK_THREE, SurpriseType.RETURN_CASTLE), 2, 2);
+        s.makeSurprise(START);
+
+        s.rollAndMove();
+
+        assertTrue(s.piece.isInCastle(), "FR-QST-04: the second surprise square was activated");
+        assertEquals(SurpriseType.RETURN_CASTLE, s.manager.getLastSurprise());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    // ----- lose next turn -----
+
+    @Test
+    void loseNextTurnSkipsThePlayerOnce() {
+        // red S = 3; green S = 1 and yellow S = 1 cannot move; red is skipped; green S = 1.
+        Setup s = new Setup(rules(SurpriseType.LOSE_NEXT_TURN), 3, 2, 0, 0);
+
+        s.rollAndMove();
+        assertSame(s.green, s.game.getCurrentPlayer());
+        assertTrue(s.red.isSkippingNextTurn());
+
+        s.manager.rollDice();
+        assertSame(s.yellow, s.game.getCurrentPlayer());
+        s.manager.rollDice();
+
+        assertSame(s.green, s.game.getCurrentPlayer(), "FR-SUR-04: red loses this turn");
+        assertFalse(s.red.isSkippingNextTurn(), "the lost turn is used up");
+    }
+
+    @Test
+    void loseNextTurnCancelsAPendingExtraRoll() {
+        Setup s = new Setup(rules(SurpriseType.LOSE_NEXT_TURN), 2, 5);
+        s.piece.moveTo(SURPRISE - 6);
+
+        s.manager.rollDice();
+        s.manager.executeMove(s.moveOf(s.piece));
+
+        assertSame(s.green, s.game.getCurrentPlayer(), "FR-SUR-04: no extra roll after S = 6");
+    }
+
+    // ----- extra roll -----
+
+    @Test
+    void extraRollUsesTheStepsAndUltraBoostDice() {
+        // red S = 3 onto the surprise; extra roll S = 1, N = 4 (Easy game: still UltraBoost).
+        Setup s = new Setup(rules(SurpriseType.EXTRA_ROLL), 2, 2, 0, 3);
+
+        s.rollAndMove();
+        assertSame(s.red, s.game.getCurrentPlayer());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+        assertTrue(s.game.isSurpriseRollDue());
+
+        DiceRoll extra = s.manager.rollDice();
+
+        assertEquals(RollType.SURPRISE_EXTRA, extra.getRollType());
+        assertEquals(1, extra.getStepsResult());
+        assertEquals(4, extra.getSpecialResult());
+        assertEquals(3, extra.getMovementValue(), "M = S x (N - 1)");
+        assertFalse(s.game.isSurpriseRollDue());
+        s.manager.executeMove(s.moveOf(s.piece));
+        assertEquals(SURPRISE + 3, s.piece.getPathIndex());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    @Test
+    void sixOfTheExtraRollGivesAnotherRollButIsNotCountedAsASix() {
+        // 1st roll S = 6 (six #1) onto the surprise; extra roll S = 6, N = 1 (not counted);
+        // 2nd normal S = 6 is only six #2, so it can be used; 3rd normal S = 6 is cancelled.
+        Setup s = new Setup(rules(SurpriseType.EXTRA_ROLL), 2, 5, 5, 0, 5, 5);
+        s.piece.moveTo(SURPRISE - 6);
+
+        s.manager.rollDice();
+        s.manager.executeMove(s.moveOf(s.piece));
+        DiceRoll extra = s.manager.rollDice();
+        assertEquals(RollType.SURPRISE_EXTRA, extra.getRollType());
+        s.manager.executeMove(s.castleExit());
+        assertSame(s.red, s.game.getCurrentPlayer(), "a 6 on the extra roll gives another roll");
+
+        s.manager.rollDice();
+        assertEquals(TurnStatus.AWAITING_MOVE, s.game.getTurnStatus(), "only the second counted six");
+        s.manager.executeMove(s.castleExit());
+        s.manager.rollDice();
+
+        assertSame(s.green, s.game.getCurrentPlayer(), "the third counted six is cancelled (FR-TRN-06)");
+    }
+
+    // ----- opponent setback -----
+
+    @Test
+    void opponentSetbackWaitsForATargetThenMovesItBackHalfTheStepsRoundedUp() {
+        // red S = 3 onto the surprise; setback die S = 5 -> 3 squares back.
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2, 4);
+        Piece target = s.green.getPieces().get(0);
+        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+        int before = target.getPathIndex();
+
+        s.rollAndMove();
+
+        assertEquals(TurnStatus.AWAITING_TARGET, s.game.getTurnStatus());
+        assertEquals(List.of(target), s.manager.getSurpriseTargets());
+        assertSame(s.green, s.game.getOwner(target));
+
+        s.manager.chooseSurpriseTarget(target);
+
+        assertEquals(before - 3, target.getPathIndex(), "ceil(5 / 2) = 3");
+        assertTrue(s.manager.getSurpriseTargets().isEmpty());
+        assertSame(s.green, s.game.getCurrentPlayer());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+    }
+
+    @Test
+    void opponentSetbackCanCaptureOnTheSquareItReaches() {
+        // setback die S = 1 -> 1 square back, onto a lone red piece.
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2, 0);
+        Piece target = s.green.getPieces().get(0);
+        Piece redVictim = s.red.getPieces().get(1);
+        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+        s.makeRegular(34);
+        redVictim.moveTo(34);
+
+        s.rollAndMove();
+        s.manager.chooseSurpriseTarget(target);
+
+        assertTrue(redVictim.isInCastle(), "FR-CAP-01 applies to the moved opponent piece");
+    }
+
+    @Test
+    void onlyOfferedOpponentPiecesCanBeChosen() {
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2);
+        Piece target = s.green.getPieces().get(0);
+        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+
+        s.rollAndMove();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> s.manager.chooseSurpriseTarget(s.green.getPieces().get(1)), "a piece in the castle");
+        assertThrows(IllegalArgumentException.class,
+                () -> s.manager.chooseSurpriseTarget(s.red.getPieces().get(1)), "the player's own piece");
+        assertThrows(IllegalStateException.class, s.manager::rollDice, "the turn waits for the target");
+    }
+
+    @Test
+    void opponentSetbackIsCancelledWhenNoOpponentPieceCanMoveBack() {
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2);
+
+        s.rollAndMove();
+
+        assertSame(s.green, s.game.getCurrentPlayer(), "FR-SUR-02: the effect is cancelled");
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(notice -> notice.contains("cancelled")));
+        assertTrue(s.manager.pollNotices().isEmpty(), "notices are cleared once read");
+    }
+
+    // ----- helpers -----
+
+    /** An Easy game of red and green (and yellow) with red's piece 1 on index 20 and a surprise square on 23. */
+    private static final class Setup {
+        final GameManager manager;
+        final Game game;
+        final Board board;
+        final Player red;
+        final Player green;
+        final Player yellow;
+        final Piece piece;
+
+        /**
+         * @param rules       surprise draws
+         * @param playerCount 2 (red, green) or 3 (red, green, yellow)
+         * @param dice        scripted die values in order (face = value + 1)
+         */
+        Setup(GameRulesConfig rules, int playerCount, int... dice) {
+            manager = new GameManager(scripted(dice), rules);
+            Map<PlayerColor, String> names = new LinkedHashMap<>();
+            names.put(PlayerColor.RED, "red");
+            names.put(PlayerColor.GREEN, "green");
+            if (playerCount == 3) {
+                names.put(PlayerColor.YELLOW, "yellow");
+            }
+            game = manager.startGame(new GameSetting(Difficulty.EASY, names));
+            board = game.getBoard();
+            red = game.getPlayers().get(0);
+            green = game.getPlayers().get(1);
+            yellow = playerCount == 3 ? game.getPlayers().get(2) : null;
+            piece = red.getPieces().get(0);
+            piece.moveTo(START);
+            makeSurprise(SURPRISE);
+        }
+
+        /** Rolls and moves red's piece 1 (the only piece that can move on a roll other than 6). */
+        void rollAndMove() {
+            manager.rollDice();
+            manager.executeMove(moveOf(piece));
+        }
+
+        Move moveOf(Piece moving) {
+            return manager.getLegalMoves().stream()
+                    .filter(move -> move.getPiece() == moving)
+                    .findFirst().orElseThrow();
+        }
+
+        Move castleExit() {
+            return manager.getLegalMoves().stream()
+                    .filter(Move::isCastleExit)
+                    .findFirst().orElseThrow();
+        }
+
+        void placeOnRedIndex(Piece moving, PlayerColor owner, int redIndex) {
+            int squareId = board.getRoute(PlayerColor.RED).get(redIndex);
+            moving.moveTo(board.getRoute(owner).indexOf(squareId));
+        }
+
+        void makeSurprise(int redIndex) {
+            Square square = board.getSquareAt(PlayerColor.RED, redIndex);
+            board.replaceSquare(new SurpriseSquare(square.getId(), square.getRow(), square.getColumn()));
+        }
+
+        void makeRegular(int redIndex) {
+            Square square = board.getSquareAt(PlayerColor.RED, redIndex);
+            board.replaceSquare(new RegularSquare(square.getId(), square.getRow(), square.getColumn()));
+        }
+    }
+
+    /** Rule set whose surprise draws return the given effects in order. */
+    private static GameRulesConfig rules(SurpriseType... draws) {
+        Deque<SurpriseType> queue = new ArrayDeque<>(Arrays.asList(draws));
+        return new GameRulesConfig(new Random(0)) {
+            @Override
+            public SurpriseType drawSurprise() {
+                SurpriseType next = queue.poll();
+                if (next == null) {
+                    throw new AssertionError("unexpected surprise draw");
+                }
+                return next;
+            }
+        };
+    }
+
+    /** Random whose nextInt(bound) returns the given values in order (die face = value + 1). */
+    private static Random scripted(int... values) {
+        Deque<Integer> queue = new ArrayDeque<>();
+        for (int value : values) {
+            queue.add(value);
+        }
+        return new Random() {
+            @Override
+            public int nextInt(int bound) {
+                Integer next = queue.poll();
+                if (next == null || next >= bound) {
+                    throw new AssertionError("unexpected roll (bound " + bound + ")");
+                }
+                return next;
+            }
+        };
+    }
+}
