@@ -13,6 +13,10 @@ public class GameRulesConfig {
     public static final int PIECES_PER_PLAYER = 4;
     /** Number of faces of the steps die S (SRS FR-TRN-02). */
     public static final int STEPS_DIE_SIDES = 6;
+    /** Number of faces of the Boost die N used in Medium (SRS FR-TRN-02). */
+    public static final int BOOST_DIE_SIDES = 3;
+    /** Number of faces of the UltraBoost die N used in Hard and for a surprise extra roll (SRS FR-TRN-02). */
+    public static final int ULTRABOOST_DIE_SIDES = 6;
     /** Steps-die face that grants an extra roll (SRS FR-TRN-05). */
     public static final int EXTRA_ROLL_FACE = 6;
     /** The n-th consecutive extra-roll face in one turn is cancelled and the turn passes (SRS FR-TRN-06). */
