@@ -42,21 +42,36 @@ public class DiceRoll {
         return stepsResult;
     }
 
-    
     /**
-     * Calculates the movement value according to FR-TRN-03.
-     * Easy: M = S
-     * Medium/Hard: M = S * (N - 1)
+     * @return result N of the Boost / UltraBoost die, or null in Easy (SRS FR-TRN-02, FR-TRN-03)
+     */
+    public Integer getSpecialResult() {
+        return specialResult;
+    }
+
+    /**
+     * @return {@link RollType#NORMAL}, or {@link RollType#SURPRISE_EXTRA} for the extra roll of a surprise
+     */
+    public RollType getRollType() {
+        return rollType;
+    }
+
+    /**
+     * Calculates the movement value M (SRS FR-TRN-03).
+     * Easy: M = S. Medium/Hard: M = S &times; (N &minus; 1), so N = 1 gives M = 0.
+     *
+     * @return the movement value M
      */
     public int getMovementValue() {
-    if (specialResult == null) {
-        return stepsResult;
+        if (specialResult == null) {
+            return stepsResult;
+        }
+        return stepsResult * (specialResult - 1);
     }
 
-    return stepsResult * (specialResult - 1);
-    }
-
-
+    /**
+     * @return true if a Boost / UltraBoost die was rolled (Medium and Hard)
+     */
     public boolean isSpecialRoll() {
         return specialResult != null;
     }

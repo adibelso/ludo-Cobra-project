@@ -13,7 +13,8 @@ import java.util.Random;
  */
 public class GameManager {
     private Game activeGame;
-    private List<Dice> dice;
+    private final Random random;
+    private DiceRollStrategy diceStrategy;
     private Question pendingQuestion;
     private Piece pendingPiece;
 
@@ -26,7 +27,8 @@ public class GameManager {
 
     /**
      * Creates a game manager whose dice use the given random source (allows deterministic tests).
-     * Iteration 1 uses only the steps die S; Boost / UltraBoost dice are added in Iteration 2.
+     * The dice themselves are chosen when a game starts, from its difficulty (Strategy pattern,
+     * see {@link DiceRollStrategy}).
      *
      * @param random random source shared by the dice
      * @throws IllegalArgumentException if random is null
@@ -35,7 +37,7 @@ public class GameManager {
         if (random == null) {
             throw new IllegalArgumentException("Random source is required");
         }
-        this.dice = List.of(new Dice(DiceType.STEPS, GameRulesConfig.STEPS_DIE_SIDES, random));
+        this.random = random;
     }
 
     /**
@@ -56,9 +58,9 @@ public class GameManager {
     }
 
     /**
-     * Starts a new game (FR-SET-04): builds the board for the chosen difficulty and creates the
-     * players in the order they were entered, each with four pieces in the castle; Player 1 starts
-     * and the elapsed time is 0.
+     * Starts a new game (FR-SET-04): builds the board for the chosen difficulty, chooses the dice of
+     * that difficulty (FR-TRN-02) and creates the players in the order they were entered, each with
+     * four pieces in the castle; Player 1 starts and the elapsed time is 0.
      *
      * @param settings validated setup choices
      * @return the new active game
@@ -75,23 +77,25 @@ public class GameManager {
             players.add(new Player(entry.getValue(), entry.getKey()));
         }
         activeGame = new Game(config, board, players);
+        diceStrategy = selectDiceStrategy(config);
         pendingQuestion = null;
         pendingPiece = null;
         return activeGame;
     }
 
     /**
-     * Rolls the steps die for the current player (SRS FR-TRN-02, FR-TRN-04 to FR-TRN-06).
-     * The third S = 6 in a row is cancelled and the turn passes. If no legal move exists the
-     * turn step ends at once (same player rolls again after S = 6, otherwise the turn passes);
-     * else the game waits for the player's move.
+     * Rolls the dice of the game's difficulty for the current player (SRS FR-TRN-02 to FR-TRN-06):
+     * S only in Easy, S and Boost in Medium, S and UltraBoost in Hard. The third S = 6 in a row is
+     * cancelled and the turn passes. If no legal move exists the turn step ends at once (same
+     * player rolls again after S = 6, also when M = 0, otherwise the turn passes); else the game
+     * waits for the player's move.
      *
      * @return the roll that was made
      * @throws IllegalStateException if no game is active or the turn is not waiting for a roll
      */
     public DiceRoll rollDice() {
         Game game = requireTurnStatus(TurnStatus.AWAITING_ROLL);
-        DiceRoll roll = new DiceRoll(getStepsDie().roll(), null, RollType.NORMAL);
+        DiceRoll roll = diceStrategy.roll(RollType.NORMAL);
         if (!game.registerRoll(roll)) {
             return roll;
         }
@@ -213,13 +217,26 @@ public class GameManager {
         return activeGame;
     }
 
-    private Dice getStepsDie() {
-        for (Dice die : dice) {
-            if (die.getType() == DiceType.STEPS) {
-                return die;
-            }
+    /**
+     * @return the dice strategy of the running game, or null before the first game (used by tests)
+     */
+    DiceRollStrategy getDiceStrategy() {
+        return diceStrategy;
+    }
+
+    /**
+     * Chooses the concrete dice strategy for a difficulty (SRS FR-TRN-02). The dice are read from
+     * the configuration through {@link DifficultyConfig#usesDie(DiceType)}, so the dice of a level
+     * are defined in one place (NFR-MNT-01).
+     */
+    private DiceRollStrategy selectDiceStrategy(DifficultyConfig config) {
+        if (config.usesDie(DiceType.ULTRABOOST)) {
+            return new HardDiceRollStrategy(random);
         }
-        throw new IllegalStateException("No steps die configured");
+        if (config.usesDie(DiceType.BOOST)) {
+            return new MediumDiceRollStrategy(random);
+        }
+        return new EasyDiceRollStrategy(random);
     }
 
     private void handleLanding(Piece piece) {
