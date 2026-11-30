@@ -1,8 +1,11 @@
 package ViewPackage;
 
 import javafx.geometry.Rectangle2D;
-import javafx.scene.control.*;
-import javafx.scene.layout.*;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
 
 /** FR-UI-08. Rule text and board parameters from the supplied prototype. */
@@ -18,7 +21,7 @@ public final class RulesView {
             {"Hard", "52 + 64 + 72", "12", "12", "9 (3 per level)", "3", "S + UltraBoost N (1–6)"}
         };
         for(int r=0;r<cells.length;r++) for(int c=0;c<cells[r].length;c++)
-            table.add(Ui.label(cells[r][c], r==0?"table-heading":"table-cell"),c,r);
+            table.add(Ui.label(cells[r][c], r==0?"table-heading":"rules-table-cell"),c,r);
         content.getChildren().add(table);
         String[] rules = {
             "Each player has four pieces and a 6-square home lane. Pieces move clockwise.",

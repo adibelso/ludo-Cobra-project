@@ -40,7 +40,7 @@
 .error-summary { -fx-text-fill: #FFC6D1; -fx-background-color: #3F1725; -fx-background-radius: 12px; -fx-padding: 10px 14px; }
 .dialog-pane { -fx-background-color: #1E1430; } .dialog-pane .header-panel { -fx-background-color: #281B3E; }
 .rules-content { -fx-padding: 20px; } .rules-table { -fx-hgap: 10px; -fx-vgap: 12px; }
-.table-heading { -fx-text-fill: #BC92F7; -fx-font-weight: bold; } .table-cell { -fx-font-size: 13px; }
+.table-heading { -fx-text-fill: #BC92F7; -fx-font-weight: bold; } .rules-table-cell { -fx-font-size: 13px; }
 
 /* FR-UI-11: compact game screen for window heights below 800 (e.g. 1280x680 at 150% scaling) */
 .game-compact .card { -fx-padding: 10px 12px; -fx-spacing: 4px; }

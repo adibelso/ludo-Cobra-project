@@ -6,6 +6,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.BiConsumer;
 
 /**
  * Squares and per-colour routes; movement, blocking and capture on the board.
@@ -17,6 +18,8 @@ public class Board {
     private DifficultyConfig config;
     private Map<Integer, Square> squaresById;
     private Map<PlayerColor, List<Integer>> routes;
+    private BiConsumer<Game, Piece> captureListener = (game, piece) -> { };
+
 
     /**
      * Creates a board from squares and per-colour routes (used by {@link BoardFactory}).
@@ -47,6 +50,15 @@ public class Board {
             throw new IllegalArgumentException("No square with id " + square.getId());
         }
         squaresById.put(square.getId(), square);
+    }
+
+    /**
+     * Registers a callback that runs after an opponent's piece is captured.
+     *
+     * @param captureListener the callback receiving the game and the captured piece
+     */
+    void setCaptureListener(BiConsumer<Game, Piece> captureListener) {
+        this.captureListener = captureListener;
     }
 
     
@@ -379,7 +391,9 @@ public class Board {
             }
         }
         if (opponents.size() == 1) {
-            sendToCastle(opponents.get(0));
+            Piece capturedPiece = opponents.get(0);
+            sendToCastle(capturedPiece);
+            captureListener.accept(game, capturedPiece);
         }
     }
 

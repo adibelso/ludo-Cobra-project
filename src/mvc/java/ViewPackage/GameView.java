@@ -195,6 +195,13 @@ public final class GameView {
         refreshPlayers(game);
     }
 
+    /**
+     * Disables the roll button while the last dice result is being displayed
+     * before the next turn.
+     */
+    public void disableRollButton() {
+        rollButton.setDisable(true);
+    }
 
     /** Uses the roll returned by rollDice(), even if the Model already passed the turn. */
     public void showRoll(DiceRoll roll, String playerName) {
