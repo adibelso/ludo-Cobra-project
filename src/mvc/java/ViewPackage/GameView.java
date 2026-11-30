@@ -1,5 +1,11 @@
 package ViewPackage;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.function.Consumer;
+
 import ModelPackage.Board;
 import ModelPackage.DiceRoll;
 import ModelPackage.Game;
@@ -26,12 +32,6 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.function.Consumer;
 
 /**
  * Iteration 1 game screen. The controller supplies game state and legal moves.
@@ -195,16 +195,27 @@ public final class GameView {
         refreshPlayers(game);
     }
 
+
     /** Uses the roll returned by rollDice(), even if the Model already passed the turn. */
     public void showRoll(DiceRoll roll, String playerName) {
         Objects.requireNonNull(roll);
         int steps = roll.getStepsResult();
-        rollButton.setGraphic(dieFace(steps));
-        rollSummary.setText(playerName + " rolled " + steps
-                + "\nMovement: " + roll.getMovementValue());
-        rollButton.setAccessibleText("Roll the steps die. Last result: " + steps);
-    }
+        Integer special = roll.getSpecialResult();
+        int movement = roll.getMovementValue();
 
+        rollButton.setGraphic(dieFace(steps));
+
+        if (special == null) {
+            rollSummary.setText(playerName + " rolled " + steps + "\nMovement: " + movement);
+            rollButton.setAccessibleText("Roll the steps die. Last result: " + steps);
+        } else {
+            rollSummary.setText(playerName + " rolled\nSteps (S): " + steps
+                    + " · Special die (N): " + special + "\nMovement (M): " + movement);
+            rollButton.setAccessibleText("Roll the dice. Last results: steps " + steps
+                    + ", special die " + special + ", movement " + movement);
+        }
+    }
+    
     /** Called by the timer integration; this screen does not start a timer. */
     public void updateTimer(String elapsedTime) {
         timer.setText(Objects.requireNonNull(elapsedTime));
