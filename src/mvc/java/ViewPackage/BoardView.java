@@ -1,6 +1,27 @@
 package ViewPackage;
 
-import ModelPackage.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+
+import ModelPackage.ArrowSquare;
+import ModelPackage.Board;
+import ModelPackage.Game;
+import ModelPackage.GameStatus;
+import ModelPackage.HomeSquare;
+import ModelPackage.Move;
+import ModelPackage.Piece;
+import ModelPackage.Player;
+import ModelPackage.PlayerColor;
+import ModelPackage.QuestionSquare;
+import ModelPackage.SafeSquare;
+import ModelPackage.Square;
+import ModelPackage.StartSquare;
+import ModelPackage.SurpriseSquare;
+import ModelPackage.TurnStatus;
 import javafx.geometry.Insets;
 import javafx.scene.Cursor;
 import javafx.scene.Group;
@@ -17,13 +38,6 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.transform.Scale;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.function.Consumer;
-
 /**
  * Iteration 1 board presentation: Easy's 15 x 15 grid.
  * Draws model coordinates and offers only the moves supplied by the controller.
@@ -33,6 +47,7 @@ public final class BoardView extends Region {
     private static final int GRID_SIZE = 15;
     private static final double CELL = 40;
     private static final double SIZE = GRID_SIZE * CELL;
+    private int gridSize = GRID_SIZE;
 
     private final Group drawing = new Group();
     private final Scale scale = new Scale(1, 1, 0, 0);
@@ -56,9 +71,17 @@ public final class BoardView extends Region {
     public void render(Game game, List<Move> legalMoves) {
         Objects.requireNonNull(game);
         Objects.requireNonNull(legalMoves);
+
+        Board board = game.getBoard();
+        List<Square> squares = board.getAllSquares();
+        gridSize = squares.stream()
+                .mapToInt(square -> Math.max(square.getRow(), square.getColumn()) + 1)
+                .max().orElse(GRID_SIZE);
+
         drawing.getChildren().clear();
 
-        Rectangle background = rectangle(0, 0, SIZE, SIZE, "#170F26");
+        Rectangle background = rectangle(
+                0, 0, gridSize * CELL, gridSize * CELL, "#170F26");
         background.setArcWidth(18);
         background.setArcHeight(18);
         drawing.getChildren().add(background);
@@ -70,8 +93,7 @@ public final class BoardView extends Region {
         }
         drawCenter();
 
-        Board board = game.getBoard();
-        for (Square square : board.getAllSquares()) {
+        for (Square square : squares) {
             drawSquare(square);
         }
 
@@ -99,6 +121,8 @@ public final class BoardView extends Region {
         requestLayout();
     }
 
+
+
     private void drawCastle(PlayerColor color, boolean active) {
         double x = castleX(color);
         double y = castleY(color);
@@ -124,9 +148,10 @@ public final class BoardView extends Region {
     }
 
     private void drawCenter() {
-        double low = 6 * CELL;
-        double high = 9 * CELL;
-        double center = 7.5 * CELL;
+        double center = gridSize * CELL / 2;
+        double low = center - 1.5 * CELL;
+        double high = center + 1.5 * CELL;
+
         triangle(PlayerColor.RED, low, low, low, high, center, center);
         triangle(PlayerColor.GREEN, low, low, high, low, center, center);
         triangle(PlayerColor.YELLOW, high, low, high, high, center, center);
@@ -162,6 +187,17 @@ public final class BoardView extends Region {
             fill = hex(home.getOwnerColor());
             symbol = home.isFinalSquare() ? "◆" : "";
             textColor = "#170F26";
+        } else if (square instanceof QuestionSquare question) {
+            fill = switch (question.getQuestionLevel()) {
+                case EASY -> hex(PlayerColor.GREEN);
+                case MEDIUM -> hex(PlayerColor.YELLOW);
+                case HARD -> hex(PlayerColor.RED);
+            };
+            symbol = "?";
+            textColor = "#170F26";
+        } else if (square instanceof SurpriseSquare) {
+            fill = "#583581";
+            symbol = "🎁";
         }
 
         Rectangle tile = rectangle(x + 1, y + 1, CELL - 2, CELL - 2, fill);
@@ -293,12 +329,18 @@ public final class BoardView extends Region {
         };
     }
 
-    private static double castleX(PlayerColor color) {
-        return (color == PlayerColor.GREEN || color == PlayerColor.YELLOW) ? 9 * CELL : 0;
+    private double castleX(PlayerColor color) {
+        return castleInset() + ((color == PlayerColor.GREEN || color == PlayerColor.YELLOW)
+                ? 9 * CELL : 0);
     }
 
-    private static double castleY(PlayerColor color) {
-        return (color == PlayerColor.BLUE || color == PlayerColor.YELLOW) ? 9 * CELL : 0;
+    private double castleY(PlayerColor color) {
+        return castleInset() + ((color == PlayerColor.BLUE || color == PlayerColor.YELLOW)
+                ? 9 * CELL : 0);
+    }
+
+    private double castleInset() {
+        return (gridSize - GRID_SIZE) * CELL / 2;
     }
 
     private static String arrowSymbol(PlayerColor color) {
@@ -311,12 +353,14 @@ public final class BoardView extends Region {
     }
 
     @Override protected void layoutChildren() {
-        double availableWidth = Math.max(0, getWidth() - snappedLeftInset() - snappedRightInset());
-        double availableHeight = Math.max(0, getHeight() - snappedTopInset() - snappedBottomInset());
-        double side = Math.min(availableWidth, availableHeight);
-        scale.setX(side / SIZE);
-        scale.setY(side / SIZE);
-        drawing.setLayoutX(snappedLeftInset() + (availableWidth - side) / 2);
-        drawing.setLayoutY(snappedTopInset() + (availableHeight - side) / 2);
-    }
+    double availableWidth = Math.max(0, getWidth() - snappedLeftInset() - snappedRightInset());
+    double availableHeight = Math.max(0, getHeight() - snappedTopInset() - snappedBottomInset());
+    double side = Math.min(availableWidth, availableHeight);
+    double factor = side / (gridSize * CELL);
+
+    scale.setX(factor);
+    scale.setY(factor);
+    drawing.setLayoutX(snappedLeftInset() + (availableWidth - side) / 2);
+    drawing.setLayoutY(snappedTopInset() + (availableHeight - side) / 2);
+  }
 }
