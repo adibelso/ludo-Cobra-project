@@ -41,7 +41,7 @@ public class Game {
         this.config = config;
         this.board = board;
         this.players = List.copyOf(players);
-        this.questionDeck = null; // questions start in Iteration 2
+        this.questionDeck = null; // set by GameManager.startGame from the question bank
         this.currentPlayerIndex = 0;
         this.consecutiveSixes = 0;
         this.pendingExtraRoll = false;
@@ -198,6 +198,20 @@ public class Game {
             }
         }
         return null;
+    }
+
+    /**
+     * @return the questions of this game (SRS FR-QST-05), or null if none were set
+     */
+    public QuestionDeck getQuestionDeck() {
+        return questionDeck;
+    }
+
+    /**
+     * @param questionDeck the questions of this game, taken from the bank when the game starts
+     */
+    void setQuestionDeck(QuestionDeck questionDeck) {
+        this.questionDeck = questionDeck;
     }
 
     /**

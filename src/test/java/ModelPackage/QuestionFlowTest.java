@@ -1,0 +1,287 @@
+package ModelPackage;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Question squares played through {@link GameManager} (SRS FR-QST-01 to FR-QST-06, FR-CAP-08,
+ * NFR-SEC-03, Table 3). The dice are fixed by a scripted random source and the bank is given by
+ * the test. Red's piece stands on red route index 20 and a roll of S = 3 brings it onto a question
+ * square at index 23.
+ */
+class QuestionFlowTest {
+
+    private static final int START = 20;
+    private static final int QUESTION = 23;
+    private static final String RIGHT = "right";
+
+    // ----- FR-QST-01: landing asks a question of the square's level -----
+
+    @Test
+    void landingOnAQuestionSquareWaitsForAnAnswer() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+
+        s.rollAndMove();
+
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+        assertEquals(Difficulty.MEDIUM, s.manager.getPendingQuestion().getLevel());
+        assertSame(s.red, s.game.getCurrentPlayer(), "the player who landed answers");
+        assertEquals(new HashSet<>(s.manager.getPendingQuestion().getAnswers()),
+                new HashSet<>(s.manager.getDisplayedAnswers()));
+        assertThrows(IllegalStateException.class, s.manager::rollDice, "no roll before the answer");
+    }
+
+    @Test
+    void noPendingQuestionOutsideAnAnswerStep() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+
+        assertNull(s.manager.getPendingQuestion());
+        assertTrue(s.manager.getDisplayedAnswers().isEmpty());
+        assertThrows(IllegalStateException.class, () -> s.manager.answerQuestion(0));
+    }
+
+    // ----- FR-QST-03 / Table 3: correct moves forward, wrong moves back -----
+
+    @Test
+    void correctAnswerMovesForwardByTheLevelSteps() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+        s.rollAndMove();
+
+        assertTrue(s.manager.answerQuestion(s.displayedIndex(true)));
+
+        assertEquals(QUESTION + 2, s.piece.getPathIndex(), "Medium: 2 squares forward");
+        assertSame(s.green, s.game.getCurrentPlayer(), "S = 3: the turn passes");
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.startsWith("Correct!")));
+    }
+
+    @Test
+    void wrongAnswerMovesBackAndNamesTheCorrectAnswer() {
+        Setup s = new Setup(Difficulty.HARD, bank(Difficulty.values()), 2);
+        s.rollAndMove();
+
+        assertFalse(s.manager.answerQuestion(s.displayedIndex(false)));
+
+        assertEquals(QUESTION - 3, s.piece.getPathIndex(), "Hard: 3 squares back");
+        assertSame(s.green, s.game.getCurrentPlayer());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.contains("correct answer was: " + RIGHT)));
+    }
+
+    @Test
+    void easyQuestionMovesOneSquare() {
+        Setup s = new Setup(Difficulty.EASY, bank(Difficulty.values()), 2);
+        s.rollAndMove();
+
+        s.manager.answerQuestion(s.displayedIndex(true));
+
+        assertEquals(QUESTION + 1, s.piece.getPathIndex());
+    }
+
+    @Test
+    void answerAfterASixKeepsTheExtraRoll() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 5);
+        s.piece.moveTo(QUESTION - 6);
+        s.rollAndMove();
+
+        s.manager.answerQuestion(s.displayedIndex(true));
+
+        assertSame(s.red, s.game.getCurrentPlayer(), "S = 6: red rolls again");
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+    }
+
+    @Test
+    void answerMustBeOneOfTheDisplayedAnswers() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+        s.rollAndMove();
+
+        assertThrows(IllegalArgumentException.class, () -> s.manager.answerQuestion(4));
+        assertThrows(IllegalArgumentException.class, () -> s.manager.answerQuestion(-1));
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus(), "still waiting");
+    }
+
+    // ----- FR-CAP-08: capture first, then the question -----
+
+    @Test
+    void captureHappensBeforeTheQuestion() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+        Piece victim = s.green.getPieces().get(0);
+        s.placeOnRedIndex(victim, PlayerColor.GREEN, QUESTION);
+
+        s.rollAndMove();
+
+        assertTrue(victim.isInCastle(), "the opponent was captured on the question square");
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+    }
+
+    // ----- FR-QST-04: a question movement can land on another question square -----
+
+    @Test
+    void answerOntoAnotherQuestionSquareAsksAgainInTheSameTurn() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+        s.makeQuestion(QUESTION + 2, Difficulty.EASY);
+        s.rollAndMove();
+
+        s.manager.answerQuestion(s.displayedIndex(true));
+
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+        assertEquals(Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
+        assertSame(s.red, s.game.getCurrentPlayer());
+    }
+
+    // ----- FR-QST-06: a level without questions is skipped with a notice -----
+
+    @Test
+    void levelWithoutQuestionsIsSkippedWithANotice() {
+        Setup s = new Setup(Difficulty.HARD, bank(Difficulty.EASY, Difficulty.MEDIUM), 2);
+
+        s.rollAndMove();
+
+        assertNotEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+        assertEquals(QUESTION, s.piece.getPathIndex(), "the piece stays where it landed");
+        assertSame(s.green, s.game.getCurrentPlayer(), "the turn continues normally");
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.contains("no hard questions")));
+    }
+
+    // ----- FR-QST-05: bank changes apply from the next game -----
+
+    @Test
+    void bankChangesApplyFromTheNextGame() {
+        List<Question> bank = new ArrayList<>(bank(Difficulty.values()));
+        Setup s = new Setup(Difficulty.MEDIUM, bank, 2);
+        bank.clear();
+
+        s.rollAndMove();
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus(), "running game keeps its questions");
+
+        Game next = s.manager.startGame(s.settings);
+        assertFalse(next.getQuestionDeck().hasQuestions(Difficulty.MEDIUM), "the next game uses the new bank");
+    }
+
+    // ----- FR-QST-02 / NFR-SEC-03: answers are shown in random order -----
+
+    @Test
+    void correctAnswerIsNotAlwaysInTheSamePlace() {
+        Set<Integer> positions = new HashSet<>();
+        for (int trial = 0; trial < 40; trial++) {
+            Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+            s.rollAndMove();
+            positions.add(s.displayedIndex(true));
+        }
+        assertTrue(positions.size() > 1, "the correct answer was always shown in the same place");
+    }
+
+    // ----- Observer: the View is told about the answer's movement -----
+
+    @Test
+    void answerPublishesAPieceMovedEvent() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+        s.rollAndMove();
+        List<GameEvent> events = new ArrayList<>();
+        s.manager.addListener(events::add);
+
+        s.manager.answerQuestion(s.displayedIndex(true));
+
+        assertTrue(events.stream().anyMatch(e -> e.type() == GameEvent.Type.PIECE_MOVED && e.piece() == s.piece));
+    }
+
+    // ----- helpers -----
+
+    private static final class Setup {
+        final GameManager manager;
+        final GameSetting settings;
+        final Game game;
+        final Board board;
+        final Player red;
+        final Player green;
+        final Piece piece;
+
+        /**
+         * @param level level of the question square at index 23
+         * @param bank  the question bank of the game
+         * @param dice  scripted die values in order (face = value + 1)
+         */
+        Setup(Difficulty level, List<Question> bank, int... dice) {
+            manager = new GameManager(scripted(dice), new GameRulesConfig(new Random(0)), () -> bank);
+            Map<PlayerColor, String> names = new LinkedHashMap<>();
+            names.put(PlayerColor.RED, "red");
+            names.put(PlayerColor.GREEN, "green");
+            settings = new GameSetting(Difficulty.EASY, names);
+            game = manager.startGame(settings);
+            board = game.getBoard();
+            red = game.getPlayers().get(0);
+            green = game.getPlayers().get(1);
+            piece = red.getPieces().get(0);
+            piece.moveTo(START);
+            makeQuestion(QUESTION, level);
+        }
+
+        /** Rolls and moves red's piece 1 (the only piece that can move on a roll other than 6). */
+        void rollAndMove() {
+            manager.rollDice();
+            manager.executeMove(manager.getLegalMoves().stream()
+                    .filter(move -> move.getPiece() == piece)
+                    .findFirst().orElseThrow());
+        }
+
+        /** Index in the displayed answers of the correct answer, or of a wrong one. */
+        int displayedIndex(boolean correct) {
+            List<String> shown = manager.getDisplayedAnswers();
+            for (int index = 0; index < shown.size(); index++) {
+                if (shown.get(index).equals(RIGHT) == correct) {
+                    return index;
+                }
+            }
+            throw new AssertionError("answer not displayed");
+        }
+
+        void placeOnRedIndex(Piece moving, PlayerColor owner, int redIndex) {
+            int squareId = board.getRoute(PlayerColor.RED).get(redIndex);
+            moving.moveTo(board.getRoute(owner).indexOf(squareId));
+        }
+
+        void makeQuestion(int redIndex, Difficulty level) {
+            Square square = board.getSquareAt(PlayerColor.RED, redIndex);
+            board.replaceSquare(new QuestionSquare(square.getId(), square.getRow(), square.getColumn(), level));
+        }
+    }
+
+    /** One question per given level; the correct answer is always the text "right". */
+    private static List<Question> bank(Difficulty... levels) {
+        List<Question> questions = new ArrayList<>();
+        int id = 1;
+        for (Difficulty level : levels) {
+            questions.add(new Question(id++, level + " question?", level,
+                    List.of("wrong 1", RIGHT, "wrong 2", "wrong 3"), 1));
+        }
+        return questions;
+    }
+
+    /** Random whose nextInt(bound) returns the given values in order (die face = value + 1). */
+    private static Random scripted(int... values) {
+        Deque<Integer> queue = new ArrayDeque<>();
+        for (int value : values) {
+            queue.add(value);
+        }
+        return new Random() {
+            @Override
+            public int nextInt(int bound) {
+                Integer next = queue.poll();
+                if (next == null || next >= bound) {
+                    throw new AssertionError("unexpected roll (bound " + bound + ")");
+                }
+                return next;
+            }
+        };
+    }
+}
