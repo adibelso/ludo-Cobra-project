@@ -16,9 +16,11 @@ import ModelPackage.GameStatus;
 import ModelPackage.Move;
 import ModelPackage.Piece;
 import ModelPackage.Player;
+import ModelPackage.Question;
 import ModelPackage.SurpriseType;
 import ModelPackage.TurnStatus;
 import ViewPackage.GameView;
+import ViewPackage.QuestionDialog;
 import ViewPackage.SurpriseDialog;
 import javafx.stage.Window;
 
@@ -155,7 +157,7 @@ public final class GameController implements GameListener {
                 message += ".";
             }
             view.showMessage(message);
-            handleSurpriseAfterMove();
+            handleSquareEffects();
 
             if (game.getFinishingOrder().size() > previousRankCount
                     && player.hasFinished(game.getBoard())) {
@@ -182,32 +184,51 @@ public final class GameController implements GameListener {
     }
 
     /**
-     * Presents the surprise triggered by the move and resolves any required target choice.
+     * Presents what the square reached by a move or an answer did (SRS FR-SUR-01, FR-QST-01,
+     * FR-QST-04): first the surprise drawn, with its target choice if needed, then the question if
+     * the turn waits for an answer. An answer can move the piece onto another special square, so
+     * this runs again after each answer until the turn no longer waits for the player.
      */
-    private void handleSurpriseAfterMove() {
-        SurpriseType surprise = manager.getLastSurprise();
-        if (surprise == null) {
-            return;
-        }
-
+    private void handleSquareEffects() {
         Window owner = view.getRoot().getScene().getWindow();
-        if (game.getTurnStatus() == TurnStatus.AWAITING_TARGET) {
-            List<Player> opponents = game.getPlayers().stream()
-                    .filter(player -> player != game.getCurrentPlayer())
-                    .toList();
+        SurpriseType surprise = manager.getLastSurprise();
+        if (surprise != null) {
+            if (game.getTurnStatus() == TurnStatus.AWAITING_TARGET) {
+                List<Player> opponents = game.getPlayers().stream()
+                        .filter(player -> player != game.getCurrentPlayer())
+                        .toList();
 
-            SurpriseDialog.chooseTarget(owner, opponents, manager.getSurpriseTargets())
-                    .ifPresent(target -> {
-                        manager.chooseSurpriseTarget(target);
-                        if (!game.isFinished()) {
-                            refreshView();
-                        }
-                    });
-        } else {
-            SurpriseDialog.showEffect(owner, surprise);
+                SurpriseDialog.chooseTarget(owner, opponents, manager.getSurpriseTargets())
+                        .ifPresent(target -> {
+                            manager.chooseSurpriseTarget(target);
+                            if (!game.isFinished()) {
+                                refreshView();
+                            }
+                        });
+            } else {
+                SurpriseDialog.showEffect(owner, surprise);
+            }
         }
 
         manager.pollNotices().forEach(view::showMessage);
+
+        if (!game.isFinished() && game.getTurnStatus() == TurnStatus.AWAITING_ANSWER) {
+            askQuestion(owner);
+        }
+    }
+
+    /**
+     * FR-UI-04 / FR-QST-02 / FR-QST-03: shows the pending question, passes the confirmed answer to
+     * the Model, then shows whether it was correct. The Model moves the piece.
+     */
+    private void askQuestion(Window owner) {
+        Question question = manager.getPendingQuestion();
+        List<String> answers = manager.getDisplayedAnswers();
+        int chosen = QuestionDialog.ask(owner, game.getCurrentPlayer().getName(),
+                question.getLevel(), question.getText(), answers);
+        boolean correct = manager.answerQuestion(chosen);
+        QuestionDialog.showResult(owner, correct, answers.get(chosen), question.getCorrectAnswer());
+        handleSquareEffects();
     }
 
     /**

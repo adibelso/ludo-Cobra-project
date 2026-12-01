@@ -1,0 +1,134 @@
+package ViewPackage;
+
+import ModelPackage.Difficulty;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.Label;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.VBox;
+import javafx.stage.Window;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * FR-UI-04 / FR-QST-02: shows a question square's question to all players, lets the current
+ * player select and confirm one answer (no time limit), then shows whether it was correct and
+ * the correct answer. Presentation only; the Controller passes the choice to the Model.
+ *
+ * <p>Owner: Roni &middot; first needed in iteration 2.</p>
+ */
+public final class QuestionDialog {
+
+    private QuestionDialog() {
+    }
+
+    /**
+     * Asks the question and waits until the player confirms an answer. The dialog cannot be
+     * closed without answering.
+     *
+     * @param owner      the game window that owns the dialog
+     * @param playerName the player who must answer
+     * @param level      level of the question
+     * @param question   question text
+     * @param answers    the answers in the order to display them
+     * @return index of the confirmed answer in {@code answers}
+     */
+    public static int ask(Window owner, String playerName, Difficulty level, String question,
+                          List<String> answers) {
+        Dialog<Integer> dialog = create(owner, title(level) + " question for " + playerName);
+
+        Label text = Ui.label(question, "h3");
+        text.setWrapText(true);
+        Label hint = Ui.label("Choose one answer, then press Confirm. There is no time limit.", "muted");
+        hint.setWrapText(true);
+
+        ToggleGroup group = new ToggleGroup();
+        VBox options = new VBox(8);
+        for (int index = 0; index < answers.size(); index++) {
+            ToggleButton option = new ToggleButton((char) ('A' + index) + ".  " + answers.get(index));
+            option.setUserData(index);
+            option.setToggleGroup(group);
+            option.setWrapText(true);
+            option.setMaxWidth(Double.MAX_VALUE);
+            option.setAlignment(Pos.CENTER_LEFT);
+            option.getStyleClass().add("answer-option");
+            options.getChildren().add(option);
+        }
+
+        VBox content = new VBox(14, text, options, hint);
+        content.setPadding(new Insets(12));
+        content.setPrefWidth(520);
+        dialog.getDialogPane().setContent(content);
+
+        ButtonType confirm = new ButtonType("Confirm", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().add(confirm);
+        Button confirmButton = (Button) dialog.getDialogPane().lookupButton(confirm);
+        confirmButton.getStyleClass().add("primary");
+        confirmButton.disableProperty().bind(group.selectedToggleProperty().isNull());
+
+        dialog.setResultConverter(button -> button == confirm && group.getSelectedToggle() != null
+                ? (Integer) group.getSelectedToggle().getUserData()
+                : null);
+        // FR-QST-02: an answer is required, so the dialog stays open until one is confirmed.
+        dialog.setOnCloseRequest(event -> {
+            if (dialog.getResult() == null) {
+                event.consume();
+            }
+        });
+        return dialog.showAndWait().orElseThrow();
+    }
+
+    /**
+     * Shows whether the answer was correct and, in both cases, the correct answer (FR-UI-04).
+     *
+     * @param owner         the game window that owns the dialog
+     * @param correct       whether the chosen answer was correct
+     * @param chosenAnswer  the answer the player confirmed
+     * @param correctAnswer the correct answer
+     */
+    public static void showResult(Window owner, boolean correct, String chosenAnswer,
+                                  String correctAnswer) {
+        Dialog<Void> dialog = create(owner, "Question result");
+
+        Label verdict = Ui.label(correct ? "✔  Correct answer" : "✘  Wrong answer",
+                correct ? "answer-correct" : "answer-wrong");
+        Label chosen = Ui.label("Your answer: " + chosenAnswer, "body");
+        chosen.setWrapText(true);
+        Label right = Ui.label("Correct answer: " + correctAnswer, "body");
+        right.setWrapText(true);
+        Label hint = Ui.label("The piece's movement is shown in the game messages.", "muted");
+        hint.setWrapText(true);
+        VBox content = new VBox(10, verdict, chosen, right, hint);
+        content.setPadding(new Insets(12));
+        content.setPrefWidth(480);
+        dialog.getDialogPane().setContent(content);
+
+        ButtonType ok = new ButtonType("Continue", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().add(ok);
+        dialog.getDialogPane().lookupButton(ok).getStyleClass().add("primary");
+        dialog.showAndWait();
+    }
+
+    private static <T> Dialog<T> create(Window owner, String header) {
+        Dialog<T> dialog = new Dialog<>();
+        if (owner != null) {
+            dialog.initOwner(owner);
+        }
+        dialog.setTitle("Question");
+        dialog.setHeaderText(header);
+        dialog.getDialogPane().getStylesheets().add(
+                QuestionDialog.class.getResource("/styles/cobra.css").toExternalForm());
+        return dialog;
+    }
+
+    private static String title(Difficulty level) {
+        String name = level.name().toLowerCase(Locale.ROOT);
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+}
