@@ -99,4 +99,70 @@ class BoardEdgeCasesTest {
         assertEquals(finalIndex - 1,
                      moves.get(0).getDestinationIndex());
     }
+
+
+    /**
+     * FR-CAP-05: a piece already occupying a protected square
+     * may leave after an opponent forms a double block there.
+     */
+    @Test
+    void opponentAlreadyOnProtectedSquareCanLeaveBlock() {
+        Player red = new Player("Alina", PlayerColor.RED);
+        Player green = new Player("Daria", PlayerColor.GREEN);
+
+        Game game = createGame(red, green);
+        Board board = game.getBoard();
+
+        int greenStartId = board.getRoute(PlayerColor.GREEN).get(0);
+        int redIndex = board.getRoute(PlayerColor.RED)
+                .indexOf(greenStartId);
+
+        assertTrue(redIndex >= 0);
+        assertTrue(board.getSquare(greenStartId).isProtected());
+
+        Piece redPiece = red.getPieces().get(0);
+        Piece greenFirst = green.getPieces().get(0);
+        Piece greenSecond = green.getPieces().get(1);
+
+        // RED already occupies GREEN's protected start square.
+        redPiece.moveTo(redIndex);
+        greenFirst.moveTo(0);
+
+        // GREEN brings another piece out, forming a double block.
+        game.advanceToNextPlayer();
+
+        Move exit = board.getLegalMoves(
+                game, new DiceRoll(6, null, RollType.NORMAL))
+                .stream()
+                .filter(move -> move.getPiece() == greenSecond)
+                .findFirst()
+                .orElseThrow();
+
+        assertTrue(exit.isCastleExit());
+        board.applyMove(game, exit);
+
+        assertEquals(redIndex, redPiece.getPathIndex());
+        assertEquals(0, greenFirst.getPathIndex());
+        assertEquals(0, greenSecond.getPathIndex());
+
+        // RED must still be allowed to leave the blocked square.
+        game.advanceToNextPlayer();
+
+        Move leave = board.getLegalMoves(
+                game, new DiceRoll(3, null, RollType.NORMAL))
+                .stream()
+                .filter(move -> move.getPiece() == redPiece)
+                .findFirst()
+                .orElseThrow();
+
+        assertFalse(leave.isPartial());
+        assertEquals(redIndex + 3, leave.getDestinationIndex());
+
+        board.applyMove(game, leave);
+
+        assertEquals(redIndex + 3, redPiece.getPathIndex());
+        assertEquals(0, greenFirst.getPathIndex());
+        assertEquals(0, greenSecond.getPathIndex());
+    }
+
 }

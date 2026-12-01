@@ -48,14 +48,6 @@ public class DifficultyConfig {
         this.diceTypes = List.copyOf(diceTypes);
     }
 
-    /**
-     * Returns the parameters of a difficulty level.
-     * Iteration 1 supports EASY only; MEDIUM and HARD are added in Iteration 2.
-     *
-     * @param level difficulty level
-     * @return the configuration for that level
-     * @throws UnsupportedOperationException for levels not supported yet
-     */
     
     /**
      * Returns the board parameters for the selected difficulty
