@@ -145,12 +145,9 @@ public final class AppNavigator {
         GameView view = new GameView();
         GameController controller = new GameController(manager, view,
                 () -> RulesView.show(stage), this::requestLeaveGame, this::showResults);
+        // FR-SET-02: Easy, Medium and Hard can all be started.
         try {
             controller.startGame(settings);
-        } catch (UnsupportedOperationException exception) {
-            Dialogs.notice(stage, "Difficulty not available",
-                    "Only the Easy board is available in this version. Please choose Easy.");
-            return;
         } catch (IllegalArgumentException | IllegalStateException exception) {
             Dialogs.notice(stage, "Game not started",
                     "The game could not be started. Please check the settings and try again.");
