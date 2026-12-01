@@ -1,21 +1,26 @@
 package Controller;
 
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+
 import ModelPackage.DiceRoll;
 import ModelPackage.Game;
+import ModelPackage.GameEvent;
+import ModelPackage.GameListener;
 import ModelPackage.GameManager;
 import ModelPackage.GameSetting;
 import ModelPackage.GameStatus;
 import ModelPackage.Move;
 import ModelPackage.Piece;
 import ModelPackage.Player;
+import ModelPackage.SurpriseType;
 import ModelPackage.TurnStatus;
 import ViewPackage.GameView;
-
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.function.Consumer;
+import ViewPackage.SurpriseDialog;
+import javafx.stage.Window;
 
 /**
  * Connects the Iteration 1 game screen to the existing GameManager.
@@ -26,7 +31,7 @@ import java.util.function.Consumer;
  * timer lifecycle and final-screen navigation belong to the supplied callbacks.
  * All methods that touch the View must run on the JavaFX Application Thread.
  */
-public final class GameController {
+public final class GameController implements GameListener {
     private final GameManager manager;
     private final GameView view;
     private final Consumer<Game> onFinished;
@@ -74,6 +79,7 @@ public final class GameController {
         game = manager.startGame(Objects.requireNonNull(settings));
         acceptingActions = true;
         completionNotified = false;
+        manager.addListener(this);
         view.updateTimer("00:00");
         refreshView();
         view.showMessage(game.getCurrentPlayer().getName() + " starts. Roll the dice.");
@@ -107,7 +113,7 @@ public final class GameController {
                         + " and has no legal move. "
                         + game.getCurrentPlayer().getName() + " plays next.");
             }
-            refreshView();
+            
         } catch (IllegalArgumentException | IllegalStateException exception) {
             reportActionFailure();
         } finally {
@@ -133,7 +139,6 @@ public final class GameController {
 
             Player player = game.getCurrentPlayer();
             int pieceNumber = player.getPieces().indexOf(currentMove.getPiece()) + 1;
-            Map<Piece, Integer> previousPositions = snapshotPositions();
             int previousRankCount = game.getFinishingOrder().size();
 
             // Executes movement, capture, finishing and turn advancement in Model.
@@ -150,7 +155,7 @@ public final class GameController {
                 message += ".";
             }
             view.showMessage(message);
-            describeCaptures(previousPositions);
+            handleSurpriseAfterMove();
 
             if (game.getFinishingOrder().size() > previousRankCount
                     && player.hasFinished(game.getBoard())) {
@@ -165,11 +170,70 @@ public final class GameController {
                     view.showMessage(game.getCurrentPlayer().getName() + " plays next.");
                 }
             }
-            refreshView();
+
+            if (game.isFinished()) {
+                refreshView();
+            }
         } catch (IllegalArgumentException | IllegalStateException exception) {
             reportActionFailure();
         } finally {
             handlingAction = false;
+        }
+    }
+
+    /**
+     * Presents the surprise triggered by the move and resolves any required target choice.
+     */
+    private void handleSurpriseAfterMove() {
+        SurpriseType surprise = manager.getLastSurprise();
+        if (surprise == null) {
+            return;
+        }
+
+        Window owner = view.getRoot().getScene().getWindow();
+        if (game.getTurnStatus() == TurnStatus.AWAITING_TARGET) {
+            List<Player> opponents = game.getPlayers().stream()
+                    .filter(player -> player != game.getCurrentPlayer())
+                    .toList();
+
+            SurpriseDialog.chooseTarget(owner, opponents, manager.getSurpriseTargets())
+                    .ifPresent(target -> {
+                        manager.chooseSurpriseTarget(target);
+                        if (!game.isFinished()) {
+                            refreshView();
+                        }
+                    });
+        } else {
+            SurpriseDialog.showEffect(owner, surprise);
+        }
+
+        manager.pollNotices().forEach(view::showMessage);
+    }
+
+    /**
+     * Updates the current game screen after a dice roll, move, or capture.
+     *
+     * @param event the event published by the game manager
+     */
+    @Override
+    public void onGameEvent(GameEvent event) {
+        if (game == null || event.game() != game) {
+            return;
+        }
+
+        if (event.type() == GameEvent.Type.PIECE_CAPTURED) {
+            Piece capturedPiece = event.piece();
+            Player owner = game.getOwner(capturedPiece);
+            int pieceNumber = owner.getPieces().indexOf(capturedPiece) + 1;
+
+            view.showMessage(owner.getName() + "'s piece " + pieceNumber
+                    + " was captured and returned to the castle.");
+            return;
+        }
+
+        if (event.type() == GameEvent.Type.DICE_ROLLED
+                || (event.type() == GameEvent.Type.PIECE_MOVED && !game.isFinished())) {
+            refreshView();
         }
     }
 
@@ -204,6 +268,7 @@ public final class GameController {
      */
     public void deactivate() {
         acceptingActions = false;
+        manager.removeListener(this);
         view.setOnRoll(() -> { });
         view.setOnMoveSelected(move -> { });
         view.setOnRules(() -> { });

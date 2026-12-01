@@ -27,6 +27,7 @@ public class GameManager {
     private SurpriseType lastSurprise;
     private final List<String> notices = new ArrayList<>();
     private int chainedActivations;
+    private final List<GameListener> listeners = new ArrayList<>();
 
     /**
      * Creates a game manager whose dice use their own random source.
@@ -130,6 +131,8 @@ public class GameManager {
             players.add(new Player(entry.getValue(), entry.getKey()));
         }
         activeGame = new Game(config, board, players);
+        board.setCaptureListener((game, capturedPiece) ->
+        publishEvent(new GameEvent(GameEvent.Type.PIECE_CAPTURED, game, capturedPiece)));
         diceStrategy = selectDiceStrategy(config);
         surpriseDiceStrategy = new HardDiceRollStrategy(random);
         setbackDie = new Dice(DiceType.STEPS, GameRulesConfig.STEPS_DIE_SIDES, random);
@@ -146,6 +149,9 @@ public class GameManager {
      * waits for the player's move. The extra roll of a surprise uses the steps and UltraBoost dice
      * in every difficulty and is not counted in the three-sixes sequence (SRS FR-SUR-03).
      *
+     * <p>Publishes one {@link GameEvent.Type#DICE_ROLLED} event after the game processes
+     * the roll, including when the roll is cancelled by the three-sixes rule.
+     *
      * @return the roll that was made
      * @throws IllegalStateException if no game is active or the turn is not waiting for a roll
      */
@@ -155,14 +161,16 @@ public class GameManager {
         DiceRoll roll = game.takeSurpriseRoll()
                 ? surpriseDiceStrategy.roll(RollType.SURPRISE_EXTRA)
                 : diceStrategy.roll(RollType.NORMAL);
-        if (!game.registerRoll(roll)) {
-            return roll;
+
+        if (game.registerRoll(roll)) {
+            if (getLegalMoves().isEmpty()) {
+                nextTurn();
+            } else {
+                game.setTurnStatus(TurnStatus.AWAITING_MOVE);
+            }
         }
-        if (getLegalMoves().isEmpty()) {
-            nextTurn();
-        } else {
-            game.setTurnStatus(TurnStatus.AWAITING_MOVE);
-        }
+
+        publishEvent(new GameEvent(GameEvent.Type.DICE_ROLLED, game, null));
         return roll;
     }
 
@@ -202,6 +210,7 @@ public class GameManager {
         chainedActivations = 0;
         game.getBoard().applyMove(game, move);
         handleLanding(move.getPiece());
+        publishEvent(new GameEvent(GameEvent.Type.PIECE_MOVED, game, move.getPiece()));
     }
 
     public boolean answerQuestion(int answerIndex) {
@@ -484,5 +493,38 @@ public class GameManager {
     /** Number (1 to 4) of a piece within its player, as shown on the board. */
     private static int pieceNumber(Player player, Piece piece) {
         return player.getPieces().indexOf(piece) + 1;
+    }
+
+        /**
+     * Registers a listener to receive game events. Duplicate registrations
+     * are ignored.
+     *
+     * @param listener the listener to register
+     */
+    public void addListener(GameListener listener) {
+        if (listener != null && !listeners.contains(listener)) {
+            listeners.add(listener);
+        }
+    }
+
+    /**
+     * Removes a listener from future game event notifications.
+     *
+     * @param listener the listener to remove
+     */
+    public void removeListener(GameListener listener) {
+        listeners.remove(listener);
+    }
+
+    /**
+     * Delivers an event to the registered listeners. Iterates over a copy
+     * so listeners can unregister during notification.
+     *
+     * @param event the game event to publish
+     */
+    private void publishEvent(GameEvent event) {
+        for (GameListener listener : List.copyOf(listeners)) {
+            listener.onGameEvent(event);
+        }
     }
 }
