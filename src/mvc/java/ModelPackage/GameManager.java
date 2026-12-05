@@ -14,6 +14,8 @@ import java.util.function.Supplier;
  * Generated from the class diagram (docs/ClassDiagram_COBRA.drawio); keep both in sync.</p>
  */
 public class GameManager {
+        private static final System.Logger LOGGER =
+            System.getLogger(GameManager.class.getName());
     /** Safety limit for squares activated one after another in one turn step (SRS FR-QST-04). */
     private static final int MAX_CHAINED_ACTIVATIONS = 20;
 
@@ -35,6 +37,7 @@ public class GameManager {
     private final List<String> notices = new ArrayList<>();
     private int chainedActivations;
     private final List<GameListener> listeners = new ArrayList<>();
+    private final List<GameEvent> pendingCaptureEvents = new ArrayList<>();
 
     /**
      * Creates a game manager whose dice use their own random source.
@@ -167,11 +170,13 @@ public class GameManager {
         List<Question> bank = questionBank.get();
         activeGame.setQuestionDeck(new QuestionDeck(bank == null ? List.of() : bank, questionRandom));
         board.setCaptureListener((game, capturedPiece) ->
-        publishEvent(new GameEvent(GameEvent.Type.PIECE_CAPTURED, game, capturedPiece)));
+        pendingCaptureEvents.add(
+                new GameEvent(GameEvent.Type.PIECE_CAPTURED, game, capturedPiece)));
         diceStrategy = selectDiceStrategy(config);
         surpriseDiceStrategy = new HardDiceRollStrategy(random);
         setbackDie = new Dice(DiceType.STEPS, GameRulesConfig.STEPS_DIE_SIDES, random);
         clearTurnData();
+        pendingCaptureEvents.clear();
         notices.clear();
         return activeGame;
     }
@@ -230,6 +235,7 @@ public class GameManager {
         }
         Game game = requireActiveGame();
         game.getTurnState().executeMove(this, game, move);
+        publishPendingCaptureEvents();
         publishEvent(new GameEvent(GameEvent.Type.PIECE_MOVED, game, move.getPiece()));
     }
 
@@ -251,6 +257,7 @@ public class GameManager {
         Game game = requireActiveGame();
         Piece piece = pendingPiece;
         boolean correct = game.getTurnState().answerQuestion(this, game, answerIndex);
+        publishPendingCaptureEvents();
         publishEvent(new GameEvent(GameEvent.Type.PIECE_MOVED, game, piece));
         return correct;
     }
@@ -326,6 +333,7 @@ public class GameManager {
     public void chooseSurpriseTarget(Piece target) {
         Game game = requireActiveGame();
         game.getTurnState().chooseSurpriseTarget(this, game, target);
+        publishPendingCaptureEvents();
     }
 
     /**
@@ -395,6 +403,7 @@ public class GameManager {
         }
         activeGame = null;
         clearTurnData();
+        pendingCaptureEvents.clear();
         notices.clear();
     }
 
@@ -653,16 +662,30 @@ public class GameManager {
     public void removeListener(GameListener listener) {
         listeners.remove(listener);
     }
-
     /**
-     * Delivers an event to the registered listeners. Iterates over a copy
-     * so listeners can unregister during notification.
+     * Publishes queued capture events after the current game action has been resolved.
+     */
+    private void publishPendingCaptureEvents() {
+        List<GameEvent> events = List.copyOf(pendingCaptureEvents);
+        pendingCaptureEvents.clear();
+        for (GameEvent event : events) {
+            publishEvent(event);
+        }
+    }
+    /**
+     * Notifies registered listeners of a game event.
+     * Logs listener failures so the game and other listeners can continue.
      *
-     * @param event the game event to publish
+     * @param event the event to publish
      */
     private void publishEvent(GameEvent event) {
         for (GameListener listener : List.copyOf(listeners)) {
-            listener.onGameEvent(event);
+            try {
+                listener.onGameEvent(event);
+            } catch (RuntimeException exception) {
+                LOGGER.log(System.Logger.Level.WARNING,
+                        "A game listener failed while handling " + event.type(), exception);
+            }
         }
     }
 }
