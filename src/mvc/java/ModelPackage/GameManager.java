@@ -1,9 +1,11 @@
 package ModelPackage;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Supplier;
 
 /**
  * Facade over the game: starts games, rolls dice, legal moves, executes moves, questions, surprises, end of game.
@@ -12,6 +14,8 @@ import java.util.Random;
  * Generated from the class diagram (docs/ClassDiagram_COBRA.drawio); keep both in sync.</p>
  */
 public class GameManager {
+        private static final System.Logger LOGGER =
+            System.getLogger(GameManager.class.getName());
     /** Safety limit for squares activated one after another in one turn step (SRS FR-QST-04). */
     private static final int MAX_CHAINED_ACTIVATIONS = 20;
 
@@ -20,14 +24,21 @@ public class GameManager {
     private final GameRulesConfig rules;
     private DiceRollStrategy diceStrategy;
     private DiceRollStrategy surpriseDiceStrategy;
-    private Dice setbackDie;
+    /** Rolls the steps die for the opponent-setback surprise (SRS FR-SUR-02), through the Easy strategy. */
+    private DiceRollStrategy setbackDiceStrategy;
+    private final Supplier<List<Question>> questionBank;
+    /** Random source of the question draw and the answer order. */
+    private final Random questionRandom;
     private Question pendingQuestion;
+    /** Display order of the pending question's answers: indices into {@link Question#getAnswers()}. */
+    private List<Integer> answerOrder = List.of();
     private Piece pendingPiece;
     private List<Piece> surpriseTargets = List.of();
     private SurpriseType lastSurprise;
     private final List<String> notices = new ArrayList<>();
     private int chainedActivations;
     private final List<GameListener> listeners = new ArrayList<>();
+    private final List<GameEvent> pendingCaptureEvents = new ArrayList<>();
 
     /**
      * Creates a game manager whose dice use their own random source.
@@ -56,14 +67,33 @@ public class GameManager {
      * @throws IllegalArgumentException if random or rules is null
      */
     GameManager(Random random, GameRulesConfig rules) {
+        this(random, rules, () -> SysData.getInstance().getQuestions());
+    }
+
+    /**
+     * Creates a game manager with given rule values and question bank (tests use it to avoid
+     * reading the question file). The question draw and the answer order use their own random
+     * source, so questions never change the sequence of the dice.
+     *
+     * @param random       random source shared by the dice
+     * @param rules        question steps, surprise weights and the surprise draw
+     * @param questionBank supplies the questions each new game starts with
+     * @throws IllegalArgumentException if an argument is null
+     */
+    GameManager(Random random, GameRulesConfig rules, Supplier<List<Question>> questionBank) {
         if (random == null) {
             throw new IllegalArgumentException("Random source is required");
         }
         if (rules == null) {
             throw new IllegalArgumentException("Rule values are required");
         }
+        if (questionBank == null) {
+            throw new IllegalArgumentException("Question bank is required");
+        }
         this.random = random;
         this.rules = rules;
+        this.questionBank = questionBank;
+        this.questionRandom = new Random();
     }
 
     /**
@@ -73,9 +103,15 @@ public class GameManager {
         return activeGame;
     }
 
+    /**
+     * @return the question the current player must answer (SRS FR-QST-01), or null if the turn is
+     *         not waiting for an answer
+     */
     public Question getPendingQuestion() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        if (activeGame == null || activeGame.getTurnStatus() != TurnStatus.AWAITING_ANSWER) {
+            return null;
+        }
+        return pendingQuestion;
     }
 
     /**
@@ -131,12 +167,17 @@ public class GameManager {
             players.add(new Player(entry.getValue(), entry.getKey()));
         }
         activeGame = new Game(config, board, players);
+        // FR-QST-05: the deck copies the bank now, so bank changes apply from the next game.
+        List<Question> bank = questionBank.get();
+        activeGame.setQuestionDeck(new QuestionDeck(bank == null ? List.of() : bank, questionRandom));
         board.setCaptureListener((game, capturedPiece) ->
-        publishEvent(new GameEvent(GameEvent.Type.PIECE_CAPTURED, game, capturedPiece)));
+        pendingCaptureEvents.add(
+                new GameEvent(GameEvent.Type.PIECE_CAPTURED, game, capturedPiece)));
         diceStrategy = selectDiceStrategy(config);
         surpriseDiceStrategy = new HardDiceRollStrategy(random);
-        setbackDie = new Dice(DiceType.STEPS, GameRulesConfig.STEPS_DIE_SIDES, random);
+        setbackDiceStrategy = new EasyDiceRollStrategy(random);
         clearTurnData();
+        pendingCaptureEvents.clear();
         notices.clear();
         return activeGame;
     }
@@ -156,20 +197,9 @@ public class GameManager {
      * @throws IllegalStateException if no game is active or the turn is not waiting for a roll
      */
     public DiceRoll rollDice() {
-        Game game = requireTurnStatus(TurnStatus.AWAITING_ROLL);
-        lastSurprise = null;
-        DiceRoll roll = game.takeSurpriseRoll()
-                ? surpriseDiceStrategy.roll(RollType.SURPRISE_EXTRA)
-                : diceStrategy.roll(RollType.NORMAL);
-
-        if (game.registerRoll(roll)) {
-            if (getLegalMoves().isEmpty()) {
-                nextTurn();
-            } else {
-                game.setTurnStatus(TurnStatus.AWAITING_MOVE);
-            }
-        }
-
+        Game game = requireActiveGame();
+        // State pattern: only AwaitingRollState accepts a roll and chooses the next step.
+        DiceRoll roll = game.getTurnState().rollDice(this, game);
         publishEvent(new GameEvent(GameEvent.Type.DICE_ROLLED, game, null));
         return roll;
     }
@@ -204,23 +234,91 @@ public class GameManager {
         if (move == null) {
             throw new IllegalArgumentException("Move is required");
         }
-        Game game = requireTurnStatus(TurnStatus.AWAITING_MOVE);
-        game.setTurnStatus(TurnStatus.RESOLVING);
-        lastSurprise = null;
-        chainedActivations = 0;
-        game.getBoard().applyMove(game, move);
-        handleLanding(move.getPiece());
+        Game game = requireActiveGame();
+        game.getTurnState().executeMove(this, game, move);
+        publishPendingCaptureEvents();
         publishEvent(new GameEvent(GameEvent.Type.PIECE_MOVED, game, move.getPiece()));
     }
 
+    /**
+     * Applies the answer to the pending question (SRS FR-QST-02, FR-QST-03, Table 3): a correct
+     * answer moves the piece forward and a wrong answer moves it back by the question level's steps
+     * (Easy 1, Medium 2, Hard 3) with the special-movement rules. If the piece reaches another
+     * question or surprise square it is activated in the same turn (SRS FR-QST-04); otherwise the
+     * turn step is completed.
+     *
+     * <p>Publishes {@link GameEvent.Type#PIECE_MOVED} after the answer is applied.</p>
+     *
+     * @param answerIndex index of the chosen answer in {@link #getDisplayedAnswers()}
+     * @return true if the answer was correct
+     * @throws IllegalStateException    if no game is active or the turn is not waiting for an answer
+     * @throws IllegalArgumentException if answerIndex is not one of the displayed answers
+     */
     public boolean answerQuestion(int answerIndex) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        Game game = requireActiveGame();
+        Piece piece = pendingPiece;
+        boolean correct = game.getTurnState().answerQuestion(this, game, answerIndex);
+        publishPendingCaptureEvents();
+        publishEvent(new GameEvent(GameEvent.Type.PIECE_MOVED, game, piece));
+        return correct;
     }
 
+    /**
+     * @throws IllegalArgumentException if answerIndex is not one of the displayed answers
+     */
+    void checkAnswerIndex(int answerIndex) {
+        if (answerIndex < 0 || answerIndex >= answerOrder.size()) {
+            throw new IllegalArgumentException("Choose one of the displayed answers");
+        }
+    }
+
+    /**
+     * Answer step of {@link AwaitingAnswerState}: moves the piece by the question level's steps and
+     * continues with the square it reaches.
+     *
+     * @return true if the answer was correct
+     */
+    boolean resolveAnswer(Game game, int answerIndex) {
+        Question question = pendingQuestion;
+        Piece piece = pendingPiece;
+        Player player = game.getCurrentPlayer();
+        boolean correct = question.isCorrect(answerOrder.get(answerIndex));
+        int steps = rules.getQuestionSteps(question.getLevel());
+
+        lastSurprise = null;
+        pendingQuestion = null;
+        pendingPiece = null;
+        answerOrder = List.of();
+
+        String squares = steps == 1 ? " square" : " squares";
+        boolean moved = game.getBoard().moveSpecial(game, piece, player.getColor(), correct ? steps : -steps);
+        String pieceName = player.getName() + "'s piece " + pieceNumber(player, piece);
+        if (correct) {
+            notices.add("Correct! " + pieceName + (moved ? " moves forward " + steps + squares + "."
+                    : " cannot move forward and stays."));
+        } else {
+            notices.add("Wrong. The correct answer was: " + question.getCorrectAnswer() + ". " + pieceName
+                    + (moved ? " moves back " + steps + squares + "." : " cannot move back and stays."));
+        }
+        afterSpecialMove(piece, moved);
+        return correct;
+    }
+
+    /**
+     * Answers of the pending question in the order they are shown (SRS FR-QST-02, NFR-SEC-03):
+     * shuffled each time a question is asked, so the correct answer is not always in the same place.
+     *
+     * @return the four answers to display, or an empty list if the turn is not waiting for an answer
+     */
     public List<String> getDisplayedAnswers() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        if (getPendingQuestion() == null) {
+            return List.of();
+        }
+        List<String> answers = new ArrayList<>();
+        for (int index : answerOrder) {
+            answers.add(pendingQuestion.getAnswers().get(index));
+        }
+        return List.copyOf(answers);
     }
 
     /**
@@ -234,13 +332,27 @@ public class GameManager {
      * @throws IllegalArgumentException if target is not one of the offered pieces
      */
     public void chooseSurpriseTarget(Piece target) {
-        Game game = requireTurnStatus(TurnStatus.AWAITING_TARGET);
+        Game game = requireActiveGame();
+        game.getTurnState().chooseSurpriseTarget(this, game, target);
+        publishPendingCaptureEvents();
+    }
+
+    /**
+     * @throws IllegalArgumentException if target is not one of the offered pieces
+     */
+    void checkSurpriseTarget(Piece target) {
         if (target == null || !surpriseTargets.contains(target)) {
             throw new IllegalArgumentException("Choose one of the offered opponent pieces");
         }
+    }
+
+    /**
+     * Setback step of {@link AwaitingTargetState}: rolls the steps die, moves the chosen piece back
+     * and completes the turn step.
+     */
+    void resolveSurpriseTarget(Game game, Piece target) {
         Player owner = game.getOwner(target);
-        game.setTurnStatus(TurnStatus.RESOLVING);
-        int steps = setbackDie.roll();
+        int steps = setbackDiceStrategy.roll(RollType.NORMAL).getStepsResult();
         int back = (steps + 1) / 2;
         boolean moved = game.getBoard().moveSpecial(game, target, owner.getColor(), -back);
         notices.add(owner.getName() + " rolled " + steps + ": piece " + pieceNumber(owner, target)
@@ -292,17 +404,37 @@ public class GameManager {
         }
         activeGame = null;
         clearTurnData();
+        pendingCaptureEvents.clear();
         notices.clear();
     }
 
-    private Game requireTurnStatus(TurnStatus expected) {
+    private Game requireActiveGame() {
         if (activeGame == null || activeGame.getStatus() != GameStatus.ACTIVE) {
             throw new IllegalStateException("No active game");
         }
-        if (activeGame.getTurnStatus() != expected) {
-            throw new IllegalStateException("Turn is " + activeGame.getTurnStatus() + ", expected " + expected);
-        }
         return activeGame;
+    }
+
+    /**
+     * Roll step of {@link AwaitingRollState}: rolls the game's dice, or the steps and UltraBoost
+     * dice if a surprise extra roll is due (SRS FR-SUR-03).
+     */
+    DiceRoll drawRoll(Game game) {
+        lastSurprise = null;
+        return game.takeSurpriseRoll()
+                ? surpriseDiceStrategy.roll(RollType.SURPRISE_EXTRA)
+                : diceStrategy.roll(RollType.NORMAL);
+    }
+
+    /**
+     * Move step of {@link AwaitingMoveState}: applies the move on the board and then the square
+     * the piece reached.
+     */
+    void resolveMove(Game game, Move move) {
+        lastSurprise = null;
+        chainedActivations = 0;
+        game.getBoard().applyMove(game, move);
+        handleLanding(move.getPiece());
     }
 
     /**
@@ -347,17 +479,32 @@ public class GameManager {
     }
 
     /**
-     * Question branch of {@link #handleLanding} (SRS FR-QST-01 to FR-QST-03, FR-QST-06).
-     * Roni: draw a question of {@code square.getQuestionLevel()}, keep it in pendingQuestion and the
-     * piece in pendingPiece, set {@link TurnStatus#AWAITING_ANSWER} and return true. If the level
-     * has no question, add a notice and return false so the step completes. In
-     * {@link #answerQuestion(int)}, move the piece with {@link Board#moveSpecial} by
-     * &plusmn;{@link GameRulesConfig#getQuestionSteps} and finish with {@link #afterSpecialMove}.
+     * Question branch of {@link #handleLanding} (SRS FR-QST-01, FR-QST-05, FR-QST-06): draws a
+     * question of the square's level from the game's deck, shuffles the answer order and waits for
+     * the answer ({@link #answerQuestion(int)}). If the level has no questions, a notice is added and
+     * the turn step continues without a question.
      *
      * @return true if the turn now waits for an answer
      */
     private boolean startQuestion(Piece piece, QuestionSquare square) {
-        return false;
+        Game game = activeGame;
+        Difficulty level = square.getQuestionLevel();
+        QuestionDeck deck = game.getQuestionDeck();
+        if (deck == null || !deck.hasQuestions(level)) {
+            notices.add("Question square: there are no " + level.name().toLowerCase()
+                    + " questions in the bank, so the question is skipped.");
+            return false;
+        }
+        pendingQuestion = deck.drawQuestion(level);
+        pendingPiece = piece;
+        List<Integer> order = new ArrayList<>();
+        for (int index = 0; index < pendingQuestion.getAnswers().size(); index++) {
+            order.add(index);
+        }
+        Collections.shuffle(order, questionRandom);
+        answerOrder = List.copyOf(order);
+        game.setTurnState(AwaitingAnswerState.INSTANCE);
+        return true;
     }
 
     /**
@@ -430,7 +577,7 @@ public class GameManager {
         notices.add("Surprise: " + player.getName() + " chooses an opponent piece to move back.");
         surpriseTargets = targets;
         pendingPiece = piece;
-        game.setTurnStatus(TurnStatus.AWAITING_TARGET);
+        game.setTurnState(AwaitingTargetState.INSTANCE);
     }
 
     /**
@@ -484,6 +631,7 @@ public class GameManager {
     /** Clears the per-turn data of questions and surprises. */
     private void clearTurnData() {
         pendingQuestion = null;
+        answerOrder = List.of();
         pendingPiece = null;
         surpriseTargets = List.of();
         lastSurprise = null;
@@ -515,16 +663,30 @@ public class GameManager {
     public void removeListener(GameListener listener) {
         listeners.remove(listener);
     }
-
     /**
-     * Delivers an event to the registered listeners. Iterates over a copy
-     * so listeners can unregister during notification.
+     * Publishes queued capture events after the current game action has been resolved.
+     */
+    private void publishPendingCaptureEvents() {
+        List<GameEvent> events = List.copyOf(pendingCaptureEvents);
+        pendingCaptureEvents.clear();
+        for (GameEvent event : events) {
+            publishEvent(event);
+        }
+    }
+    /**
+     * Notifies registered listeners of a game event.
+     * Logs listener failures so the game and other listeners can continue.
      *
-     * @param event the game event to publish
+     * @param event the event to publish
      */
     private void publishEvent(GameEvent event) {
         for (GameListener listener : List.copyOf(listeners)) {
-            listener.onGameEvent(event);
+            try {
+                listener.onGameEvent(event);
+            } catch (RuntimeException exception) {
+                LOGGER.log(System.Logger.Level.WARNING,
+                        "A game listener failed while handling " + event.type(), exception);
+            }
         }
     }
 }

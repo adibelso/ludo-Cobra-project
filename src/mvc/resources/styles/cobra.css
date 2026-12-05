@@ -41,6 +41,10 @@
 .dialog-pane { -fx-background-color: #1E1430; } .dialog-pane .header-panel { -fx-background-color: #281B3E; }
 .rules-content { -fx-padding: 20px; } .rules-table { -fx-hgap: 10px; -fx-vgap: 12px; }
 .table-heading { -fx-text-fill: #BC92F7; -fx-font-weight: bold; } .rules-table-cell { -fx-font-size: 13px; }
+/* FR-UI-04: question dialog */
+.answer-option { -fx-font-weight: normal; -fx-padding: 10px 14px; }
+.answer-correct { -fx-text-fill: #7CE3A6; -fx-font-weight: bold; -fx-font-size: 17px; }
+.answer-wrong { -fx-text-fill: #FF7A92; -fx-font-weight: bold; -fx-font-size: 17px; }
 
 /* FR-UI-11: compact game screen for window heights below 800 (e.g. 1280x680 at 150% scaling) */
 .game-compact .card { -fx-padding: 10px 12px; -fx-spacing: 4px; }

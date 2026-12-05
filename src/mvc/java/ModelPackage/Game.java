@@ -21,7 +21,8 @@ public class Game {
     private boolean pendingExtraRoll;
     private boolean pendingSurpriseRoll;
     private DiceRoll currentRoll;
-    private TurnStatus turnStatus;
+    /** Current step of the turn (State pattern, see {@link TurnState}). */
+    private TurnState turnState;
     private GameStatus status;
     private long elapsedSeconds;
     private List<Player> finishingOrder;
@@ -41,13 +42,13 @@ public class Game {
         this.config = config;
         this.board = board;
         this.players = List.copyOf(players);
-        this.questionDeck = null; // questions start in Iteration 2
+        this.questionDeck = null; // set by GameManager.startGame from the question bank
         this.currentPlayerIndex = 0;
         this.consecutiveSixes = 0;
         this.pendingExtraRoll = false;
         this.pendingSurpriseRoll = false;
         this.currentRoll = null;
-        this.turnStatus = TurnStatus.AWAITING_ROLL;
+        this.turnState = AwaitingRollState.INSTANCE;
         this.status = GameStatus.ACTIVE;
         this.elapsedSeconds = 0;
         this.finishingOrder = new ArrayList<>();
@@ -92,14 +93,16 @@ public class Game {
         pendingExtraRoll = false;
         pendingSurpriseRoll = false;
         currentRoll = null;
-        turnStatus = TurnStatus.AWAITING_ROLL;
-        for (int step = 1; step <= players.size(); step++) {
+        turnState = AwaitingRollState.INSTANCE;
+        // Two rounds: the first uses up every lost turn (SRS FR-SUR-04), including the current
+        // player's own, so the second always finds an unfinished player (SRS FR-TRN-01, FR-END-01).
+        for (int step = 1; step <= 2 * players.size(); step++) {
             int candidate = (currentPlayerIndex + step) % players.size();
             Player player = players.get(candidate);
             if (finishingOrder.contains(player)) {
                 continue;
             }
-            if (candidate != currentPlayerIndex && player.consumeSkippedTurn()) {
+            if (player.consumeSkippedTurn()) {
                 continue;
             }
             currentPlayerIndex = candidate;
@@ -127,6 +130,7 @@ public class Game {
         }
         if (!roll.isSix()) {
             pendingExtraRoll = false;
+            consecutiveSixes = 0; // a normal roll other than 6 ends the run of sixes (SRS FR-TRN-06)
             return true;
         }
         consecutiveSixes++;
@@ -144,10 +148,10 @@ public class Game {
      */
     void endTurnStep() {
         if (pendingSurpriseRoll) {
-            turnStatus = TurnStatus.AWAITING_ROLL;
+            turnState = AwaitingRollState.INSTANCE;
         } else if (pendingExtraRoll) {
             pendingExtraRoll = false;
-            turnStatus = TurnStatus.AWAITING_ROLL;
+            turnState = AwaitingRollState.INSTANCE;
         } else {
             advanceToNextPlayer();
         }
@@ -201,10 +205,31 @@ public class Game {
     }
 
     /**
-     * @param turnStatus the new step of the current turn
+     * @return the questions of this game (SRS FR-QST-05), or null if none were set
      */
-    void setTurnStatus(TurnStatus turnStatus) {
-        this.turnStatus = turnStatus;
+    public QuestionDeck getQuestionDeck() {
+        return questionDeck;
+    }
+
+    /**
+     * @param questionDeck the questions of this game, taken from the bank when the game starts
+     */
+    void setQuestionDeck(QuestionDeck questionDeck) {
+        this.questionDeck = questionDeck;
+    }
+
+    /**
+     * @param turnState the new step of the current turn
+     */
+    void setTurnState(TurnState turnState) {
+        this.turnState = turnState;
+    }
+
+    /**
+     * @return the state object of the current step, which decides the allowed player action
+     */
+    TurnState getTurnState() {
+        return turnState;
     }
 
     /**
@@ -265,7 +290,7 @@ public class Game {
      * @return the current step of the turn
      */
     public TurnStatus getTurnStatus() {
-        return turnStatus;
+        return turnState.getStatus();
     }
 
     /**
