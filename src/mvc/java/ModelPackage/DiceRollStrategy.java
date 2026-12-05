@@ -9,7 +9,7 @@ package ModelPackage;
  * starts, and calls it on every roll. Turn rules such as the extra roll on S = 6, the third six
  * in a row and the turn order stay in {@link GameManager} and {@link Game}, so they are written
  * once and are the same for every difficulty. A surprise extra roll uses the Hard strategy for
- * that one roll without changing the game's own strategy (SRS FR-SUR-01).</p>
+ * that one roll without changing the game's own strategy (SRS FR-SUR-01, FR-SUR-03).</p>
  *
  * <p>Owner: Daria &middot; first needed in iteration 2.
  * Generated from the class diagram (docs/ClassDiagram_COBRA.drawio); keep both in sync.</p>
