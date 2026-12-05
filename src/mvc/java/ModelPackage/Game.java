@@ -21,7 +21,8 @@ public class Game {
     private boolean pendingExtraRoll;
     private boolean pendingSurpriseRoll;
     private DiceRoll currentRoll;
-    private TurnStatus turnStatus;
+    /** Current step of the turn (State pattern, see {@link TurnState}). */
+    private TurnState turnState;
     private GameStatus status;
     private long elapsedSeconds;
     private List<Player> finishingOrder;
@@ -47,7 +48,7 @@ public class Game {
         this.pendingExtraRoll = false;
         this.pendingSurpriseRoll = false;
         this.currentRoll = null;
-        this.turnStatus = TurnStatus.AWAITING_ROLL;
+        this.turnState = AwaitingRollState.INSTANCE;
         this.status = GameStatus.ACTIVE;
         this.elapsedSeconds = 0;
         this.finishingOrder = new ArrayList<>();
@@ -92,7 +93,7 @@ public class Game {
         pendingExtraRoll = false;
         pendingSurpriseRoll = false;
         currentRoll = null;
-        turnStatus = TurnStatus.AWAITING_ROLL;
+        turnState = AwaitingRollState.INSTANCE;
         for (int step = 1; step <= players.size(); step++) {
             int candidate = (currentPlayerIndex + step) % players.size();
             Player player = players.get(candidate);
@@ -144,10 +145,10 @@ public class Game {
      */
     void endTurnStep() {
         if (pendingSurpriseRoll) {
-            turnStatus = TurnStatus.AWAITING_ROLL;
+            turnState = AwaitingRollState.INSTANCE;
         } else if (pendingExtraRoll) {
             pendingExtraRoll = false;
-            turnStatus = TurnStatus.AWAITING_ROLL;
+            turnState = AwaitingRollState.INSTANCE;
         } else {
             advanceToNextPlayer();
         }
@@ -215,10 +216,17 @@ public class Game {
     }
 
     /**
-     * @param turnStatus the new step of the current turn
+     * @param turnState the new step of the current turn
      */
-    void setTurnStatus(TurnStatus turnStatus) {
-        this.turnStatus = turnStatus;
+    void setTurnState(TurnState turnState) {
+        this.turnState = turnState;
+    }
+
+    /**
+     * @return the state object of the current step, which decides the allowed player action
+     */
+    TurnState getTurnState() {
+        return turnState;
     }
 
     /**
@@ -279,7 +287,7 @@ public class Game {
      * @return the current step of the turn
      */
     public TurnStatus getTurnStatus() {
-        return turnStatus;
+        return turnState.getStatus();
     }
 
     /**
