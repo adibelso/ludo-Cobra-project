@@ -67,7 +67,7 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="pkg-2" parent="1" style="shape=folder;fontStyle=1;spacingTop=10;tabWidth=170;tabHeight=26;tabPosition=left;html=1;verticalAlign=top;align=left;spacingLeft=12;fontSize=16;fillColor=#F7F9FC;strokeColor=#6C8EBF;fontColor=#1F3A68;" value="«package» ModelPackage" vertex="1">
-          <mxGeometry height="3062" width="5300" x="2180" y="80" as="geometry" />
+          <mxGeometry height="3342" width="5300" x="2180" y="80" as="geometry" />
         </mxCell>
         <mxCell id="_97-n7s_xAfIrsfVfhCO-5" edge="1" parent="1" source="_97-n7s_xAfIrsfVfhCO-8" style="html=1;dashed=1;dashPattern=8 8;endArrow=open;endFill=0;edgeStyle=orthogonalEdgeStyle;rounded=0;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" target="_97-n7s_xAfIrsfVfhCO-53">
           <mxGeometry relative="1" as="geometry" />
@@ -176,16 +176,16 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="_97-n7s_xAfIrsfVfhCO-20" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="Board" vertex="1">
-          <mxGeometry height="716" width="430" x="4910" y="713" as="geometry" />
+          <mxGeometry height="761" width="430" x="4910" y="713" as="geometry" />
         </mxCell>
-        <mxCell id="_97-n7s_xAfIrsfVfhCO-20-f" parent="_97-n7s_xAfIrsfVfhCO-20" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- config: DifficultyConfig&#10;- squaresById: Map&lt;Integer, Square&gt;&#10;- routes: Map&lt;PlayerColor, List&lt;Integer&gt;&gt;" vertex="1">
-          <mxGeometry height="55" width="430" y="28" as="geometry" />
+        <mxCell id="_97-n7s_xAfIrsfVfhCO-20-f" parent="_97-n7s_xAfIrsfVfhCO-20" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- config: DifficultyConfig&#10;- squaresById: Map&lt;Integer, Square&gt;&#10;- routes: Map&lt;PlayerColor, List&lt;Integer&gt;&gt;&#10;- captureListener: BiConsumer&lt;Game, Piece&gt;" vertex="1">
+          <mxGeometry height="70" width="430" y="28" as="geometry" />
         </mxCell>
         <mxCell id="_97-n7s_xAfIrsfVfhCO-20-l" parent="_97-n7s_xAfIrsfVfhCO-20" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
-          <mxGeometry height="8" width="430" y="83" as="geometry" />
+          <mxGeometry height="8" width="430" y="98" as="geometry" />
         </mxCell>
-        <mxCell id="_97-n7s_xAfIrsfVfhCO-20-m" parent="_97-n7s_xAfIrsfVfhCO-20" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ Board(config: DifficultyConfig, squaresById: Map&lt;Integer,&#10;        Square&gt;, routes: Map&lt;PlayerColor, List&lt;Integer&gt;&gt;)&#10;~ replaceSquare(square: Square): void&#10;+ getSquare(id: int): Square&#10;+ getAllSquares(): List&lt;Square&gt;&#10;+ getRoute(color: PlayerColor): List&lt;Integer&gt;&#10;+ getSquareAt(color: PlayerColor, index: int): Square&#10;+ getNextSquare(color: PlayerColor, index: int): Square&#10;+ isHomePath(color: PlayerColor, index: int): boolean&#10;+ getLegalMoves(game: Game, roll: DiceRoll): List&lt;Move&gt;&#10;+ applyMove(game: Game, move: Move): void&#10;+ moveSpecial(game: Game, piece: Piece, color: PlayerColor,&#10;        steps: int): boolean&#10;+ canMoveSpecial(game: Game, piece: Piece, color: PlayerColor,&#10;        steps: int): boolean&#10;- specialTarget(game: Game, piece: Piece, color: PlayerColor,&#10;        steps: int): int&#10;+ sendToCastle(piece: Piece): void&#10;+ sendDirectHome(game: Game, piece: Piece,&#10;        color: PlayerColor): void&#10;- specialForwardTarget(game: Game, piece: Piece,&#10;        color: PlayerColor, fromIndex: int, steps: int): int&#10;- specialBackwardTarget(game: Game, piece: Piece,&#10;        color: PlayerColor, fromIndex: int, steps: int): int&#10;- isBlocked(game: Game, mover: Piece, color: PlayerColor,&#10;        index: int): boolean&#10;- captureOpponents(game: Game, mover: Piece,&#10;        color: PlayerColor): void&#10;- buildCandidateMove(game: Game, piece: Piece,&#10;        color: PlayerColor, roll: DiceRoll): Move&#10;- buildPath(color: PlayerColor, fromIndex: int,&#10;        toIndex: int): List&lt;Square&gt;&#10;- squareIdAt(color: PlayerColor, index: int): int&#10;- castleExitMove(game: Game, piece: Piece, color: PlayerColor,&#10;        roll: DiceRoll): Move&#10;- isExcludedAsFinished(piece: Piece,&#10;        color: PlayerColor): boolean&#10;- resolveHomeEntry(color: PlayerColor, fromIndex: int,&#10;        targetIndex: int): Integer&#10;- resolveBlocks(game: Game, piece: Piece, color: PlayerColor,&#10;        fromIndex: int, targetIndex: int): Integer" vertex="1">
-          <mxGeometry height="625" width="430" y="91" as="geometry" />
+        <mxCell id="_97-n7s_xAfIrsfVfhCO-20-m" parent="_97-n7s_xAfIrsfVfhCO-20" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ Board(config: DifficultyConfig, squaresById: Map&lt;Integer,&#10;        Square&gt;, routes: Map&lt;PlayerColor, List&lt;Integer&gt;&gt;)&#10;~ replaceSquare(square: Square): void&#10;+ getSquare(id: int): Square&#10;+ getAllSquares(): List&lt;Square&gt;&#10;+ getRoute(color: PlayerColor): List&lt;Integer&gt;&#10;+ getSquareAt(color: PlayerColor, index: int): Square&#10;+ getNextSquare(color: PlayerColor, index: int): Square&#10;+ isHomePath(color: PlayerColor, index: int): boolean&#10;+ getLegalMoves(game: Game, roll: DiceRoll): List&lt;Move&gt;&#10;+ applyMove(game: Game, move: Move): void&#10;+ moveSpecial(game: Game, piece: Piece, color: PlayerColor,&#10;        steps: int): boolean&#10;+ canMoveSpecial(game: Game, piece: Piece, color: PlayerColor,&#10;        steps: int): boolean&#10;- specialTarget(game: Game, piece: Piece, color: PlayerColor,&#10;        steps: int): int&#10;+ sendToCastle(piece: Piece): void&#10;+ sendDirectHome(game: Game, piece: Piece,&#10;        color: PlayerColor): void&#10;- specialForwardTarget(game: Game, piece: Piece,&#10;        color: PlayerColor, fromIndex: int, steps: int): int&#10;- specialBackwardTarget(game: Game, piece: Piece,&#10;        color: PlayerColor, fromIndex: int, steps: int): int&#10;- isBlocked(game: Game, mover: Piece, color: PlayerColor,&#10;        index: int): boolean&#10;- captureOpponents(game: Game, mover: Piece,&#10;        color: PlayerColor): void&#10;- buildCandidateMove(game: Game, piece: Piece,&#10;        color: PlayerColor, roll: DiceRoll): Move&#10;- buildPath(color: PlayerColor, fromIndex: int,&#10;        toIndex: int): List&lt;Square&gt;&#10;- squareIdAt(color: PlayerColor, index: int): int&#10;- castleExitMove(game: Game, piece: Piece, color: PlayerColor,&#10;        roll: DiceRoll): Move&#10;- isExcludedAsFinished(piece: Piece,&#10;        color: PlayerColor): boolean&#10;- resolveHomeEntry(color: PlayerColor, fromIndex: int,&#10;        targetIndex: int): Integer&#10;- resolveBlocks(game: Game, piece: Piece, color: PlayerColor,&#10;        fromIndex: int, targetIndex: int): Integer&#10;~ setCaptureListener(captureListener:&#10;        BiConsumer&lt;Game, Piece&gt;): void" vertex="1">
+          <mxGeometry height="655" width="430" y="106" as="geometry" />
         </mxCell>
         <mxCell id="_97-n7s_xAfIrsfVfhCO-23" parent="1" style="swimlane;fontStyle=3;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="«abstract»&#10;Square" vertex="1">
           <mxGeometry height="192" width="290" x="5140" y="140" as="geometry" />
@@ -293,16 +293,16 @@
           <mxGeometry height="70" width="340" y="61" as="geometry" />
         </mxCell>
         <mxCell id="_97-n7s_xAfIrsfVfhCO-43" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="Question" vertex="1">
-          <mxGeometry height="236" width="270" x="3335" y="2080" as="geometry" />
+          <mxGeometry height="311" width="270" x="3335" y="2080" as="geometry" />
         </mxCell>
-        <mxCell id="_97-n7s_xAfIrsfVfhCO-43-f" parent="_97-n7s_xAfIrsfVfhCO-43" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- id: int&#10;- text: String&#10;- level: Difficulty&#10;- answers: List&lt;String&gt;&#10;- correctAnswerIndex: int" vertex="1">
-          <mxGeometry height="85" width="270" y="28" as="geometry" />
+        <mxCell id="_97-n7s_xAfIrsfVfhCO-43-f" parent="_97-n7s_xAfIrsfVfhCO-43" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- id: int&#10;- text: String&#10;- level: Difficulty&#10;- answers: List&lt;String&gt;&#10;- correctAnswerIndex: int&#10;+ ANSWER_COUNT: int = 4 {static, final}" vertex="1">
+          <mxGeometry height="100" width="270" y="28" as="geometry" />
         </mxCell>
         <mxCell id="_97-n7s_xAfIrsfVfhCO-43-l" parent="_97-n7s_xAfIrsfVfhCO-43" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
-          <mxGeometry height="8" width="270" y="113" as="geometry" />
+          <mxGeometry height="8" width="270" y="128" as="geometry" />
         </mxCell>
-        <mxCell id="_97-n7s_xAfIrsfVfhCO-43-m" parent="_97-n7s_xAfIrsfVfhCO-43" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ getId(): int&#10;+ getText(): String&#10;+ getLevel(): Difficulty&#10;+ getAnswers(): List&lt;String&gt;&#10;+ isCorrect(answerIndex: int): boolean&#10;+ getCorrectAnswer(): String&#10;+ validate(): List&lt;String&gt;" vertex="1">
-          <mxGeometry height="115" width="270" y="121" as="geometry" />
+        <mxCell id="_97-n7s_xAfIrsfVfhCO-43-m" parent="_97-n7s_xAfIrsfVfhCO-43" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ Question(id: int, text: String, level: Difficulty,&#10;        answers: List&lt;String&gt;, correctAnswerIndex: int)&#10;+ getId(): int&#10;+ getText(): String&#10;+ getLevel(): Difficulty&#10;+ getAnswers(): List&lt;String&gt;&#10;+ getCorrectAnswerIndex(): int&#10;+ isCorrect(answerIndex: int): boolean&#10;+ getCorrectAnswer(): String&#10;+ validate(): List&lt;String&gt;&#10;+ toString(): String" vertex="1">
+          <mxGeometry height="175" width="270" y="136" as="geometry" />
         </mxCell>
         <mxCell id="_97-n7s_xAfIrsfVfhCO-45" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="GameRecord" vertex="1">
           <mxGeometry height="176" width="330" x="5935" y="2215" as="geometry" />
@@ -385,16 +385,16 @@
           </mxGeometry>
         </mxCell>
         <mxCell id="_97-n7s_xAfIrsfVfhCO-67" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="QuestionDeck" vertex="1">
-          <mxGeometry height="131" width="360" x="2905" y="2140" as="geometry" />
+          <mxGeometry height="161" width="360" x="2905" y="2140" as="geometry" />
         </mxCell>
-        <mxCell id="_97-n7s_xAfIrsfVfhCO-67-f" parent="_97-n7s_xAfIrsfVfhCO-67" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- questionsByLevel: Map&lt;Difficulty, List&lt;Question&gt;&gt;&#10;- remainingIndices: Map&lt;Difficulty, List&lt;Integer&gt;&gt;" vertex="1">
-          <mxGeometry height="40" width="360" y="28" as="geometry" />
+        <mxCell id="_97-n7s_xAfIrsfVfhCO-67-f" parent="_97-n7s_xAfIrsfVfhCO-67" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- questionsByLevel: Map&lt;Difficulty, List&lt;Question&gt;&gt;&#10;- remainingIndices: Map&lt;Difficulty, List&lt;Integer&gt;&gt;&#10;- random: Random {final}" vertex="1">
+          <mxGeometry height="55" width="360" y="28" as="geometry" />
         </mxCell>
         <mxCell id="_97-n7s_xAfIrsfVfhCO-67-l" parent="_97-n7s_xAfIrsfVfhCO-67" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
-          <mxGeometry height="8" width="360" y="68" as="geometry" />
+          <mxGeometry height="8" width="360" y="83" as="geometry" />
         </mxCell>
-        <mxCell id="_97-n7s_xAfIrsfVfhCO-67-m" parent="_97-n7s_xAfIrsfVfhCO-67" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ drawQuestion(level: Difficulty): Question&#10;+ reshuffle(level: Difficulty): void&#10;+ hasQuestions(level: Difficulty): boolean" vertex="1">
-          <mxGeometry height="55" width="360" y="76" as="geometry" />
+        <mxCell id="_97-n7s_xAfIrsfVfhCO-67-m" parent="_97-n7s_xAfIrsfVfhCO-67" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ QuestionDeck(bank: List&lt;Question&gt;, random: Random)&#10;+ drawQuestion(level: Difficulty): Question&#10;+ reshuffle(level: Difficulty): void&#10;+ hasQuestions(level: Difficulty): boolean" vertex="1">
+          <mxGeometry height="70" width="360" y="91" as="geometry" />
         </mxCell>
         <mxCell id="_97-n7s_xAfIrsfVfhCO-75" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="Dice" vertex="1">
           <mxGeometry height="161" width="350" x="3485" y="1419" as="geometry" />
@@ -555,16 +555,16 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="8quYfC8gnfFe0TXFxkui-22" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="«Singleton»&#10;SysData" vertex="1">
-          <mxGeometry height="432" width="410" x="5075" y="2680" as="geometry" />
+          <mxGeometry height="672" width="410" x="5075" y="2680" as="geometry" />
         </mxCell>
-        <mxCell id="8quYfC8gnfFe0TXFxkui-22-f" parent="8quYfC8gnfFe0TXFxkui-22" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- instance: SysData {static}&#10;- questions: List&lt;Question&gt;&#10;- adminCredential: AdminCredential&#10;- adminAuthenticated: boolean&#10;- QUESTIONS_FILE: String = &quot;questions.enc&quot; {static, final}&#10;- HISTORY_FILE: String = &quot;history.csv&quot; {static, final}&#10;- ADMIN_FILE: String = &quot;admin.dat&quot; {static, final}" vertex="1">
-          <mxGeometry height="115" width="410" y="44" as="geometry" />
+        <mxCell id="8quYfC8gnfFe0TXFxkui-22-f" parent="8quYfC8gnfFe0TXFxkui-22" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- instance: SysData {static}&#10;- questions: List&lt;Question&gt;&#10;- adminCredential: AdminCredential&#10;- adminAuthenticated: boolean&#10;- QUESTIONS_FILE: String = &quot;questions.enc&quot; {static, final}&#10;- HISTORY_FILE: String = &quot;history.csv&quot; {static, final}&#10;- ADMIN_FILE: String = &quot;admin.dat&quot; {static, final}&#10;- dataDirectory: Path {final}&#10;~ DEFAULT_QUESTIONS_RESOURCE: String {static, final}&#10;~ CSV_HEADER: String {static, final}&#10;- CSV_COLUMNS: int = 8 {static, final}&#10;- CIPHER: String = &quot;AES/GCM/NoPadding&quot; {static, final}&#10;- IV_LENGTH: int = 12 {static, final}&#10;- TAG_BITS: int = 128 {static, final}&#10;- KEY: byte[] {static, final}" vertex="1">
+          <mxGeometry height="235" width="410" y="44" as="geometry" />
         </mxCell>
         <mxCell id="8quYfC8gnfFe0TXFxkui-22-l" parent="8quYfC8gnfFe0TXFxkui-22" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
-          <mxGeometry height="8" width="410" y="159" as="geometry" />
+          <mxGeometry height="8" width="410" y="279" as="geometry" />
         </mxCell>
-        <mxCell id="8quYfC8gnfFe0TXFxkui-22-m" parent="8quYfC8gnfFe0TXFxkui-22" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- SysData()&#10;+ getInstance(): SysData {static}&#10;+ loadQuestions(): List&lt;Question&gt;&#10;+ getQuestions(): List&lt;Question&gt;&#10;+ addQuestion(question: Question): List&lt;String&gt;&#10;+ updateQuestion(question: Question): List&lt;String&gt;&#10;+ deleteQuestion(id: int): List&lt;String&gt;&#10;+ validateQuestionBank(): List&lt;String&gt;&#10;+ saveQuestions(): void&#10;+ loadHistory(): List&lt;GameRecord&gt;&#10;+ appendGameRecord(record: GameRecord): void&#10;+ loginAdmin(password: String): boolean&#10;+ logoutAdmin(): void&#10;+ isAdminAuthenticated(): boolean&#10;- loadAdminCredential(): AdminCredential&#10;- encryptQuestions(): void&#10;- decryptQuestions(): void" vertex="1">
-          <mxGeometry height="265" width="410" y="167" as="geometry" />
+        <mxCell id="8quYfC8gnfFe0TXFxkui-22-m" parent="8quYfC8gnfFe0TXFxkui-22" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- SysData()&#10;~ SysData(dataDirectory: Path)&#10;+ getInstance(): SysData {static}&#10;+ loadQuestions(): List&lt;Question&gt;&#10;+ getQuestions(): List&lt;Question&gt;&#10;+ addQuestion(question: Question): List&lt;String&gt;&#10;+ updateQuestion(question: Question): List&lt;String&gt;&#10;+ deleteQuestion(id: int): List&lt;String&gt;&#10;+ validateQuestionBank(): List&lt;String&gt;&#10;+ saveQuestions(): void&#10;+ loadHistory(): List&lt;GameRecord&gt;&#10;+ appendGameRecord(record: GameRecord): void&#10;+ loginAdmin(password: String): boolean&#10;+ logoutAdmin(): void&#10;+ isAdminAuthenticated(): boolean&#10;- loadAdminCredential(): AdminCredential&#10;- encryptQuestions(): void&#10;- decryptQuestions(): void&#10;- installDefaultBank(file: Path): byte[] {static}&#10;~ encrypt(plain: byte[]): byte[] {static}&#10;~ decrypt(encrypted: byte[]): byte[] {static}&#10;~ parseCsv(csv: String): List&lt;Question&gt; {static}&#10;~ toCsv(bank: List&lt;Question&gt;): String {static}&#10;- quote(field: String): String {static}&#10;- splitCsv(csv: String): List&lt;List&lt;String&gt;&gt; {static}" vertex="1">
+          <mxGeometry height="385" width="410" y="287" as="geometry" />
         </mxCell>
         <mxCell id="8quYfC8gnfFe0TXFxkui-25" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="AdminCredential" vertex="1">
           <mxGeometry height="101" width="310" x="5555" y="2695" as="geometry" />
@@ -606,16 +606,16 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="8quYfC8gnfFe0TXFxkui-5" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="GameManager" vertex="1">
-          <mxGeometry height="941" width="450" x="5305" y="1539" as="geometry" />
+          <mxGeometry height="986" width="450" x="5305" y="1539" as="geometry" />
         </mxCell>
-        <mxCell id="8quYfC8gnfFe0TXFxkui-5-f" parent="8quYfC8gnfFe0TXFxkui-5" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- MAX_CHAINED_ACTIVATIONS: int = 20 {static, final}&#10;- activeGame: Game&#10;- random: Random {final}&#10;- rules: GameRulesConfig {final}&#10;- diceStrategy: DiceRollStrategy&#10;- surpriseDiceStrategy: DiceRollStrategy&#10;- setbackDiceStrategy: DiceRollStrategy&#10;- questionBank: Supplier&lt;List&lt;Question&gt;&gt; {final}&#10;- questionRandom: Random {final}&#10;- pendingQuestion: Question&#10;- answerOrder: List&lt;Integer&gt;&#10;- pendingPiece: Piece&#10;- surpriseTargets: List&lt;Piece&gt;&#10;- lastSurprise: SurpriseType&#10;- notices: List&lt;String&gt; {final}&#10;- chainedActivations: int&#10;- listeners: List&lt;GameListener&gt; {final}" vertex="1">
-          <mxGeometry height="265" width="450" y="28" as="geometry" />
+        <mxCell id="8quYfC8gnfFe0TXFxkui-5-f" parent="8quYfC8gnfFe0TXFxkui-5" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- MAX_CHAINED_ACTIVATIONS: int = 20 {static, final}&#10;- LOGGER: System.Logger {static, final}&#10;- activeGame: Game&#10;- random: Random {final}&#10;- rules: GameRulesConfig {final}&#10;- diceStrategy: DiceRollStrategy&#10;- surpriseDiceStrategy: DiceRollStrategy&#10;- setbackDiceStrategy: DiceRollStrategy&#10;- questionBank: Supplier&lt;List&lt;Question&gt;&gt; {final}&#10;- questionRandom: Random {final}&#10;- pendingQuestion: Question&#10;- answerOrder: List&lt;Integer&gt;&#10;- pendingPiece: Piece&#10;- surpriseTargets: List&lt;Piece&gt;&#10;- lastSurprise: SurpriseType&#10;- notices: List&lt;String&gt; {final}&#10;- chainedActivations: int&#10;- listeners: List&lt;GameListener&gt; {final}&#10;- pendingCaptureEvents: List&lt;GameEvent&gt; {final}" vertex="1">
+          <mxGeometry height="295" width="450" y="28" as="geometry" />
         </mxCell>
         <mxCell id="8quYfC8gnfFe0TXFxkui-5-l" parent="8quYfC8gnfFe0TXFxkui-5" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
-          <mxGeometry height="8" width="450" y="293" as="geometry" />
+          <mxGeometry height="8" width="450" y="323" as="geometry" />
         </mxCell>
-        <mxCell id="8quYfC8gnfFe0TXFxkui-5-m" parent="8quYfC8gnfFe0TXFxkui-5" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ GameManager()&#10;+ GameManager(random: Random)&#10;~ GameManager(random: Random, rules: GameRulesConfig)&#10;~ GameManager(random: Random, rules: GameRulesConfig,&#10;        questionBank: Supplier&lt;List&lt;Question&gt;&gt;)&#10;+ getActiveGame(): Game&#10;+ getPendingQuestion(): Question&#10;+ getSurpriseTargets(): List&lt;Piece&gt;&#10;+ getLastSurprise(): SurpriseType&#10;+ pollNotices(): List&lt;String&gt;&#10;+ startGame(settings: GameSetting): Game&#10;+ rollDice(): DiceRoll&#10;+ getLegalMoves(): List&lt;Move&gt;&#10;+ executeMove(move: Move): void&#10;+ answerQuestion(answerIndex: int): boolean&#10;~ checkAnswerIndex(answerIndex: int): void&#10;~ resolveAnswer(game: Game, answerIndex: int): boolean&#10;+ getDisplayedAnswers(): List&lt;String&gt;&#10;+ chooseSurpriseTarget(target: Piece): void&#10;~ checkSurpriseTarget(target: Piece): void&#10;~ resolveSurpriseTarget(game: Game, target: Piece): void&#10;+ nextTurn(): void&#10;+ checkGameEnd(): boolean&#10;+ finishGame(): GameRecord&#10;+ abandonGame(): void&#10;- requireActiveGame(): Game&#10;~ drawRoll(game: Game): DiceRoll&#10;~ resolveMove(game: Game, move: Move): void&#10;~ getDiceStrategy(): DiceRollStrategy&#10;- selectDiceStrategy(config: DifficultyConfig): DiceRollStrategy&#10;- handleLanding(piece: Piece): void&#10;- startQuestion(piece: Piece, square: QuestionSquare): boolean&#10;- applySurprise(type: SurpriseType, piece: Piece): void&#10;- startOpponentSetback(piece: Piece, player: Player): void&#10;- afterSpecialMove(piece: Piece, moved: boolean): void&#10;- resolveSpecialLanding(piece: Piece): void&#10;- completeMoveStep(): void&#10;- clearTurnData(): void&#10;- pieceNumber(player: Player, piece: Piece): int {static}&#10;+ addListener(listener: GameListener): void&#10;+ removeListener(listener: GameListener): void&#10;- publishEvent(event: GameEvent): void" vertex="1">
-          <mxGeometry height="640" width="450" y="301" as="geometry" />
+        <mxCell id="8quYfC8gnfFe0TXFxkui-5-m" parent="8quYfC8gnfFe0TXFxkui-5" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ GameManager()&#10;+ GameManager(random: Random)&#10;~ GameManager(random: Random, rules: GameRulesConfig)&#10;~ GameManager(random: Random, rules: GameRulesConfig,&#10;        questionBank: Supplier&lt;List&lt;Question&gt;&gt;)&#10;+ getActiveGame(): Game&#10;+ getPendingQuestion(): Question&#10;+ getSurpriseTargets(): List&lt;Piece&gt;&#10;+ getLastSurprise(): SurpriseType&#10;+ pollNotices(): List&lt;String&gt;&#10;+ startGame(settings: GameSetting): Game&#10;+ rollDice(): DiceRoll&#10;+ getLegalMoves(): List&lt;Move&gt;&#10;+ executeMove(move: Move): void&#10;+ answerQuestion(answerIndex: int): boolean&#10;~ checkAnswerIndex(answerIndex: int): void&#10;~ resolveAnswer(game: Game, answerIndex: int): boolean&#10;+ getDisplayedAnswers(): List&lt;String&gt;&#10;+ chooseSurpriseTarget(target: Piece): void&#10;~ checkSurpriseTarget(target: Piece): void&#10;~ resolveSurpriseTarget(game: Game, target: Piece): void&#10;+ nextTurn(): void&#10;+ checkGameEnd(): boolean&#10;+ finishGame(): GameRecord&#10;+ abandonGame(): void&#10;- requireActiveGame(): Game&#10;~ drawRoll(game: Game): DiceRoll&#10;~ resolveMove(game: Game, move: Move): void&#10;~ getDiceStrategy(): DiceRollStrategy&#10;- selectDiceStrategy(config: DifficultyConfig): DiceRollStrategy&#10;- handleLanding(piece: Piece): void&#10;- startQuestion(piece: Piece, square: QuestionSquare): boolean&#10;- applySurprise(type: SurpriseType, piece: Piece): void&#10;- startOpponentSetback(piece: Piece, player: Player): void&#10;- afterSpecialMove(piece: Piece, moved: boolean): void&#10;- resolveSpecialLanding(piece: Piece): void&#10;- completeMoveStep(): void&#10;- clearTurnData(): void&#10;- pieceNumber(player: Player, piece: Piece): int {static}&#10;+ addListener(listener: GameListener): void&#10;+ removeListener(listener: GameListener): void&#10;- publishEvent(event: GameEvent): void&#10;- publishPendingCaptureEvents(): void" vertex="1">
+          <mxGeometry height="655" width="450" y="331" as="geometry" />
         </mxCell>
         <mxCell id="8quYfC8gnfFe0TXFxkui-87" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="«enumeration»&#10;TurnStatus" vertex="1">
           <mxGeometry height="129" width="150" x="7100" y="433" as="geometry" />
@@ -656,16 +656,16 @@
           <mxGeometry height="40" width="2000" x="40" y="-20" as="geometry" />
         </mxCell>
         <mxCell id="vc-BoardView" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="BoardView" vertex="1">
-          <mxGeometry height="476" width="450" x="530" y="1218" as="geometry" />
+          <mxGeometry height="506" width="450" x="530" y="1218" as="geometry" />
         </mxCell>
-        <mxCell id="vc-BoardView-f" parent="vc-BoardView" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- GRID_SIZE: int = 15 {static, final}&#10;- CELL: double = 40 {static, final}&#10;- SIZE: double {static, final}&#10;- drawing: Group&#10;- scale: Scale&#10;- onMoveSelected: Consumer&lt;Move&gt;" vertex="1">
-          <mxGeometry height="100" width="450" y="28" as="geometry" />
+        <mxCell id="vc-BoardView-f" parent="vc-BoardView" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- GRID_SIZE: int = 15 {static, final}&#10;- CELL: double = 40 {static, final}&#10;- SIZE: double {static, final}&#10;- drawing: Group&#10;- scale: Scale&#10;- gridSize: int&#10;- onMoveSelected: Consumer&lt;Move&gt;" vertex="1">
+          <mxGeometry height="115" width="450" y="28" as="geometry" />
         </mxCell>
         <mxCell id="vc-BoardView-l" parent="vc-BoardView" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
-          <mxGeometry height="8" width="450" y="128" as="geometry" />
+          <mxGeometry height="8" width="450" y="143" as="geometry" />
         </mxCell>
-        <mxCell id="vc-BoardView-m" parent="vc-BoardView" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ BoardView()&#10;+ setOnMoveSelected(handler: Consumer&lt;Move&gt;): void&#10;+ render(game: Game, legalMoves: List&lt;Move&gt;): void&#10;- drawCastle(color: PlayerColor, active: boolean): void&#10;- drawCenter(): void&#10;- triangle(color: PlayerColor, points: double...): void&#10;- drawSquare(square: Square): void&#10;- drawCastlePiece(item: PieceDisplay, game: Game,&#10;        moves: List&lt;Move&gt;): void&#10;- drawOccupants(square: Square, items: List&lt;PieceDisplay&gt;,&#10;        game: Game, moves: List&lt;Move&gt;): void&#10;- drawPiece(item: PieceDisplay, x: double, y: double,&#10;        radius: double, game: Game, moves: List&lt;Move&gt;): void&#10;- text(value: String, size: double, fontSize: double,&#10;        fill: String): StackPane {static}&#10;- rectangle(x: double, y: double, width: double, height: double,&#10;        fill: String): Rectangle {static}&#10;+ hex(color: PlayerColor): String {static}&#10;- castleX(color: PlayerColor): double {static}&#10;- castleY(color: PlayerColor): double {static}&#10;- arrowSymbol(color: PlayerColor): String {static}&#10;# layoutChildren(): void" vertex="1">
-          <mxGeometry height="340" width="450" y="136" as="geometry" />
+        <mxCell id="vc-BoardView-m" parent="vc-BoardView" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ BoardView()&#10;+ setOnMoveSelected(handler: Consumer&lt;Move&gt;): void&#10;+ render(game: Game, legalMoves: List&lt;Move&gt;): void&#10;- drawCastle(color: PlayerColor, active: boolean): void&#10;- drawCenter(): void&#10;- triangle(color: PlayerColor, points: double...): void&#10;- drawSquare(square: Square): void&#10;- drawCastlePiece(item: PieceDisplay, game: Game,&#10;        moves: List&lt;Move&gt;): void&#10;- drawOccupants(square: Square, items: List&lt;PieceDisplay&gt;,&#10;        game: Game, moves: List&lt;Move&gt;): void&#10;- drawPiece(item: PieceDisplay, x: double, y: double,&#10;        radius: double, game: Game, moves: List&lt;Move&gt;): void&#10;- text(value: String, size: double, fontSize: double,&#10;        fill: String): StackPane {static}&#10;- rectangle(x: double, y: double, width: double, height: double,&#10;        fill: String): Rectangle {static}&#10;+ hex(color: PlayerColor): String {static}&#10;- castleX(color: PlayerColor): double {static}&#10;- castleY(color: PlayerColor): double {static}&#10;- castleInset(): double&#10;- arrowSymbol(color: PlayerColor): String {static}&#10;# layoutChildren(): void" vertex="1">
+          <mxGeometry height="355" width="450" y="151" as="geometry" />
         </mxCell>
         <mxCell id="vc-Dialogs" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="Dialogs" vertex="1">
           <mxGeometry height="166" width="430" x="490" y="962" as="geometry" />
@@ -686,7 +686,7 @@
           <mxGeometry height="205" width="380" y="346" as="geometry" />
         </mxCell>
         <mxCell id="vc-GameView" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="GameView" vertex="1">
-          <mxGeometry height="881" width="390" x="70" y="1218" as="geometry" />
+          <mxGeometry height="896" width="390" x="70" y="1218" as="geometry" />
         </mxCell>
         <mxCell id="vc-GameView-f" parent="vc-GameView" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- root: BorderPane&#10;- body: BorderPane&#10;- boardView: BoardView&#10;- difficulty: Label&#10;- timer: Label&#10;- currentPlayer: Label&#10;- prompt: Label&#10;- rollSummary: Label&#10;- moveButtons: VBox&#10;- playerRows: VBox&#10;- messages: VBox&#10;- sidePanel: VBox&#10;- sideScroll: ScrollPane&#10;- rollButton: Button&#10;- toolbar: FlowPane&#10;- turnHeading: Label&#10;- diceHeading: Label&#10;- diceHint: Label&#10;- diceRow: HBox&#10;- turnCard: VBox&#10;- diceCard: VBox&#10;- compactTurnInfo: VBox&#10;- compactTurnRow: HBox&#10;- compactTurnCard: VBox&#10;- movesCard: VBox&#10;- playersCard: VBox&#10;- messagesCard: VBox&#10;- onRoll: Runnable&#10;- onRules: Runnable&#10;- onLeave: Runnable&#10;- onMoveSelected: Consumer&lt;Move&gt;&#10;- rulesButton: Button&#10;- leaveButton: Button&#10;- narrowLayout: Boolean&#10;- compactLayout: Boolean&#10;- messageLimit: int&#10;- lastGame: Game&#10;- COMPACT_HEIGHT: double = 1040 {static, final}" vertex="1">
           <mxGeometry height="580" width="390" y="28" as="geometry" />
@@ -694,8 +694,8 @@
         <mxCell id="vc-GameView-l" parent="vc-GameView" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
           <mxGeometry height="8" width="390" y="608" as="geometry" />
         </mxCell>
-        <mxCell id="vc-GameView-m" parent="vc-GameView" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ GameView()&#10;+ getRoot(): Parent&#10;+ setOnRoll(handler: Runnable): void&#10;+ setOnRules(handler: Runnable): void&#10;+ setOnLeaveGame(handler: Runnable): void&#10;+ setOnMoveSelected(handler: Consumer&lt;Move&gt;): void&#10;+ refresh(game: Game, legalMoves: List&lt;Move&gt;): void&#10;+ showRoll(roll: DiceRoll, playerName: String): void&#10;+ updateTimer(elapsedTime: String): void&#10;+ showMessage(message: String): void&#10;- trimMessages(): void&#10;- refreshMoves(game: Game, legalMoves: List&lt;Move&gt;): void&#10;- refreshPlayers(game: Game): void&#10;- applyDensity(compact: boolean): void&#10;- arrangePanels(narrow: boolean): void&#10;- dieFace(value: int): StackPane {static}&#10;- title(text: String): String {static}" vertex="1">
-          <mxGeometry height="265" width="390" y="616" as="geometry" />
+        <mxCell id="vc-GameView-m" parent="vc-GameView" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ GameView()&#10;+ getRoot(): Parent&#10;+ setOnRoll(handler: Runnable): void&#10;+ setOnRules(handler: Runnable): void&#10;+ setOnLeaveGame(handler: Runnable): void&#10;+ setOnMoveSelected(handler: Consumer&lt;Move&gt;): void&#10;+ refresh(game: Game, legalMoves: List&lt;Move&gt;): void&#10;+ showRoll(roll: DiceRoll, playerName: String): void&#10;+ disableRollButton(): void&#10;+ updateTimer(elapsedTime: String): void&#10;+ showMessage(message: String): void&#10;- trimMessages(): void&#10;- refreshMoves(game: Game, legalMoves: List&lt;Move&gt;): void&#10;- refreshPlayers(game: Game): void&#10;- applyDensity(compact: boolean): void&#10;- arrangePanels(narrow: boolean): void&#10;- dieFace(value: int): StackPane {static}&#10;- title(text: String): String {static}" vertex="1">
+          <mxGeometry height="280" width="390" y="616" as="geometry" />
         </mxCell>
         <mxCell id="vc-Launcher" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="Launcher" vertex="1">
           <mxGeometry height="76" width="270" x="70" y="140" as="geometry" />
@@ -746,7 +746,7 @@
           <mxGeometry height="115" width="410" y="28" as="geometry" />
         </mxCell>
         <mxCell id="vc-AppNavigator" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="AppNavigator" vertex="1">
-          <mxGeometry height="326" width="350" x="1580" y="140" as="geometry" />
+          <mxGeometry height="341" width="350" x="1580" y="140" as="geometry" />
         </mxCell>
         <mxCell id="vc-AppNavigator-f" parent="vc-AppNavigator" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- stage: Stage&#10;- scene: Scene&#10;- manager: GameManager&#10;- gameController: GameController&#10;- gameTimer: GameTimer" vertex="1">
           <mxGeometry height="85" width="350" y="28" as="geometry" />
@@ -754,11 +754,11 @@
         <mxCell id="vc-AppNavigator-l" parent="vc-AppNavigator" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
           <mxGeometry height="8" width="350" y="113" as="geometry" />
         </mxCell>
-        <mxCell id="vc-AppNavigator-m" parent="vc-AppNavigator" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ AppNavigator(stage: Stage, manager: GameManager)&#10;+ showMainMenu(): void&#10;+ showGameSetup(): void&#10;+ requestExit(): void&#10;- requestLeaveGame(): void&#10;- startGame(setup: GameSetupView): void&#10;- showResults(game: Game): void&#10;- isGameInProgress(): boolean&#10;- abandonGame(): void&#10;- stopTimer(): void&#10;- show(root: Parent): void&#10;- nameErrors(setup: GameSetupView): Map&lt;Integer,&#10;        String&gt; {static}" vertex="1">
-          <mxGeometry height="205" width="350" y="121" as="geometry" />
+        <mxCell id="vc-AppNavigator-m" parent="vc-AppNavigator" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ AppNavigator(stage: Stage, manager: GameManager)&#10;+ showMainMenu(): void&#10;+ showGameSetup(): void&#10;+ requestExit(): void&#10;+ loadQuestionBank(): void&#10;- requestLeaveGame(): void&#10;- startGame(setup: GameSetupView): void&#10;- showResults(game: Game): void&#10;- isGameInProgress(): boolean&#10;- abandonGame(): void&#10;- stopTimer(): void&#10;- show(root: Parent): void&#10;- nameErrors(setup: GameSetupView): Map&lt;Integer,&#10;        String&gt; {static}" vertex="1">
+          <mxGeometry height="220" width="350" y="121" as="geometry" />
         </mxCell>
         <mxCell id="vc-GameController" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="GameController" vertex="1">
-          <mxGeometry height="401" width="450" x="1580" y="576" as="geometry" />
+          <mxGeometry height="446" width="450" x="1580" y="576" as="geometry" />
         </mxCell>
         <mxCell id="vc-GameController-f" parent="vc-GameController" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- manager: GameManager&#10;- view: GameView&#10;- onFinished: Consumer&lt;Game&gt;&#10;- game: Game&#10;- acceptingActions: boolean&#10;- completionNotified: boolean&#10;- handlingAction: boolean" vertex="1">
           <mxGeometry height="115" width="450" y="28" as="geometry" />
@@ -766,8 +766,8 @@
         <mxCell id="vc-GameController-l" parent="vc-GameController" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
           <mxGeometry height="8" width="450" y="143" as="geometry" />
         </mxCell>
-        <mxCell id="vc-GameController-m" parent="vc-GameController" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ GameController(manager: GameManager, view: GameView,&#10;        onRules: Runnable, onLeaveRequested: Runnable,&#10;        onFinished: Consumer&lt;Game&gt;)&#10;+ getView(): GameView&#10;+ getGame(): Game&#10;+ startGame(settings: GameSetting): void&#10;+ rollDice(): void&#10;+ selectMove(requestedMove: Move): void&#10;+ refreshView(): void&#10;+ updateElapsedTime(elapsedTime: String): void&#10;+ deactivate(): void&#10;- canAct(expected: TurnStatus): boolean&#10;- findCurrentMove(requested: Move): Move&#10;- snapshotPositions(): Map&lt;Piece, Integer&gt;&#10;- describeCaptures(previousPositions: Map&lt;Piece, Integer&gt;): void&#10;- reportActionFailure(): void" vertex="1">
-          <mxGeometry height="250" width="450" y="151" as="geometry" />
+        <mxCell id="vc-GameController-m" parent="vc-GameController" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ GameController(manager: GameManager, view: GameView,&#10;        onRules: Runnable, onLeaveRequested: Runnable,&#10;        onFinished: Consumer&lt;Game&gt;)&#10;+ getView(): GameView&#10;+ getGame(): Game&#10;+ startGame(settings: GameSetting): void&#10;+ rollDice(): void&#10;+ selectMove(requestedMove: Move): void&#10;+ refreshView(): void&#10;+ updateElapsedTime(elapsedTime: String): void&#10;+ deactivate(): void&#10;+ onGameEvent(event: GameEvent): void&#10;- canAct(expected: TurnStatus): boolean&#10;- findCurrentMove(requested: Move): Move&#10;- snapshotPositions(): Map&lt;Piece, Integer&gt;&#10;- describeCaptures(previousPositions: Map&lt;Piece, Integer&gt;): void&#10;- reportActionFailure(): void&#10;- handleSquareEffects(): void&#10;- askQuestion(owner: Window): void" vertex="1">
+          <mxGeometry height="295" width="450" y="151" as="geometry" />
         </mxCell>
         <mxCell id="vc-GameTimer" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="GameTimer" vertex="1">
           <mxGeometry height="131" width="230" x="1580" y="1087" as="geometry" />
@@ -1036,6 +1036,220 @@
         </mxCell>
         <mxCell id="iter2-edge-strategy-creates-roll" edge="1" parent="1" source="iter2-DiceRollStrategy" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" target="_97-n7s_xAfIrsfVfhCO-10" value="«creates»">
           <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-TurnState" parent="1" style="swimlane;fontStyle=3;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="«abstract»&#10;TurnState" vertex="1">
+          <mxGeometry height="203" width="560" x="6560" y="2100" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-TurnState-f" parent="iter2-TurnState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="" vertex="1">
+          <mxGeometry height="6" width="560" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-TurnState-l" parent="iter2-TurnState" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="8" width="560" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-TurnState-m" parent="iter2-TurnState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="~ TurnState()&#10;+ getStatus(): TurnStatus {abstract}&#10;~ rollDice(manager: GameManager, game: Game): DiceRoll&#10;~ executeMove(manager: GameManager, game: Game, move: Move): void&#10;~ answerQuestion(manager: GameManager, game: Game, answerIndex: int): boolean&#10;~ chooseSurpriseTarget(manager: GameManager, game: Game, target: Piece): void&#10;~ of(status: TurnStatus): TurnState {static}&#10;+ toString(): String&#10;- reject(action: String): IllegalStateException" vertex="1">
+          <mxGeometry height="145" width="560" y="58" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingRollState" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="AwaitingRollState" vertex="1">
+          <mxGeometry height="146" width="228" x="6296" y="2400" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingRollState-f" parent="iter2-AwaitingRollState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="~ INSTANCE: AwaitingRollState&#10;    {static, final}" vertex="1">
+          <mxGeometry height="40" width="228" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingRollState-l" parent="iter2-AwaitingRollState" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="8" width="228" y="68" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingRollState-m" parent="iter2-AwaitingRollState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- AwaitingRollState()&#10;+ getStatus(): TurnStatus&#10;~ rollDice(manager: GameManager,&#10;    game: Game): DiceRoll" vertex="1">
+          <mxGeometry height="70" width="228" y="76" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-edge-AwaitingRollState-extends" edge="1" parent="1" source="iter2-AwaitingRollState" target="iter2-TurnState" style="endArrow=block;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.1;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingMoveState" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="AwaitingMoveState" vertex="1">
+          <mxGeometry height="146" width="228" x="6528" y="2400" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingMoveState-f" parent="iter2-AwaitingMoveState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="~ INSTANCE: AwaitingMoveState&#10;    {static, final}" vertex="1">
+          <mxGeometry height="40" width="228" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingMoveState-l" parent="iter2-AwaitingMoveState" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="8" width="228" y="68" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingMoveState-m" parent="iter2-AwaitingMoveState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- AwaitingMoveState()&#10;+ getStatus(): TurnStatus&#10;~ executeMove(manager: GameManager,&#10;    game: Game, move: Move): void" vertex="1">
+          <mxGeometry height="70" width="228" y="76" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-edge-AwaitingMoveState-extends" edge="1" parent="1" source="iter2-AwaitingMoveState" target="iter2-TurnState" style="endArrow=block;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.3;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingAnswerState" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="AwaitingAnswerState" vertex="1">
+          <mxGeometry height="161" width="228" x="6760" y="2400" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingAnswerState-f" parent="iter2-AwaitingAnswerState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="~ INSTANCE: AwaitingAnswerState&#10;    {static, final}" vertex="1">
+          <mxGeometry height="40" width="228" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingAnswerState-l" parent="iter2-AwaitingAnswerState" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="8" width="228" y="68" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingAnswerState-m" parent="iter2-AwaitingAnswerState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- AwaitingAnswerState()&#10;+ getStatus(): TurnStatus&#10;~ answerQuestion(manager:&#10;    GameManager, game: Game,&#10;    answerIndex: int): boolean" vertex="1">
+          <mxGeometry height="85" width="228" y="76" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-edge-AwaitingAnswerState-extends" edge="1" parent="1" source="iter2-AwaitingAnswerState" target="iter2-TurnState" style="endArrow=block;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingTargetState" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="AwaitingTargetState" vertex="1">
+          <mxGeometry height="161" width="228" x="6992" y="2400" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingTargetState-f" parent="iter2-AwaitingTargetState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="~ INSTANCE: AwaitingTargetState&#10;    {static, final}" vertex="1">
+          <mxGeometry height="40" width="228" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingTargetState-l" parent="iter2-AwaitingTargetState" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="8" width="228" y="68" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-AwaitingTargetState-m" parent="iter2-AwaitingTargetState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- AwaitingTargetState()&#10;+ getStatus(): TurnStatus&#10;~ chooseSurpriseTarget(manager:&#10;    GameManager, game: Game,&#10;    target: Piece): void" vertex="1">
+          <mxGeometry height="85" width="228" y="76" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-edge-AwaitingTargetState-extends" edge="1" parent="1" source="iter2-AwaitingTargetState" target="iter2-TurnState" style="endArrow=block;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.7;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-ResolvingState" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="ResolvingState" vertex="1">
+          <mxGeometry height="116" width="228" x="7224" y="2400" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-ResolvingState-f" parent="iter2-ResolvingState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="~ INSTANCE: ResolvingState&#10;    {static, final}" vertex="1">
+          <mxGeometry height="40" width="228" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-ResolvingState-l" parent="iter2-ResolvingState" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="8" width="228" y="68" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-ResolvingState-m" parent="iter2-ResolvingState" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- ResolvingState()&#10;+ getStatus(): TurnStatus" vertex="1">
+          <mxGeometry height="40" width="228" y="76" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-edge-ResolvingState-extends" edge="1" parent="1" source="iter2-ResolvingState" target="iter2-TurnState" style="endArrow=block;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.9;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-edge-game-turnstate" edge="1" parent="1" source="_97-n7s_xAfIrsfVfhCO-8" target="iter2-TurnState" style="endArrow=open;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.83;entryX=0.1;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="turnState">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-edge-game-turnstate-0" connectable="0" parent="iter2-edge-game-turnstate" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontColor=#000000;labelBackgroundColor=#FFFFFF;" value="1" vertex="1">
+          <mxGeometry relative="1" x="0.85" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iter2-edge-turnstate-manager" edge="1" parent="1" source="iter2-TurnState" target="8quYfC8gnfFe0TXFxkui-5" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.3;entryX=1;entryY=0.631;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="«uses»">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-GameListener" parent="1" style="swimlane;fontStyle=3;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="«interface»&#10;GameListener" vertex="1">
+          <mxGeometry height="83" width="330" x="6300" y="2680" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-GameListener-f" parent="iter2-GameListener" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="" vertex="1">
+          <mxGeometry height="6" width="330" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-GameListener-l" parent="iter2-GameListener" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="8" width="330" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-GameListener-m" parent="iter2-GameListener" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ onGameEvent(event: GameEvent): void" vertex="1">
+          <mxGeometry height="25" width="330" y="58" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-GameEvent" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="«record»&#10;GameEvent" vertex="1">
+          <mxGeometry height="192" width="400" x="6300" y="2860" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-GameEvent-f" parent="iter2-GameEvent" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- type: GameEvent.Type {final}&#10;- game: Game {final}&#10;- piece: Piece {final}" vertex="1">
+          <mxGeometry height="55" width="400" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-GameEvent-l" parent="iter2-GameEvent" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="8" width="400" y="99" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-GameEvent-m" parent="iter2-GameEvent" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="+ GameEvent(type: GameEvent.Type, game: Game,&#10;        piece: Piece)&#10;+ type(): GameEvent.Type&#10;+ game(): Game&#10;+ piece(): Piece" vertex="1">
+          <mxGeometry height="85" width="400" y="107" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-GameEventType" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=44;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="«enumeration»&#10;GameEvent.Type" vertex="1">
+          <mxGeometry height="129" width="200" x="6800" y="2860" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-GameEventType-f" parent="iter2-GameEventType" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="DICE_ROLLED&#10;PIECE_MOVED&#10;PIECE_CAPTURED&#10;TURN_CHANGED&#10;GAME_FINISHED" vertex="1">
+          <mxGeometry height="85" width="200" y="44" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-edge-manager-listeners" edge="1" parent="1" source="8quYfC8gnfFe0TXFxkui-5" target="iter2-GameListener" style="endArrow=open;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.96;entryX=0;entryY=0.48;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="listeners">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="6220" y="2486" />
+              <mxPoint x="6220" y="2720" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iter2-edge-manager-listeners-0" connectable="0" parent="iter2-edge-manager-listeners" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontColor=#000000;labelBackgroundColor=#FFFFFF;" value="1" vertex="1">
+          <mxGeometry relative="1" x="-0.9" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iter2-edge-manager-listeners-1" connectable="0" parent="iter2-edge-manager-listeners" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontColor=#000000;labelBackgroundColor=#FFFFFF;" value="0..*" vertex="1">
+          <mxGeometry relative="1" x="0.85" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iter2-edge-manager-event" edge="1" parent="1" source="8quYfC8gnfFe0TXFxkui-5" target="iter2-GameEvent" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.99;entryX=0;entryY=0.36;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="«creates»">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="6150" y="2515" />
+              <mxPoint x="6150" y="2929" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iter2-edge-listener-event" edge="1" parent="1" source="iter2-GameListener" target="iter2-GameEvent" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.41;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="«uses»">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-edge-event-type" edge="1" parent="1" source="iter2-GameEvent" target="iter2-GameEventType" style="endArrow=open;endFill=0;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.25;entryX=0;entryY=0.25;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="type">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="iter2-edge-event-type-0" connectable="0" parent="iter2-edge-event-type" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontColor=#000000;labelBackgroundColor=#FFFFFF;" value="1" vertex="1">
+          <mxGeometry relative="1" x="0.6" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iter2-edge-controller-listener" edge="1" parent="1" source="vc-GameController" target="iter2-GameListener" style="endArrow=block;endFill=0;dashed=1;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.95;entryX=0.5;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2110" y="1000" />
+              <mxPoint x="2110" y="2640" />
+              <mxPoint x="6465" y="2640" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="vc-QuestionDialog" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="QuestionDialog" vertex="1">
+          <mxGeometry height="172" width="390" x="1030" y="1470" as="geometry" />
+        </mxCell>
+        <mxCell id="vc-QuestionDialog-f" parent="vc-QuestionDialog" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="" vertex="1">
+          <mxGeometry height="6" width="390" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="vc-QuestionDialog-l" parent="vc-QuestionDialog" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="8" width="390" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="vc-QuestionDialog-m" parent="vc-QuestionDialog" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- QuestionDialog()&#10;+ ask(owner: Window, playerName: String,&#10;    level: Difficulty, question: String,&#10;    answers: List&lt;String&gt;): int {static}&#10;+ showResult(owner: Window, correct: boolean,&#10;    chosenAnswer: String, correctAnswer: String): void {static}&#10;- create(owner: Window, header: String): Dialog&lt;T&gt; {static}&#10;- title(level: Difficulty): String {static}" vertex="1">
+          <mxGeometry height="130" width="390" y="42" as="geometry" />
+        </mxCell>
+        <mxCell id="vc-SurpriseDialog" parent="1" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeLast=0;collapsible=0;marginBottom=0;rounded=0;shadow=0;strokeWidth=1;fillColor=#FFFFFF;swimlaneFillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=12;" value="SurpriseDialog" vertex="1">
+          <mxGeometry height="112" width="390" x="1030" y="1660" as="geometry" />
+        </mxCell>
+        <mxCell id="vc-SurpriseDialog-f" parent="vc-SurpriseDialog" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="" vertex="1">
+          <mxGeometry height="6" width="390" y="28" as="geometry" />
+        </mxCell>
+        <mxCell id="vc-SurpriseDialog-l" parent="vc-SurpriseDialog" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="8" width="390" y="34" as="geometry" />
+        </mxCell>
+        <mxCell id="vc-SurpriseDialog-m" parent="vc-SurpriseDialog" style="text;align=left;verticalAlign=top;spacingLeft=6;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontColor=#000000;fillColor=none;strokeColor=none;fontSize=12;" value="- SurpriseDialog()&#10;+ showEffect(owner: Window, surprise: SurpriseType): void {static}&#10;+ chooseTarget(owner: Window, opponents: List&lt;Player&gt;,&#10;    targets: List&lt;Piece&gt;): Optional&lt;Piece&gt; {static}" vertex="1">
+          <mxGeometry height="70" width="390" y="42" as="geometry" />
+        </mxCell>
+        <mxCell id="vc-edge-controller-questiondialog" edge="1" parent="1" source="vc-GameController" target="vc-QuestionDialog" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.85;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="«uses»">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1500" y="955" />
+              <mxPoint x="1500" y="1556" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="vc-edge-controller-surprisedialog" edge="1" parent="1" source="vc-GameController" target="vc-SurpriseDialog" style="endArrow=open;endFill=0;dashed=1;html=1;rounded=0;edgeStyle=orthogonalEdgeStyle;strokeColor=#000000;fontColor=#000000;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.92;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;" value="«uses»">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1530" y="986" />
+              <mxPoint x="1530" y="1716" />
+            </Array>
+          </mxGeometry>
         </mxCell>
       </root>
     </mxGraphModel>
