@@ -94,13 +94,15 @@ public class Game {
         pendingSurpriseRoll = false;
         currentRoll = null;
         turnState = AwaitingRollState.INSTANCE;
-        for (int step = 1; step <= players.size(); step++) {
+        // Two rounds: the first uses up every lost turn (SRS FR-SUR-04), including the current
+        // player's own, so the second always finds an unfinished player (SRS FR-TRN-01, FR-END-01).
+        for (int step = 1; step <= 2 * players.size(); step++) {
             int candidate = (currentPlayerIndex + step) % players.size();
             Player player = players.get(candidate);
             if (finishingOrder.contains(player)) {
                 continue;
             }
-            if (candidate != currentPlayerIndex && player.consumeSkippedTurn()) {
+            if (player.consumeSkippedTurn()) {
                 continue;
             }
             currentPlayerIndex = candidate;
@@ -128,6 +130,7 @@ public class Game {
         }
         if (!roll.isSix()) {
             pendingExtraRoll = false;
+            consecutiveSixes = 0; // a normal roll other than 6 ends the run of sixes (SRS FR-TRN-06)
             return true;
         }
         consecutiveSixes++;

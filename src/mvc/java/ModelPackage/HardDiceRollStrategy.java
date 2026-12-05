@@ -5,7 +5,7 @@ import java.util.Random;
 /**
  * Concrete strategy for Hard (SRS FR-TRN-02, FR-TRN-03): the steps die S and the UltraBoost die
  * N = 1..6 are rolled together, so M = S &times; (N &minus; 1). Also used for the extra roll of a
- * surprise in Medium and Hard (SRS FR-SUR-01).
+ * surprise in Medium and Hard (SRS FR-SUR-01, FR-SUR-03).
  *
  * <p>Owner: Daria &middot; first needed in iteration 2.
  * Generated from the class diagram (docs/ClassDiagram_COBRA.drawio); keep both in sync.</p>

@@ -22,7 +22,8 @@ public class GameManager {
     private final GameRulesConfig rules;
     private DiceRollStrategy diceStrategy;
     private DiceRollStrategy surpriseDiceStrategy;
-    private Dice setbackDie;
+    /** Rolls the steps die for the opponent-setback surprise (SRS FR-SUR-02), through the Easy strategy. */
+    private DiceRollStrategy setbackDiceStrategy;
     private final Supplier<List<Question>> questionBank;
     /** Random source of the question draw and the answer order. */
     private final Random questionRandom;
@@ -170,7 +171,7 @@ public class GameManager {
         publishEvent(new GameEvent(GameEvent.Type.PIECE_CAPTURED, game, capturedPiece)));
         diceStrategy = selectDiceStrategy(config);
         surpriseDiceStrategy = new HardDiceRollStrategy(random);
-        setbackDie = new Dice(DiceType.STEPS, GameRulesConfig.STEPS_DIE_SIDES, random);
+        setbackDiceStrategy = new EasyDiceRollStrategy(random);
         clearTurnData();
         notices.clear();
         return activeGame;
@@ -343,7 +344,7 @@ public class GameManager {
      */
     void resolveSurpriseTarget(Game game, Piece target) {
         Player owner = game.getOwner(target);
-        int steps = setbackDie.roll();
+        int steps = setbackDiceStrategy.roll(RollType.NORMAL).getStepsResult();
         int back = (steps + 1) / 2;
         boolean moved = game.getBoard().moveSpecial(game, target, owner.getColor(), -back);
         notices.add(owner.getName() + " rolled " + steps + ": piece " + pieceNumber(owner, target)
