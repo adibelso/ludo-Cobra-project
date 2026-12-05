@@ -10,6 +10,7 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
@@ -45,8 +46,10 @@ public final class QuestionDialog {
 
         Label text = Ui.label(question, "h3");
         text.setWrapText(true);
+        text.setMinHeight(Region.USE_PREF_SIZE); // FR-UI-04: show the whole text, wrapped
         Label hint = Ui.label("Choose one answer, then press Confirm. There is no time limit.", "muted");
         hint.setWrapText(true);
+        hint.setMinHeight(Region.USE_PREF_SIZE); // FR-UI-04: show the whole text, wrapped
 
         ToggleGroup group = new ToggleGroup();
         VBox options = new VBox(8);
@@ -100,10 +103,13 @@ public final class QuestionDialog {
                 correct ? "answer-correct" : "answer-wrong");
         Label chosen = Ui.label("Your answer: " + chosenAnswer, "body");
         chosen.setWrapText(true);
+        chosen.setMinHeight(Region.USE_PREF_SIZE); // FR-UI-04: show the whole text, wrapped
         Label right = Ui.label("Correct answer: " + correctAnswer, "body");
         right.setWrapText(true);
+        right.setMinHeight(Region.USE_PREF_SIZE); // FR-UI-04: show the whole text, wrapped
         Label hint = Ui.label("The piece's movement is shown in the game messages.", "muted");
         hint.setWrapText(true);
+        hint.setMinHeight(Region.USE_PREF_SIZE); // FR-UI-04: show the whole text, wrapped
         VBox content = new VBox(10, verdict, chosen, right, hint);
         content.setPadding(new Insets(12));
         content.setPrefWidth(480);
@@ -124,6 +130,8 @@ public final class QuestionDialog {
         dialog.setHeaderText(header);
         dialog.getDialogPane().getStylesheets().add(
                 QuestionDialog.class.getResource("/styles/cobra.css").toExternalForm());
+        // FR-UI-04: the dialog grows to its content, so long questions and answers wrap instead of being cut off.
+        dialog.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);
         return dialog;
     }
 
