@@ -191,20 +191,9 @@ public class GameManager {
      * @throws IllegalStateException if no game is active or the turn is not waiting for a roll
      */
     public DiceRoll rollDice() {
-        Game game = requireTurnStatus(TurnStatus.AWAITING_ROLL);
-        lastSurprise = null;
-        DiceRoll roll = game.takeSurpriseRoll()
-                ? surpriseDiceStrategy.roll(RollType.SURPRISE_EXTRA)
-                : diceStrategy.roll(RollType.NORMAL);
-
-        if (game.registerRoll(roll)) {
-            if (getLegalMoves().isEmpty()) {
-                nextTurn();
-            } else {
-                game.setTurnStatus(TurnStatus.AWAITING_MOVE);
-            }
-        }
-
+        Game game = requireActiveGame();
+        // State pattern: only AwaitingRollState accepts a roll and chooses the next step.
+        DiceRoll roll = game.getTurnState().rollDice(this, game);
         publishEvent(new GameEvent(GameEvent.Type.DICE_ROLLED, game, null));
         return roll;
     }
@@ -239,12 +228,8 @@ public class GameManager {
         if (move == null) {
             throw new IllegalArgumentException("Move is required");
         }
-        Game game = requireTurnStatus(TurnStatus.AWAITING_MOVE);
-        game.setTurnStatus(TurnStatus.RESOLVING);
-        lastSurprise = null;
-        chainedActivations = 0;
-        game.getBoard().applyMove(game, move);
-        handleLanding(move.getPiece());
+        Game game = requireActiveGame();
+        game.getTurnState().executeMove(this, game, move);
         publishEvent(new GameEvent(GameEvent.Type.PIECE_MOVED, game, move.getPiece()));
     }
 
@@ -263,17 +248,35 @@ public class GameManager {
      * @throws IllegalArgumentException if answerIndex is not one of the displayed answers
      */
     public boolean answerQuestion(int answerIndex) {
-        Game game = requireTurnStatus(TurnStatus.AWAITING_ANSWER);
+        Game game = requireActiveGame();
+        Piece piece = pendingPiece;
+        boolean correct = game.getTurnState().answerQuestion(this, game, answerIndex);
+        publishEvent(new GameEvent(GameEvent.Type.PIECE_MOVED, game, piece));
+        return correct;
+    }
+
+    /**
+     * @throws IllegalArgumentException if answerIndex is not one of the displayed answers
+     */
+    void checkAnswerIndex(int answerIndex) {
         if (answerIndex < 0 || answerIndex >= answerOrder.size()) {
             throw new IllegalArgumentException("Choose one of the displayed answers");
         }
+    }
+
+    /**
+     * Answer step of {@link AwaitingAnswerState}: moves the piece by the question level's steps and
+     * continues with the square it reaches.
+     *
+     * @return true if the answer was correct
+     */
+    boolean resolveAnswer(Game game, int answerIndex) {
         Question question = pendingQuestion;
         Piece piece = pendingPiece;
         Player player = game.getCurrentPlayer();
         boolean correct = question.isCorrect(answerOrder.get(answerIndex));
         int steps = rules.getQuestionSteps(question.getLevel());
 
-        game.setTurnStatus(TurnStatus.RESOLVING);
         lastSurprise = null;
         pendingQuestion = null;
         pendingPiece = null;
@@ -290,7 +293,6 @@ public class GameManager {
                     + (moved ? " moves back " + steps + squares + "." : " cannot move back and stays."));
         }
         afterSpecialMove(piece, moved);
-        publishEvent(new GameEvent(GameEvent.Type.PIECE_MOVED, game, piece));
         return correct;
     }
 
@@ -322,12 +324,25 @@ public class GameManager {
      * @throws IllegalArgumentException if target is not one of the offered pieces
      */
     public void chooseSurpriseTarget(Piece target) {
-        Game game = requireTurnStatus(TurnStatus.AWAITING_TARGET);
+        Game game = requireActiveGame();
+        game.getTurnState().chooseSurpriseTarget(this, game, target);
+    }
+
+    /**
+     * @throws IllegalArgumentException if target is not one of the offered pieces
+     */
+    void checkSurpriseTarget(Piece target) {
         if (target == null || !surpriseTargets.contains(target)) {
             throw new IllegalArgumentException("Choose one of the offered opponent pieces");
         }
+    }
+
+    /**
+     * Setback step of {@link AwaitingTargetState}: rolls the steps die, moves the chosen piece back
+     * and completes the turn step.
+     */
+    void resolveSurpriseTarget(Game game, Piece target) {
         Player owner = game.getOwner(target);
-        game.setTurnStatus(TurnStatus.RESOLVING);
         int steps = setbackDie.roll();
         int back = (steps + 1) / 2;
         boolean moved = game.getBoard().moveSpecial(game, target, owner.getColor(), -back);
@@ -383,14 +398,33 @@ public class GameManager {
         notices.clear();
     }
 
-    private Game requireTurnStatus(TurnStatus expected) {
+    private Game requireActiveGame() {
         if (activeGame == null || activeGame.getStatus() != GameStatus.ACTIVE) {
             throw new IllegalStateException("No active game");
         }
-        if (activeGame.getTurnStatus() != expected) {
-            throw new IllegalStateException("Turn is " + activeGame.getTurnStatus() + ", expected " + expected);
-        }
         return activeGame;
+    }
+
+    /**
+     * Roll step of {@link AwaitingRollState}: rolls the game's dice, or the steps and UltraBoost
+     * dice if a surprise extra roll is due (SRS FR-SUR-03).
+     */
+    DiceRoll drawRoll(Game game) {
+        lastSurprise = null;
+        return game.takeSurpriseRoll()
+                ? surpriseDiceStrategy.roll(RollType.SURPRISE_EXTRA)
+                : diceStrategy.roll(RollType.NORMAL);
+    }
+
+    /**
+     * Move step of {@link AwaitingMoveState}: applies the move on the board and then the square
+     * the piece reached.
+     */
+    void resolveMove(Game game, Move move) {
+        lastSurprise = null;
+        chainedActivations = 0;
+        game.getBoard().applyMove(game, move);
+        handleLanding(move.getPiece());
     }
 
     /**
@@ -459,7 +493,7 @@ public class GameManager {
         }
         Collections.shuffle(order, questionRandom);
         answerOrder = List.copyOf(order);
-        game.setTurnStatus(TurnStatus.AWAITING_ANSWER);
+        game.setTurnState(AwaitingAnswerState.INSTANCE);
         return true;
     }
 
@@ -533,7 +567,7 @@ public class GameManager {
         notices.add("Surprise: " + player.getName() + " chooses an opponent piece to move back.");
         surpriseTargets = targets;
         pendingPiece = piece;
-        game.setTurnStatus(TurnStatus.AWAITING_TARGET);
+        game.setTurnState(AwaitingTargetState.INSTANCE);
     }
 
     /**
