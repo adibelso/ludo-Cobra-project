@@ -14,10 +14,10 @@ Java 17 · JavaFX 17 · Maven · MVC · JUnit 5
 
 ## Run the game
 
-**Runnable jar** (Iteration 1, tested on Windows and macOS on Apple Silicon):
+**Runnable jar** (Iteration 2; JavaFX for Windows and macOS on Apple Silicon is inside the jar):
 
 ```
-java -jar ludo-cobra-iteration1.jar
+java -jar ludo-cobra-iteration2.jar
 ```
 
 Requires Java 17 or later (`java -version`). You can also double-click the jar if `.jar`
@@ -36,7 +36,7 @@ mvn clean package
 ```
 
 Compiles the code, runs all JUnit tests and creates
-`target/ludo-cobra-iteration1.jar`.
+`target/ludo-cobra-iteration2.jar`.
 
 ## Iteration 1 — Completed
 

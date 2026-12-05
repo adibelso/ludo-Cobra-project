@@ -355,7 +355,7 @@ public class GameManager {
         int steps = setbackDiceStrategy.roll(RollType.NORMAL).getStepsResult();
         int back = (steps + 1) / 2;
         boolean moved = game.getBoard().moveSpecial(game, target, owner.getColor(), -back);
-        notices.add(owner.getName() + " rolled " + steps + ": piece " + pieceNumber(owner, target)
+        notices.add("Setback die: " + steps + ". " + owner.getName() + "'s piece " + pieceNumber(owner, target)
                 + (moved ? " moves back " + back + (back == 1 ? " square." : " squares.")
                          : " cannot move back and stays."));
         surpriseTargets = List.of();
