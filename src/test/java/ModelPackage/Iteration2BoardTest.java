@@ -1,6 +1,8 @@
 package ModelPackage;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.HashSet;
 import java.util.List;
@@ -198,6 +200,97 @@ class Iteration2BoardTest {
             }
             assertTrue(layouts.size() > 1, "Placement should vary across seeds");
         }
+    }
+
+
+    // ----- FR-MOV-05 -----
+
+    @ParameterizedTest
+    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    void boostedMovementRequiresExactHomeEntry(Difficulty difficulty) {
+        DifficultyConfig config = DifficultyConfig.forDifficulty(difficulty);
+        Board board = createBoard(difficulty, 42);
+
+        Player red = new Player("Red", PlayerColor.RED);
+        Player green = new Player("Green", PlayerColor.GREEN);
+        Game game = new Game(config, board, List.of(red, green));
+
+        Piece piece = red.getPieces().get(0);
+        int finalIndex = board.getRoute(PlayerColor.RED).size() - 1;
+
+        // Place the piece on the last shared-track square.
+        piece.moveTo(finalIndex - config.getHomePathLength());
+
+        // S = 4, N = 3, M = 8: overshoots home.
+        assertTrue(board.getLegalMoves(game,
+                new DiceRoll(4, 3, RollType.NORMAL)).isEmpty());
+
+        // S = 3, N = 3, M = 6: reaches home exactly.
+        List<Move> moves = board.getLegalMoves(game,
+                new DiceRoll(3, 3, RollType.NORMAL));
+
+        assertEquals(1, moves.size());
+        assertSame(piece, moves.get(0).getPiece());
+        assertEquals(finalIndex, moves.get(0).getDestinationIndex());
+
+        board.applyMove(game, moves.get(0));
+
+        assertTrue(piece.isFinished(board, PlayerColor.RED));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    void homeColumnRequiresExactStepsWithoutMultiplier(Difficulty difficulty) {
+        DifficultyConfig config = DifficultyConfig.forDifficulty(difficulty);
+        Board board = createBoard(difficulty, 42);
+
+        Player red = new Player("Red", PlayerColor.RED);
+        Player green = new Player("Green", PlayerColor.GREEN);
+        Game game = new Game(config, board, List.of(red, green));
+
+        Piece piece = red.getPieces().get(0);
+        int finalIndex = board.getRoute(PlayerColor.RED).size() - 1;
+
+        piece.moveTo(finalIndex - 2);
+
+        // Three steps overshoot home, even when M = 0.
+        assertTrue(board.getLegalMoves(game,
+                new DiceRoll(3, 1, RollType.NORMAL)).isEmpty());
+
+        // Two steps reach home exactly, regardless of M.
+        List<Move> moves = board.getLegalMoves(game,
+                new DiceRoll(2, 1, RollType.NORMAL));
+
+        assertEquals(1, moves.size());
+        assertEquals(finalIndex, moves.get(0).getDestinationIndex());
+
+        board.applyMove(game, moves.get(0));
+
+        assertTrue(piece.isFinished(board, PlayerColor.RED));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    void specialMovementRequiresExactHomeEntry(Difficulty difficulty) {
+        DifficultyConfig config = DifficultyConfig.forDifficulty(difficulty);
+        Board board = createBoard(difficulty, 42);
+
+        Player red = new Player("Red", PlayerColor.RED);
+        Player green = new Player("Green", PlayerColor.GREEN);
+        Game game = new Game(config, board, List.of(red, green));
+
+        Piece piece = red.getPieces().get(0);
+        int finalIndex = board.getRoute(PlayerColor.RED).size() - 1;
+
+        piece.moveTo(finalIndex - 2);
+
+        // Special movement must not overshoot home.
+        assertFalse(board.moveSpecial(game, piece, PlayerColor.RED, 3));
+        assertEquals(finalIndex - 2, piece.getPathIndex());
+
+        // Exact special movement reaches home.
+        assertTrue(board.moveSpecial(game, piece, PlayerColor.RED, 2));
+        assertTrue(piece.isFinished(board, PlayerColor.RED));
     }
 
     private long count(List<Square> squares, Class<? extends Square> type) {
