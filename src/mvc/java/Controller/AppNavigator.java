@@ -5,6 +5,7 @@ import ModelPackage.GameManager;
 import ModelPackage.GameSetting;
 import ModelPackage.GameStatus;
 import ModelPackage.SysData;
+import ViewPackage.AdminLoginView;
 import ViewPackage.Dialogs;
 import ViewPackage.GameSetupView;
 import ViewPackage.GameView;
@@ -27,8 +28,9 @@ import java.util.Objects;
 
 /**
  * Moves between screens and owns the confirmations around leaving.
- * SRS: FR-NAV-03 (Back to Menu), FR-NAV-04 (leave game confirmation, no history
- * for unfinished games), FR-NAV-05 (Exit confirmation), FR-BRD-05 (timer lifecycle).
+ * SRS: FR-NAV-02 (administrator login before question management), FR-NAV-03 (Back to Menu),
+ * FR-NAV-04 (leave game confirmation, no history for unfinished games), FR-NAV-05 (Exit
+ * confirmation), FR-BRD-05 (timer lifecycle).
  *
  * All methods run on the JavaFX Application Thread.
  */
@@ -61,10 +63,54 @@ public final class AppNavigator {
                 () -> RulesView.show(stage),
                 () -> Dialogs.notice(stage, "Game History",
                         "Game history will be available in a later version."),
-                () -> Dialogs.notice(stage, "Question Management",
-                        "Question management will be available in a later version."),
+                this::showAdminLogin,
                 this::requestExit);
         show(menu.getRoot());
+    }
+
+    /** FR-NAV-02: Question Management always opens the Administrator Login, never the wizard. */
+    public void showAdminLogin() {
+        AdminLoginView[] login = new AdminLoginView[1];
+        login[0] = new AdminLoginView(this::showMainMenu, () -> attemptLogin(login[0]));
+        show(login[0].getRoot());
+    }
+
+    /** FR-ADM-02 / FR-UI-09: opens the wizard only after the password was verified. */
+    private void attemptLogin(AdminLoginView login) {
+        String password = login.getPassword();
+        if (password.isEmpty()) {
+            login.showError("Enter the administrator password.");
+            return;
+        }
+        boolean verified;
+        try {
+            verified = SysData.getInstance().loginAdmin(password);
+        } catch (IllegalStateException exception) {
+            // NFR-REL-01: a missing or damaged admin.dat is reported; the application keeps running.
+            login.showError(exception.getMessage());
+            return;
+        }
+        if (verified) {
+            showQuestionManagement();
+        } else {
+            login.showError("Incorrect password. Please try again.");
+        }
+    }
+
+    /**
+     * FR-UI-10: the Question Management Wizard (Adi, iteration 3). Until it is merged, this only
+     * confirms the login. FR-ADM-04: the session ends when the wizard closes.
+     */
+    private void showQuestionManagement() {
+        Dialogs.notice(stage, "Question Management",
+                "Logged in as administrator. The Question Management Wizard will open here.");
+        closeQuestionManagement();
+    }
+
+    /** FR-ADM-04: closing the wizard ends the administrator session; re-entry needs the password. */
+    private void closeQuestionManagement() {
+        SysData.getInstance().logoutAdmin();
+        showMainMenu();
     }
 
     /**
