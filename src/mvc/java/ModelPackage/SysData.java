@@ -25,8 +25,8 @@ import java.util.Set;
  * NFR-POR-01 (no machine-specific paths).
  *
  * <p>The files live in {@code ~/.cobra-ludo}. On the first run the default question bank
- * packed in the jar ({@code /data/questions.enc}) is copied there, so later changes made by the
- * administrator (Iteration 3) are kept between runs.</p>
+ * ({@code /data/questions.enc}) and administrator credential ({@code /data/admin.dat}) packed in
+ * the jar are copied there, so later changes made by the administrator are kept between runs.</p>
  *
  * <p>{@code questions.enc} is the question CSV (header
  * {@code id,level,question,answer1,answer2,answer3,answer4,correctAnswer}, correctAnswer 1–4)
@@ -46,6 +46,8 @@ public class SysData {
 
     /** Default question bank packed in the jar. */
     static final String DEFAULT_QUESTIONS_RESOURCE = "/data/" + QUESTIONS_FILE;
+    /** Default administrator credential packed in the jar (FR-ADM-01: one predefined account). */
+    static final String DEFAULT_ADMIN_RESOURCE = "/data/" + ADMIN_FILE;
     static final String CSV_HEADER = "id,level,question,answer1,answer2,answer3,answer4,correctAnswer";
     private static final int CSV_COLUMNS = 8;
 
@@ -152,23 +154,59 @@ public class SysData {
         // TODO: implement
     }
 
+    /**
+     * FR-ADM-02: checks the administrator password. The credential is read from {@code admin.dat}
+     * at every login (SRS 3.4). A wrong password also ends any earlier session.
+     *
+     * @param password the entered password
+     * @return true if the password is correct and the administrator is now logged in
+     * @throws IllegalStateException with a message for the user if {@code admin.dat} is missing,
+     *                               cannot be read or is damaged (NFR-REL-01); nobody is logged in
+     */
     public boolean loginAdmin(String password) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        adminAuthenticated = false;
+        adminCredential = loadAdminCredential();
+        adminAuthenticated = adminCredential.verifyPassword(password);
+        return adminAuthenticated;
     }
 
+    /**
+     * FR-ADM-04: ends the administrator session, e.g. when the wizard closes.
+     */
     public void logoutAdmin() {
-        // TODO: implement
+        adminAuthenticated = false;
     }
 
+    /**
+     * NFR-SEC-02: SysData checks this before it changes question data.
+     *
+     * @return true while the administrator is logged in
+     */
     public boolean isAdminAuthenticated() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return adminAuthenticated;
     }
 
+    /**
+     * FR-SI-04: reads the administrator credential. If the data folder has no {@code admin.dat}
+     * yet, the default one packed in the jar is copied there first.
+     */
     private AdminCredential loadAdminCredential() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        Path file = dataDirectory.resolve(ADMIN_FILE);
+        String text;
+        try {
+            byte[] content = Files.exists(file)
+                    ? Files.readAllBytes(file)
+                    : installDefaultFile(DEFAULT_ADMIN_RESOURCE, file);
+            text = new String(content, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("The administrator file could not be read: " + e.getMessage(), e);
+        }
+        try {
+            return AdminCredential.fromFileText(text);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(
+                    "The administrator file " + file + " is damaged. Restore it to log in.", e);
+        }
     }
 
     private void encryptQuestions() {
@@ -185,7 +223,9 @@ public class SysData {
         Path file = dataDirectory.resolve(QUESTIONS_FILE);
         byte[] encrypted;
         try {
-            encrypted = Files.exists(file) ? Files.readAllBytes(file) : installDefaultBank(file);
+            encrypted = Files.exists(file)
+                    ? Files.readAllBytes(file)
+                    : installDefaultFile(DEFAULT_QUESTIONS_RESOURCE, file);
         } catch (IOException e) {
             throw new IllegalStateException("The question bank could not be read: " + e.getMessage(), e);
         }
@@ -200,24 +240,25 @@ public class SysData {
     }
 
     /**
-     * Copies the default bank from the jar into the data folder. If the folder is not writable the
-     * default bank is still returned, so the game can run.
+     * Copies a default file (question bank or administrator credential) from the jar into the data
+     * folder. If the folder is not writable the default content is still returned, so the
+     * application can run.
      */
-    private static byte[] installDefaultBank(Path file) throws IOException {
-        byte[] bank;
-        try (InputStream in = SysData.class.getResourceAsStream(DEFAULT_QUESTIONS_RESOURCE)) {
+    private static byte[] installDefaultFile(String resource, Path file) throws IOException {
+        byte[] content;
+        try (InputStream in = SysData.class.getResourceAsStream(resource)) {
             if (in == null) {
-                throw new IOException("the default question bank is missing from the application");
+                throw new IOException("the default file " + resource + " is missing from the application");
             }
-            bank = in.readAllBytes();
+            content = in.readAllBytes();
         }
         try {
             Files.createDirectories(file.getParent());
-            Files.write(file, bank);
+            Files.write(file, content);
         } catch (IOException ignored) {
-            // Read-only home folder: play with the default bank without saving a copy.
+            // Read-only home folder: use the default content without saving a copy.
         }
-        return bank;
+        return content;
     }
 
     // ----- encryption (package-private for tests and the bank tool) -----
