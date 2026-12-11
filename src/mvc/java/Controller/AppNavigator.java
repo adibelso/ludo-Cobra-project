@@ -2,12 +2,14 @@ package Controller;
 
 import ModelPackage.Game;
 import ModelPackage.GameManager;
+import ModelPackage.GameRecord;
 import ModelPackage.GameSetting;
 import ModelPackage.GameStatus;
 import ModelPackage.Question;
 import ModelPackage.SysData;
 import ViewPackage.AdminLoginView;
 import ViewPackage.Dialogs;
+import ViewPackage.GameHistoryView;
 import ViewPackage.GameSetupView;
 import ViewPackage.GameView;
 import ViewPackage.MainMenuView;
@@ -65,11 +67,22 @@ public final class AppNavigator {
         MainMenuView menu = new MainMenuView(
                 this::showGameSetup,
                 () -> RulesView.show(stage),
-                () -> Dialogs.notice(stage, "Game History",
-                        "Game history will be available in a later version."),
+                this::showGameHistory,
                 this::showAdminLogin,
                 this::requestExit);
         show(menu.getRoot());
+    }
+
+    /** FR-UI-07 / FR-HIS-03: loads the completed games and opens the history table. */
+    public void showGameHistory() {
+        List<GameRecord> records;
+        try {
+            records = SysData.getInstance().loadHistory();
+        } catch (IllegalStateException | UnsupportedOperationException exception) {
+            Dialogs.notice(stage, "Game History", "Saved games could not be loaded.");
+            return;
+        }
+        show(new GameHistoryView(records, this::showMainMenu).getRoot());
     }
 
     /** FR-NAV-02: Question Management always opens the Administrator Login, never the wizard. */
