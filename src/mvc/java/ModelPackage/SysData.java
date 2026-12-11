@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -37,7 +38,9 @@ import java.util.Set;
  */
 public class SysData {
     private static SysData instance;
-    private List<Question> questions;
+    private volatile List<Question> questions;
+    private boolean questionBankLoaded;
+    private static final int MIN_QUESTIONS = 30;
     private AdminCredential adminCredential;
     private boolean adminAuthenticated;
     private static final String QUESTIONS_FILE = "questions.enc";
@@ -90,8 +93,10 @@ public class SysData {
      *                               cannot be decrypted or is not in the expected format;
      *                               the previously loaded questions are kept
      */
-    public List<Question> loadQuestions() {
+    public synchronized List<Question> loadQuestions() {
+        questionBankLoaded = false;
         decryptQuestions();
+        questionBankLoaded = true;
         return questions;
     }
 
@@ -102,19 +107,93 @@ public class SysData {
         return questions;
     }
 
-    public List<String> addQuestion(Question question) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+    /** Adds a question and returns any validation errors. An empty list means it was saved. */
+    public synchronized List<String> addQuestion(Question question) {
+        List<String> errors = questionWriteErrors(question);
+        if (!errors.isEmpty()) {
+            return errors;
+        }
+        if (questionIndex(question.getId()) >= 0) {
+            return List.of("This question ID is already in use.");
+        }
+        List<Question> candidate = new ArrayList<>(questions);
+        candidate.add(question);
+        return saveQuestionChange(candidate);
     }
 
-    public List<String> updateQuestion(Question question) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+    /** Updates the question with the supplied ID and returns any validation errors. */
+    public synchronized List<String> updateQuestion(Question question) {
+        List<String> errors = questionWriteErrors(question);
+        if (!errors.isEmpty()) {
+            return errors;
+        }
+        int index = questionIndex(question.getId());
+        if (index < 0) {
+            return List.of("This question could not be found.");
+        }
+        List<Question> candidate = new ArrayList<>(questions);
+        candidate.set(index, question);
+        return saveQuestionChange(candidate);
     }
 
-    public List<String> deleteQuestion(int id) {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+    /** Removes a question only if the resulting bank meets the size and difficulty rules. */
+    public synchronized List<String> deleteQuestion(int id) {
+        List<String> errors = questionWriteErrors();
+        if (!errors.isEmpty()) {
+            return errors;
+        }
+        int index = questionIndex(id);
+        if (index < 0) {
+            return List.of("This question could not be found.");
+        }
+        if (questions.size() <= MIN_QUESTIONS) {
+            return List.of("At least " + MIN_QUESTIONS + " questions must remain.");
+        }
+        List<Question> candidate = new ArrayList<>(questions);
+        candidate.remove(index);
+        return saveQuestionChange(candidate);
+    }
+
+    private List<String> questionWriteErrors() {
+        if (!isAdminAuthenticated()) {
+            return List.of("Log in as administrator to change the question bank.");
+        }
+        if (!questionBankLoaded) {
+            return List.of("Load the question bank successfully before making changes.");
+        }
+        return List.of();
+    }
+
+    private List<String> questionWriteErrors(Question question) {
+        List<String> errors = questionWriteErrors();
+        if (!errors.isEmpty()) {
+            return errors;
+        }
+        if (question == null) {
+            return List.of("Question details are missing.");
+        }
+        return question.validate();
+    }
+
+    private int questionIndex(int id) {
+        for (int index = 0; index < questions.size(); index++) {
+            if (questions.get(index).getId() == id) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    private List<String> saveQuestionChange(List<Question> candidate) {
+        for (Difficulty level : Difficulty.values()) {
+            if (candidate.stream().noneMatch(question -> question.getLevel() == level)) {
+                return List.of("At least one question must remain at the " + level + " level.");
+            }
+        }
+        List<Question> snapshot = List.copyOf(candidate);
+        encryptQuestions(snapshot);
+        questions = snapshot;
+        return List.of();
     }
 
     /**
@@ -141,8 +220,8 @@ public class SysData {
      *
      * @throws IllegalStateException if the file cannot be written
      */
-    public void saveQuestions() {
-        encryptQuestions();
+    public synchronized void saveQuestions() {
+        encryptQuestions(questions);
     }
 
     public List<GameRecord> loadHistory() {
@@ -163,7 +242,7 @@ public class SysData {
      * @throws IllegalStateException with a message for the user if {@code admin.dat} is missing,
      *                               cannot be read or is damaged (NFR-REL-01); nobody is logged in
      */
-    public boolean loginAdmin(String password) {
+    public synchronized boolean loginAdmin(String password) {
         adminAuthenticated = false;
         adminCredential = loadAdminCredential();
         adminAuthenticated = adminCredential.verifyPassword(password);
@@ -173,7 +252,7 @@ public class SysData {
     /**
      * FR-ADM-04: ends the administrator session, e.g. when the wizard closes.
      */
-    public void logoutAdmin() {
+    public synchronized void logoutAdmin() {
         adminAuthenticated = false;
     }
 
@@ -182,7 +261,7 @@ public class SysData {
      *
      * @return true while the administrator is logged in
      */
-    public boolean isAdminAuthenticated() {
+    public synchronized boolean isAdminAuthenticated() {
         return adminAuthenticated;
     }
 
@@ -209,11 +288,23 @@ public class SysData {
         }
     }
 
-    private void encryptQuestions() {
+    private void encryptQuestions(List<Question> bank) {
         try {
             Files.createDirectories(dataDirectory);
-            byte[] encrypted = encrypt(toCsv(questions).getBytes(StandardCharsets.UTF_8));
-            Files.write(dataDirectory.resolve(QUESTIONS_FILE), encrypted);
+            byte[] encrypted = encrypt(toCsv(bank).getBytes(StandardCharsets.UTF_8));
+            Path temporary = Files.createTempFile(dataDirectory, "questions-", ".tmp");
+            try {
+                Files.write(temporary, encrypted);
+                Files.move(temporary, dataDirectory.resolve(QUESTIONS_FILE),
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException failure) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+                throw failure;
+            }
         } catch (IOException e) {
             throw new IllegalStateException("The question bank could not be saved: " + e.getMessage(), e);
         }
