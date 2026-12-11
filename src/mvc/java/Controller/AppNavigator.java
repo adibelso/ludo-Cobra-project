@@ -269,16 +269,30 @@ public final class AppNavigator {
         gameTimer.start();
     }
 
-    /** Called by GameController once the game is finished (FR-END-03 / FR-END-04). */
+    /**
+     * Called by GameController once the game is finished (FR-END-03 / FR-END-04): stops the timer,
+     * disables gameplay, saves the game to history and then shows the results. If saving fails,
+     * the results still appear, followed by an error message.
+     */
     private void showResults(Game game) {
         stopTimer();
         if (gameController != null) {
             gameController.deactivate();
             gameController = null;
         }
+        String saveError = null;
+        try {
+            manager.finishGame();
+        } catch (IllegalStateException | IllegalArgumentException exception) {
+            saveError = exception.getMessage();
+        }
         ResultsView results = new ResultsView(this::showGameSetup, this::showMainMenu);
         results.showResults(game, game.getElapsedTime());
         show(results.getRoot());
+        if (saveError != null) {
+            Dialogs.notice(stage, "Game not saved",
+                    "The results are shown, but the game could not be saved to history. " + saveError);
+        }
     }
 
     private boolean isGameInProgress() {
