@@ -1,5 +1,7 @@
 package ModelPackage;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -7,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -16,11 +19,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Saving game history in {@code history.csv} through SysData (SRS FR-SI-02, FR-HIS-01, FR-HIS-02,
- * FR-HIS-04, NFR-REL-03, DC-06). Every test uses its own temporary data folder, never the user's
- * {@code ~/.cobra-ludo}.
+ * Unit tests for saving game history in {@code history.csv} through SysData
+ * (SRS FR-SI-02, FR-HIS-01, FR-HIS-02, FR-HIS-04, NFR-REL-03, DC-06).
  *
- * <p>Owner: Daria &middot; iteration 3.</p>
+ * <p>Test design (Lecture 7, Practice 5):</p>
+ * <ul>
+ *   <li>Each test has an ID (TC-HIS-nn) in its display name, follows setup &ndash; call &ndash;
+ *       assertion, and checks one behaviour. Tests do not depend on each other or on their order.</li>
+ *   <li>Fixture: every test gets a new empty temporary data folder ({@code @TempDir}) and a new
+ *       SysData on it ({@code @BeforeEach}), so the user's {@code ~/.cobra-ludo} is never touched.</li>
+ *   <li>Normal inputs (first save, further saves, many saves) and abnormal inputs (null, blank,
+ *       a row with a line break, an unreadable file) are both tested; every error message of
+ *       {@code appendHistoryRow} is forced at least once.</li>
+ * </ul>
+ *
+ * <p>Owner: Daria Glikman &middot; created 11.12.2026 &middot; iteration 3.</p>
  */
 class SysDataHistoryTest {
 
@@ -30,143 +43,175 @@ class SysDataHistoryTest {
     @TempDir
     Path folder;
 
-    private List<String> lines(SysData data) throws IOException {
+    /** The SysData under test, on the empty temporary folder of this test. */
+    private SysData data;
+
+    @BeforeEach
+    void setUp() {
+        data = new SysData(folder);
+    }
+
+    private List<String> savedLines() throws IOException {
         return Files.readAllLines(data.historyFile(), StandardCharsets.UTF_8);
     }
 
+    private List<Path> filesInFolder() throws IOException {
+        try (Stream<Path> files = Files.list(folder)) {
+            return files.toList();
+        }
+    }
+
+    // ----- normal operation -----
+
     @Test
+    @DisplayName("TC-HIS-01: the header has the 8 columns of the course template, in order")
     void headerFollowsTheCourseTemplate() {
-        String[] columns = SysData.HISTORY_HEADER.split(",");
-        assertEquals(8, columns.length);
-        assertEquals("gameID", columns[0]);
-        assertEquals("difficulty", columns[1]);
-        assertEquals("timestamp", columns[2]);
-        assertEquals("1st_place_name", columns[3]);
-        assertEquals("4th_place_name", columns[6]);
-        assertEquals("game_duration", columns[7]);
+        assertEquals(List.of("gameID", "difficulty", "timestamp", "1st_place_name", "2nd_place_name",
+                        "3rd_place_name", "4th_place_name", "game_duration"),
+                List.of(SysData.HISTORY_HEADER.split(",")),
+                "history.csv must use the template columns (DC-06)");
     }
 
-    /** FR-HIS-04: the first saved game creates the file with the required header. */
     @Test
+    @DisplayName("TC-HIS-02: the first saved game creates history.csv with the header (FR-HIS-04)")
     void firstSaveCreatesTheFileWithTheHeader() throws IOException {
-        SysData data = new SysData(folder);
-        assertFalse(Files.exists(data.historyFile()));
+        assertFalse(Files.exists(data.historyFile()), "precondition: no history file yet");
 
         data.appendHistoryRow(ROW_1);
 
-        assertEquals(List.of(SysData.HISTORY_HEADER, ROW_1), lines(data));
+        assertEquals(List.of(SysData.HISTORY_HEADER, ROW_1), savedLines(),
+                "the new file must hold the header and the first record");
     }
 
-    /** FR-HIS-04: a missing data folder is created too. */
     @Test
+    @DisplayName("TC-HIS-03: a missing data folder is created on the first save (FR-HIS-04)")
     void missingDataFolderIsCreated() throws IOException {
-        SysData data = new SysData(folder.resolve("new").resolve("cobra"));
+        data = new SysData(folder.resolve("new").resolve("cobra"));
 
         data.appendHistoryRow(ROW_1);
 
-        assertEquals(List.of(SysData.HISTORY_HEADER, ROW_1), lines(data));
+        assertEquals(List.of(SysData.HISTORY_HEADER, ROW_1), savedLines());
     }
 
-    /** FR-HIS-02: a new record is added after the existing ones; nothing is lost or reordered. */
     @Test
+    @DisplayName("TC-HIS-04: a new record keeps the existing ones, in order (FR-HIS-02)")
     void newRecordKeepsTheExistingHistory() throws IOException {
-        SysData data = new SysData(folder);
         data.appendHistoryRow(ROW_1);
 
         data.appendHistoryRow(ROW_2);
 
-        assertEquals(List.of(SysData.HISTORY_HEADER, ROW_1, ROW_2), lines(data));
+        assertEquals(List.of(SysData.HISTORY_HEADER, ROW_1, ROW_2), savedLines());
     }
 
-    /** The header is written once, also when the file is saved by a new SysData (a new run). */
     @Test
+    @DisplayName("TC-HIS-05: the header is written once, also when a new run saves (FR-HIS-02)")
     void headerIsWrittenOnlyOnceAcrossRuns() throws IOException {
-        new SysData(folder).appendHistoryRow(ROW_1);
+        data.appendHistoryRow(ROW_1);
+        data = new SysData(folder);                   // the next run of the application
 
-        SysData nextRun = new SysData(folder);
-        nextRun.appendHistoryRow(ROW_2);
+        data.appendHistoryRow(ROW_2);
 
-        List<String> lines = lines(nextRun);
-        assertEquals(3, lines.size());
-        assertEquals(1, lines.stream().filter(SysData.HISTORY_HEADER::equals).count());
+        assertEquals(List.of(SysData.HISTORY_HEADER, ROW_1, ROW_2), savedLines());
     }
 
-    /** A file edited by hand without a final line break still gets the new record on its own line. */
     @Test
+    @DisplayName("TC-HIS-06: 100 saves in a row keep all 100 records (repeated input)")
+    void manySavesKeepEveryRecord() throws IOException {
+        List<String> expected = new ArrayList<>(List.of(SysData.HISTORY_HEADER));
+        for (int game = 1; game <= 100; game++) {
+            String row = "G" + game + ",MEDIUM,2026-12-11 12:00:00,Noa,Itay,,,00:10:00";
+            data.appendHistoryRow(row);
+            expected.add(row);
+        }
+
+        assertEquals(expected, savedLines(), "no record may be lost or reordered");
+    }
+
+    @Test
+    @DisplayName("TC-HIS-07: a file without a final line break gets the record on a new line")
     void fileWithoutFinalLineBreakGetsTheRecordOnANewLine() throws IOException {
-        SysData data = new SysData(folder);
         Files.writeString(data.historyFile(), SysData.HISTORY_HEADER + "\n" + ROW_1, StandardCharsets.UTF_8);
 
         data.appendHistoryRow(ROW_2);
 
-        assertEquals(List.of(SysData.HISTORY_HEADER, ROW_1, ROW_2), lines(data));
+        assertEquals(List.of(SysData.HISTORY_HEADER, ROW_1, ROW_2), savedLines());
     }
 
-    /** FR-SI-02: the file is UTF-8, so names in any language are kept. */
     @Test
+    @DisplayName("TC-HIS-08: an existing empty history file gets the header first (zero-length input)")
+    void emptyExistingFileGetsTheHeaderFirst() throws IOException {
+        Files.writeString(data.historyFile(), "", StandardCharsets.UTF_8);
+
+        data.appendHistoryRow(ROW_1);
+
+        assertEquals(List.of(SysData.HISTORY_HEADER, ROW_1), savedLines(),
+                "an empty file must get the header, like a missing one (FR-HIS-04)");
+    }
+
+    @Test
+    @DisplayName("TC-HIS-09: names in any language are saved unchanged in UTF-8 (FR-SI-02)")
     void namesInAnyLanguageAreKept() throws IOException {
-        SysData data = new SysData(folder);
         String row = "G3,MEDIUM,2026-12-11 12:00:00,דריה,Алина,,,00:05:00";
 
         data.appendHistoryRow(row);
 
-        assertEquals(row, lines(data).get(1));
+        assertEquals(row, savedLines().get(1));
     }
 
-    /** NFR-REL-03: a successful save leaves no temporary file behind. */
     @Test
+    @DisplayName("TC-HIS-10: a successful save leaves no temporary file (NFR-REL-03)")
     void saveLeavesNoTemporaryFile() throws IOException {
-        SysData data = new SysData(folder);
         data.appendHistoryRow(ROW_1);
         data.appendHistoryRow(ROW_2);
 
-        try (Stream<Path> files = Files.list(folder)) {
-            assertEquals(List.of(data.historyFile()), files.toList());
-        }
+        assertEquals(List.of(data.historyFile()), filesInFolder());
     }
 
-    /**
-     * NFR-REL-03: when the save fails, the user gets a message, no temporary file is left, and the
-     * existing history entry is not changed. Here "history.csv" is a folder, so it cannot be read.
-     */
+    // ----- abnormal inputs and failures -----
+
     @Test
+    @DisplayName("TC-HIS-11: a failed save reports an error and changes nothing (NFR-REL-03)")
     void failedSaveReportsAnErrorAndChangesNothing() throws IOException {
-        SysData data = new SysData(folder);
+        // history.csv is a folder here, so it cannot be read or replaced.
         Files.createDirectories(data.historyFile());
         Files.writeString(data.historyFile().resolve("keep.txt"), "old", StandardCharsets.UTF_8);
 
         IllegalStateException error =
                 assertThrows(IllegalStateException.class, () -> data.appendHistoryRow(ROW_1));
 
-        assertTrue(error.getMessage().startsWith("The game could not be saved to history"));
-        assertEquals("old", Files.readString(data.historyFile().resolve("keep.txt")));
-        try (Stream<Path> files = Files.list(folder)) {
-            assertEquals(List.of(data.historyFile()), files.toList());
-        }
+        assertTrue(error.getMessage().startsWith("The game could not be saved to history"),
+                "the user needs a clear message, got: " + error.getMessage());
+        assertEquals("old", Files.readString(data.historyFile().resolve("keep.txt")),
+                "existing data must not change");
+        assertEquals(List.of(data.historyFile()), filesInFolder(), "no temporary file may be left");
     }
 
-    /** A record must be exactly one line, so it can never break the CSV structure. */
     @Test
+    @DisplayName("TC-HIS-12: a row with a line break is rejected and nothing is written")
     void rowWithALineBreakIsRejected() {
-        SysData data = new SysData(folder);
-
         assertThrows(IllegalArgumentException.class, () -> data.appendHistoryRow(ROW_1 + "\n" + ROW_2));
+        assertThrows(IllegalArgumentException.class, () -> data.appendHistoryRow(ROW_1 + "\r"));
         assertFalse(Files.exists(data.historyFile()));
     }
 
     @Test
+    @DisplayName("TC-HIS-13: a blank row is rejected and nothing is written")
     void blankRowIsRejected() {
-        SysData data = new SysData(folder);
+        assertThrows(IllegalArgumentException.class, () -> data.appendHistoryRow(""));
+        assertThrows(IllegalArgumentException.class, () -> data.appendHistoryRow("   "));
+        assertFalse(Files.exists(data.historyFile()));
+    }
 
-        assertThrows(IllegalArgumentException.class, () -> data.appendHistoryRow("  "));
+    @Test
+    @DisplayName("TC-HIS-14: a null row is rejected and nothing is written")
+    void nullRowIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> data.appendHistoryRow(null));
         assertFalse(Files.exists(data.historyFile()));
     }
 
     @Test
+    @DisplayName("TC-HIS-15: a null game record is rejected and nothing is written")
     void nullRecordIsRejected() {
-        SysData data = new SysData(folder);
-
         assertThrows(IllegalArgumentException.class, () -> data.appendGameRecord(null));
         assertFalse(Files.exists(data.historyFile()));
     }

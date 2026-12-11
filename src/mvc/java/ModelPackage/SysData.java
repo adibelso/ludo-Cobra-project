@@ -253,8 +253,8 @@ public class SysData {
     }
 
     /**
-     * Appends one CSV row to {@code history.csv}. If the file is missing it is created with the
-     * header row first (FR-HIS-04).
+     * Appends one CSV row to {@code history.csv}. If the file is missing or empty, the header row is
+     * written first (FR-HIS-04).
      *
      * <p>Safe write (NFR-REL-03): the old content and the new row are written to a temporary file
      * in the same folder, which then replaces {@code history.csv} in one step. If anything fails,
@@ -271,10 +271,10 @@ public class SysData {
         Path file = historyFile();
         try {
             Files.createDirectories(dataDirectory);
-            String content = Files.exists(file)
-                    ? Files.readString(file, StandardCharsets.UTF_8)
-                    : HISTORY_HEADER + "\n";
-            if (!content.isEmpty() && !content.endsWith("\n")) {
+            String content = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : "";
+            if (content.isBlank()) {
+                content = HISTORY_HEADER + "\n";      // FR-HIS-04: missing or empty file
+            } else if (!content.endsWith("\n")) {
                 content += "\n";
             }
             Path temporary = Files.createTempFile(dataDirectory, "history-", ".tmp");
