@@ -4,12 +4,14 @@ import ModelPackage.Game;
 import ModelPackage.GameManager;
 import ModelPackage.GameSetting;
 import ModelPackage.GameStatus;
+import ModelPackage.Question;
 import ModelPackage.SysData;
 import ViewPackage.AdminLoginView;
 import ViewPackage.Dialogs;
 import ViewPackage.GameSetupView;
 import ViewPackage.GameView;
 import ViewPackage.MainMenuView;
+import ViewPackage.QuestionManagementView;
 import ViewPackage.ResultsView;
 import ViewPackage.RulesView;
 import javafx.application.Platform;
@@ -25,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * Moves between screens and owns the confirmations around leaving.
@@ -41,6 +44,7 @@ public final class AppNavigator {
 
     private GameController gameController;
     private GameTimer gameTimer;
+    private QuestionManagementView questionManagement;
 
     public AppNavigator(Stage stage, GameManager manager) {
         this.stage = Objects.requireNonNull(stage);
@@ -97,20 +101,60 @@ public final class AppNavigator {
         }
     }
 
-    /**
-     * FR-UI-10: the Question Management Wizard (Adi, iteration 3). Until it is merged, this only
-     * confirms the login. FR-ADM-04: the session ends when the wizard closes.
-     */
+    /** FR-UI-10: opens the wizard with the current bank after a successful login. */
     private void showQuestionManagement() {
-        Dialogs.notice(stage, "Question Management",
-                "Logged in as administrator. The Question Management Wizard will open here.");
-        closeQuestionManagement();
+        SysData data = SysData.getInstance();
+        try {
+            data.loadQuestions();
+        } catch (IllegalStateException exception) {
+            data.logoutAdmin();
+            Dialogs.notice(stage, "Question Management", exception.getMessage());
+            showAdminLogin();
+            return;
+        }
+        questionManagement = new QuestionManagementView(stage, this::closeQuestionManagement,
+                question -> saveQuestionChange(() -> data.addQuestion(question), "Question added."),
+                question -> saveQuestionChange(() -> data.updateQuestion(question), "Question updated."),
+                this::deleteQuestion);
+        questionManagement.showQuestions(data.getQuestions(), "");
+        show(questionManagement.getRoot());
+    }
+
+    private List<String> saveQuestionChange(Supplier<List<String>> change, String message) {
+        try {
+            List<String> errors = change.get();
+            if (errors.isEmpty()) {
+                questionManagement.showQuestions(SysData.getInstance().getQuestions(), message);
+            }
+            return errors;
+        } catch (IllegalStateException exception) {
+            return List.of(exception.getMessage());
+        }
+    }
+
+    private void deleteQuestion(Question question) {
+        if (!Dialogs.confirm(stage, "Delete Question", "Delete question " + question.getId() + "?",
+                "Delete", "Cancel")) {
+            return;
+        }
+        List<String> errors = saveQuestionChange(
+                () -> SysData.getInstance().deleteQuestion(question.getId()), "Question deleted.");
+        if (!errors.isEmpty()) {
+            Dialogs.notice(stage, "Question could not be deleted", String.join("\n", errors));
+        }
     }
 
     /** FR-ADM-04: closing the wizard ends the administrator session; re-entry needs the password. */
     private void closeQuestionManagement() {
-        SysData.getInstance().logoutAdmin();
+        endQuestionManagementSession();
         showMainMenu();
+    }
+
+    private void endQuestionManagementSession() {
+        if (questionManagement != null) {
+            SysData.getInstance().logoutAdmin();
+            questionManagement = null;
+        }
     }
 
     /**
@@ -153,6 +197,7 @@ public final class AppNavigator {
         if (inGame) {
             abandonGame();
         }
+        endQuestionManagementSession();
         // History is saved synchronously when a game ends (FR-END-03), so no
         // file write can still be in progress when this handler runs.
         // Hide first and exit on the next pulse: exiting while the confirmation

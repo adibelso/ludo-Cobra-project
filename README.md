@@ -8,35 +8,25 @@ Software Engineering course project, University of Haifa — team **COBRA**.
 
 Java 17 · JavaFX 17 · Maven · MVC · JUnit 5
 
-**Latest release:** [Iteration 1 (`v0.1-iteration1`)](https://github.com/adibelso/ludo-Cobra-project/releases/tag/v0.1-iteration1)
+**Current development:** Iteration 3 — Complete System and Final Integration.
 
-**Current development:** Iteration 2 — Educational and Advanced Gameplay (in progress).
+See the [user guide](docs/UserGuide.md) for setup, gameplay and Question Management.
 
-## Run the game
+## Build and run from source
 
-**Runnable jar** (Iteration 2; JavaFX for Windows and macOS on Apple Silicon is inside the jar):
+Install a JDK (17 or later) and Maven. Run the following commands from the project
+folder containing `pom.xml`.
 
-```
-java -jar ludo-cobra-iteration2.jar
-```
-
-Requires Java 17 or later (`java -version`). You can also double-click the jar if `.jar`
-files are opened with Java.
-
-**From the source code** (JDK 17+ and Maven):
-
-```
-mvn clean javafx:run
+```sh
+java -version
+mvn -version
+mvn clean compile
+mvn javafx:run
 ```
 
-## Build
-
-```
-mvn clean package
-```
-
-Compiles the code, runs all JUnit tests and creates
-`target/ludo-cobra-iteration2.jar`.
+The first Maven run downloads the project dependencies. The administrator can open
+**Admin Login** from the Main Menu to view or change the encrypted question
+bank. The application keeps its local data under `~/.cobra-ludo/`.
 
 ## Iteration 1 — Completed
 
@@ -50,31 +40,18 @@ Compiles the code, runs all JUnit tests and creates
 - Game timer and leave-game confirmation.
 - Responsive screens down to 1024×600.
 
-## Iteration 2 — In Progress
+## Iteration 2 — Educational and advanced gameplay
 
-### Implemented
+- Medium and Hard boards with multiple tracks, question squares and surprise squares.
+- Boost and UltraBoost dice, question dialogs and surprise effects.
+- Encrypted question bank and per-game question decks.
+- Observer and State patterns for gameplay updates and turn transitions.
 
-- Medium and Hard board generation.
-- Difficulty-dependent board configurations.
-- Multi-track layouts and player routes.
-- Random placement of safe, question and surprise squares.
-- Boost and UltraBoost dice.
-- Encrypted question bank using AES-GCM.
-- Question validation and random question selection.
-- Default bank of 32 educational questions.
-- Special movement and capture rules.
-- Six surprise effects in the Model.
-- Additional automated unit tests.
+## Iteration 3 — Final integration
 
-### Pending Integration and Verification
-
-- Medium and Hard board rendering.
-- Special dice display.
-- Question flow and question dialog.
-- Surprise dialog and opponent-piece selection.
-- Observer and State design patterns.
-- Remaining movement edge cases and acceptance tests.
-- Cross-platform verification of the Iteration 2 executable.
+- Administrator login and Question Management with validation, encrypted saving and
+  confirmation of accepted changes.
+- Saved question changes apply to subsequent games.
 
 ## Board Configurations
 
@@ -98,8 +75,8 @@ Compiles the code, runs all JUnit tests and creates
 | Singleton | Centralised data management through SysData | Implemented |
 | Template Method | Shared board-generation algorithm for all difficulties | Implemented |
 | Strategy | Difficulty-dependent dice rolling | Implemented |
-| Observer | Automatic View updates following state changes | Planned |
-| State | Management of turn states and transitions | Planned |
+| Observer | Automatic View updates following state changes | Implemented |
+| State | Management of turn states and transitions | Implemented |
 
 ### Template Method
 
@@ -157,32 +134,24 @@ Run the automated tests:
 mvn test
 ```
 
-Latest verified test results (29 November 2026):
+Run only the question-management test class with
+`mvn -Dtest=SysDataQuestionManagementTest test`.
 
-- `mvn clean package`: BUILD SUCCESS.
-- 180 tests passed.
-- 0 failures, 0 errors, 0 skipped.
-- Verified on Windows using Java 17.
-- Tests cover board generation, dice strategies, movement,
-  capture, blocking, question data and surprise effects.
-- Iteration 1 regression tests are included.
-
-Manual acceptance testing and cross-platform verification
-for Iteration 2 are ongoing.
-
-## Team — Iteration 2
+## Team — Iteration 3
 
 | Member | Role |
 |---|---|
-| Adi Belso | Product Owner + Developer |
-| Alina Pavlicheva | Scrum Master + Developer |
-| Daria Glikman | Developer |
-| Roni Gurevich | Developer |
+| Daria Glikman | Product Owner + Developer |
+| Roni Gurevich | Scrum Master + Developer |
+| Adi Belso | Developer |
+| Alina Pavlicheva | Developer |
 
 ## Project Documentation
 
 - [Original Work Plan](WORK_PLAN.md)
 - [Iteration 2 Work Plan](WORK_PLAN_ITERATION2.md)
+- [Iteration 3 Work Plan](WORK_PLAN_ITERATION3.md)
+- [User guide](docs/UserGuide.md)
 - [Scrum Report](docs/iteration2_scrumReport_COBRA.xlsx)
 - [Iteration 1 Acceptance Tests](docs/AcceptanceTests_Iteration1.md)
 
@@ -192,5 +161,4 @@ for Iteration 2 are ongoing.
 2. Before starting: update from `main`.
 3. Push and open a Pull Request to `main`; another member reviews it.
 4. Nobody merges their own Pull Request.
-5. When a class, field or method of the Model changes, update
-   `docs/ClassDiagram_COBRA.drawio` in the same Pull Request.
+5. Coordinate class diagram updates with the diagram owner listed in the current work plan.
