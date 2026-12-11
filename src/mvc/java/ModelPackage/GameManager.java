@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -39,6 +40,10 @@ public class GameManager {
     private int chainedActivations;
     private final List<GameListener> listeners = new ArrayList<>();
     private final List<GameEvent> pendingCaptureEvents = new ArrayList<>();
+    /** Saves a completed game to history; SysData in the application, a stub in tests. */
+    private final Consumer<GameRecord> historyWriter;
+    /** The record of the active game once it was saved, so a finished game is saved only once. */
+    private GameRecord savedRecord;
 
     /**
      * Creates a game manager whose dice use their own random source.
@@ -81,6 +86,26 @@ public class GameManager {
      * @throws IllegalArgumentException if an argument is null
      */
     GameManager(Random random, GameRulesConfig rules, Supplier<List<Question>> questionBank) {
+        this(random, rules, questionBank, record -> SysData.getInstance().appendGameRecord(record));
+    }
+
+    /**
+     * Creates a game manager with a given history writer. Tests pass a stub instead of
+     * {@code SysData.appendGameRecord}, so {@link #finishGame()} can be tested without files
+     * (Practice 5: stubs).
+     *
+     * @param random        random source shared by the dice
+     * @param rules         question steps, surprise weights and the surprise draw
+     * @param questionBank  supplies the questions each new game starts with
+     * @param historyWriter saves a completed game to history
+     * @throws IllegalArgumentException if an argument is null
+     */
+    GameManager(Random random, GameRulesConfig rules, Supplier<List<Question>> questionBank,
+                Consumer<GameRecord> historyWriter) {
+        if (historyWriter == null) {
+            throw new IllegalArgumentException("History writer is required");
+        }
+        this.historyWriter = historyWriter;
         if (random == null) {
             throw new IllegalArgumentException("Random source is required");
         }
@@ -179,6 +204,7 @@ public class GameManager {
         clearTurnData();
         pendingCaptureEvents.clear();
         notices.clear();
+        savedRecord = null;
         return activeGame;
     }
 
@@ -389,9 +415,30 @@ public class GameManager {
         return activeGame != null && activeGame.isFinished();
     }
 
+    /**
+     * FR-END-03, FR-HIS-01, FR-HIS-02: saves the finished game to history. Called once the game
+     * has ended, after the timer has stopped and before the results are shown.
+     *
+     * <p>Only a FINISHED game is saved: a game that is still running or was left (ABANDONED) is
+     * never recorded. Calling this method again for the same game returns the same record without
+     * saving it a second time.</p>
+     *
+     * @return the record that was saved
+     * @throws IllegalStateException if there is no finished game, or with a message for the user
+     *                               if saving failed; the game and the earlier history are kept,
+     *                               so the results can still be shown (FR-END-03, NFR-REL-03)
+     */
     public GameRecord finishGame() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        if (activeGame == null || !activeGame.isFinished()) {
+            throw new IllegalStateException("Only a finished game can be saved to history.");
+        }
+        if (savedRecord != null) {
+            return savedRecord;
+        }
+        GameRecord record = GameRecord.fromGame(activeGame);
+        historyWriter.accept(record);
+        savedRecord = record;
+        return record;
     }
 
     /**
@@ -403,6 +450,7 @@ public class GameManager {
             activeGame.abandon();
         }
         activeGame = null;
+        savedRecord = null;
         clearTurnData();
         pendingCaptureEvents.clear();
         notices.clear();
