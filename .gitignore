@@ -20,3 +20,6 @@ Thumbs.db
 
 # Local runtime data (created by the app)
 /data/
+
+# A jar built locally for testing (the submitted jar goes into iteration*_COBRA, not into git)
+/*.jar

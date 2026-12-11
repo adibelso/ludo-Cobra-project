@@ -33,7 +33,7 @@ import java.util.Set;
  * {@code id,level,question,answer1,answer2,answer3,answer4,correctAnswer}, correctAnswer 1–4)
  * encrypted with AES-GCM: a 12-byte random IV followed by the ciphertext and its tag.</p>
  *
- * <p>Owner: Roni &middot; first needed in iteration 2.
+ * <p>Owner: Roni &middot; first needed in iteration 2. History methods: Daria &middot; iteration 3.
  * Generated from the class diagram (docs/ClassDiagram_COBRA.drawio); keep both in sync.</p>
  */
 public class SysData {
@@ -52,6 +52,12 @@ public class SysData {
     /** Default administrator credential packed in the jar (FR-ADM-01: one predefined account). */
     static final String DEFAULT_ADMIN_RESOURCE = "/data/" + ADMIN_FILE;
     static final String CSV_HEADER = "id,level,question,answer1,answer2,answer3,answer4,correctAnswer";
+    /**
+     * Header row of {@code history.csv}: the course template [4] (DC-06, FR-HIS-01). Fields may be
+     * added at the end only. {@code GameRecord.toCsvRow()} writes its fields in this order.
+     */
+    public static final String HISTORY_HEADER =
+            "gameID,difficulty,timestamp,1st_place_name,2nd_place_name,3rd_place_name,4th_place_name,game_duration";
     private static final int CSV_COLUMNS = 8;
 
     private static final String CIPHER = "AES/GCM/NoPadding";
@@ -229,8 +235,70 @@ public class SysData {
         throw new UnsupportedOperationException("Not implemented yet");
     }
 
+    /**
+     * FR-SI-02, FR-HIS-01, FR-HIS-02: adds one completed game to {@code history.csv} as a new row,
+     * keeping every existing record. Only finished games reach this method (see
+     * {@code GameManager.finishGame}).
+     *
+     * @param record the completed game
+     * @throws IllegalArgumentException if {@code record} is null
+     * @throws IllegalStateException    with a message for the user if the file cannot be written;
+     *                                  the existing history is left unchanged (NFR-REL-03)
+     */
     public void appendGameRecord(GameRecord record) {
-        // TODO: implement
+        if (record == null) {
+            throw new IllegalArgumentException("record must not be null");
+        }
+        appendHistoryRow(record.toCsvRow());
+    }
+
+    /**
+     * Appends one CSV row to {@code history.csv}. If the file is missing or empty, the header row is
+     * written first (FR-HIS-04).
+     *
+     * <p>Safe write (NFR-REL-03): the old content and the new row are written to a temporary file
+     * in the same folder, which then replaces {@code history.csv} in one step. If anything fails,
+     * the temporary file is deleted and {@code history.csv} is not touched.</p>
+     *
+     * @param row one CSV row without a line break
+     * @throws IllegalArgumentException if the row is blank or contains a line break
+     * @throws IllegalStateException    with a message for the user if the file cannot be written
+     */
+    synchronized void appendHistoryRow(String row) {
+        if (row == null || row.isBlank() || row.contains("\n") || row.contains("\r")) {
+            throw new IllegalArgumentException("A history row must be one non-empty line.");
+        }
+        Path file = historyFile();
+        try {
+            Files.createDirectories(dataDirectory);
+            String content = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : "";
+            if (content.isBlank()) {
+                content = HISTORY_HEADER + "\n";      // FR-HIS-04: missing or empty file
+            } else if (!content.endsWith("\n")) {
+                content += "\n";
+            }
+            Path temporary = Files.createTempFile(dataDirectory, "history-", ".tmp");
+            try {
+                Files.writeString(temporary, content + row + "\n", StandardCharsets.UTF_8);
+                Files.move(temporary, file,
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException failure) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+                throw failure;
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(
+                    "The game could not be saved to history: " + e.getMessage(), e);
+        }
+    }
+
+    /** The history file in the data folder ({@code ~/.cobra-ludo/history.csv}). */
+    Path historyFile() {
+        return dataDirectory.resolve(HISTORY_FILE);
     }
 
     /**
