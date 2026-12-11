@@ -279,6 +279,16 @@ public class Game {
         return unfinished;
     }
 
+    /** The existing ID used when creating a history record. */
+    String getGameId() {
+        return gameId;
+    }
+
+    /** The timer value in seconds, frozen when the game is over. */
+    long getElapsedSeconds() {
+        return elapsedSeconds;
+    }
+
     /**
      * @return the difficulty of this game
      */
