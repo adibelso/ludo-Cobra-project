@@ -18,6 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Singleton: the only access to questions.enc, history.csv and admin.dat.
@@ -58,6 +59,9 @@ public class SysData {
      */
     public static final String HISTORY_HEADER =
             "gameID,difficulty,timestamp,1st_place_name,2nd_place_name,3rd_place_name,4th_place_name,game_duration";
+
+    /** Rows skipped by the last {@link #loadHistory()} (NFR-REL-02). */
+    private int skippedHistoryRows;
     private static final int CSV_COLUMNS = 8;
 
     private static final String CIPHER = "AES/GCM/NoPadding";
@@ -230,9 +234,80 @@ public class SysData {
         encryptQuestions(questions);
     }
 
+    /**
+     * FR-HIS-03, NFR-REL-02: reads every saved game from {@code history.csv}, oldest first.
+     * A missing file means no games yet. Rows that cannot be read are skipped, and the valid
+     * rows are still returned.
+     *
+     * @return the saved games in file order; empty if there are none
+     * @throws IllegalStateException with a message for the user if the file exists but cannot be
+     *                               read (NFR-REL-01)
+     */
     public List<GameRecord> loadHistory() {
-        // TODO: implement
-        throw new UnsupportedOperationException("Not implemented yet");
+        return loadHistory(GameRecord::fromCsvRow);
+    }
+
+    /**
+     * Reads {@code history.csv} with the given row parser. {@link #loadHistory()} passes
+     * {@code GameRecord::fromCsvRow}; tests pass a stub parser, so this method can be tested
+     * without the real {@code GameRecord} (Practice 5: stubs).
+     *
+     * <p>Rules: the first line is skipped if it is the header; blank lines are ignored; a row whose
+     * parser throws an exception or returns null is skipped (NFR-REL-02).</p>
+     *
+     * @param parser turns one CSV row into a record
+     * @return the records of the valid rows, in file order
+     * @throws IllegalArgumentException if {@code parser} is null
+     * @throws IllegalStateException    if the file exists but cannot be read
+     */
+    synchronized List<GameRecord> loadHistory(Function<String, GameRecord> parser) {
+        if (parser == null) {
+            throw new IllegalArgumentException("parser must not be null");
+        }
+        Path file = historyFile();
+        if (!Files.exists(file)) {
+            return List.of();
+        }
+        List<String> lines;
+        try {
+            lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("The game history could not be read: " + e.getMessage(), e);
+        }
+        List<GameRecord> records = new ArrayList<>();
+        skippedHistoryRows = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.isBlank() || (i == 0 && isHistoryHeader(line))) {
+                continue;
+            }
+            GameRecord record;
+            try {
+                record = parser.apply(line);
+            } catch (RuntimeException malformedRow) {
+                record = null;
+            }
+            if (record == null) {
+                skippedHistoryRows++;
+            } else {
+                records.add(record);
+            }
+        }
+        return records;
+    }
+
+    /**
+     * @return how many rows the last {@link #loadHistory()} skipped because they could not be read
+     *         (NFR-REL-02), so the Game History screen can tell the user
+     */
+    public int getSkippedHistoryRows() {
+        return skippedHistoryRows;
+    }
+
+    /** True if the line is the header row; a UTF-8 byte order mark and spaces are ignored. */
+    private static boolean isHistoryHeader(String line) {
+        String text = line.startsWith("\uFEFF") ? line.substring(1) : line;
+        return text.replace(" ", "").equalsIgnoreCase(HISTORY_HEADER);
     }
 
     /**

@@ -9,18 +9,24 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests for saving game history in {@code history.csv} through SysData
- * (SRS FR-SI-02, FR-HIS-01, FR-HIS-02, FR-HIS-04, NFR-REL-03, DC-06).
+ * Unit tests for saving and reading game history in {@code history.csv} through SysData
+ * (SRS FR-SI-02, FR-HIS-01&ndash;04, NFR-REL-01&ndash;03, NFR-PERF-04, DC-06).
  *
  * <p>Test design (Lecture 7, Practice 5):</p>
  * <ul>
@@ -30,7 +36,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       SysData on it ({@code @BeforeEach}), so the user's {@code ~/.cobra-ludo} is never touched.</li>
  *   <li>Normal inputs (first save, further saves, many saves) and abnormal inputs (null, blank,
  *       a row with a line break, an unreadable file) are both tested; every error message of
- *       {@code appendHistoryRow} is forced at least once.</li>
+ *       {@code appendHistoryRow} and {@code loadHistory} is forced at least once.</li>
+ *   <li>Stub (Practice 5): reading is tested through {@code loadHistory(parser)} with
+ *       {@link StubParser} in place of {@code GameRecord.fromCsvRow}, so these tests do not depend
+ *       on the real GameRecord.</li>
+ *   <li>Loop testing (Lecture 6): the loop over the rows of the file is run 0 times (no file,
+ *       header only), once, twice, a typical number of times (5) and many times (1,000).</li>
  * </ul>
  *
  * <p>Owner: Daria Glikman &middot; created 11.12.2026 &middot; iteration 3.</p>
@@ -214,5 +225,202 @@ class SysDataHistoryTest {
     void nullRecordIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> data.appendGameRecord(null));
         assertFalse(Files.exists(data.historyFile()));
+    }
+
+    // ----- reading the history: loadHistory (NFR-REL-02, FR-HIS-03) -----
+
+    /**
+     * Stub for {@code GameRecord.fromCsvRow}: returns a new record for every row, remembers which
+     * record belongs to which row, and rejects a row that starts with "BAD" or returns null for a
+     * row that starts with "NULL", as a real parser does for a malformed row.
+     */
+    private static final class StubParser implements Function<String, GameRecord> {
+        final Map<String, GameRecord> recordOfRow = new LinkedHashMap<>();
+
+        @Override
+        public GameRecord apply(String row) {
+            if (row.startsWith("BAD")) {
+                throw new IllegalArgumentException("malformed row");
+            }
+            if (row.startsWith("NULL")) {
+                return null;
+            }
+            GameRecord record = new GameRecord();
+            recordOfRow.put(row, record);
+            return record;
+        }
+
+        /** The records of the given rows, in the given order. */
+        List<GameRecord> recordsOf(String... rows) {
+            List<GameRecord> records = new ArrayList<>();
+            for (String row : rows) {
+                records.add(recordOfRow.get(row));
+            }
+            return records;
+        }
+    }
+
+    private final StubParser stub = new StubParser();
+
+    private void writeHistory(String... lines) throws IOException {
+        Files.writeString(data.historyFile(), String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
+    }
+
+    @Test
+    @DisplayName("TC-HIS-16: no history file means no games (loop runs 0 times)")
+    void missingFileGivesAnEmptyHistory() {
+        assertEquals(List.of(), data.loadHistory(stub));
+        assertEquals(0, data.getSkippedHistoryRows());
+        assertFalse(Files.exists(data.historyFile()), "reading must not create the file");
+    }
+
+    @Test
+    @DisplayName("TC-HIS-17: a file with only the header gives no games (loop body skips the header)")
+    void headerOnlyGivesAnEmptyHistory() throws IOException {
+        writeHistory(SysData.HISTORY_HEADER);
+
+        assertEquals(List.of(), data.loadHistory(stub));
+        assertEquals(List.of(), List.copyOf(stub.recordOfRow.keySet()), "the header is never parsed");
+    }
+
+    @Test
+    @DisplayName("TC-HIS-18: one saved game is read (loop runs once)")
+    void oneGameIsRead() throws IOException {
+        writeHistory(SysData.HISTORY_HEADER, ROW_1);
+
+        List<GameRecord> history = data.loadHistory(stub);
+
+
+        assertEquals(stub.recordsOf(ROW_1), history);
+    }
+
+    @Test
+    @DisplayName("TC-HIS-19: two saved games are read in file order (loop runs twice)")
+    void twoGamesAreReadInOrder() throws IOException {
+        writeHistory(SysData.HISTORY_HEADER, ROW_1, ROW_2);
+
+        List<GameRecord> history = data.loadHistory(stub);
+
+        assertEquals(stub.recordsOf(ROW_1, ROW_2), history);
+        assertSame(stub.recordOfRow.get(ROW_1), history.get(0), "the oldest game comes first");
+    }
+
+    @Test
+    @DisplayName("TC-HIS-20: rows written by appendHistoryRow are read back in the same order (5 games)")
+    void savedGamesAreReadBack() {
+        String[] rows = new String[5];
+        for (int game = 0; game < rows.length; game++) {
+            rows[game] = "G" + game + ",EASY,2026-12-11 12:00:00,Noa,Itay,,,00:10:0" + game;
+            data.appendHistoryRow(rows[game]);
+        }
+
+        List<GameRecord> history = data.loadHistory(stub);
+
+
+        assertEquals(stub.recordsOf(rows), history);
+    }
+
+    @Test
+    @DisplayName("TC-HIS-21: 1,000 games are read within 5 seconds (NFR-PERF-04, loop runs many times)")
+    void thousandGamesAreReadQuickly() throws IOException {
+        List<String> lines = new ArrayList<>(List.of(SysData.HISTORY_HEADER));
+        for (int game = 1; game <= 1000; game++) {
+            lines.add("G" + game + ",HARD,2026-12-11 12:00:00,Noa,Itay,Maya,Dan,00:30:00");
+        }
+        writeHistory(lines.toArray(String[]::new));
+
+        List<GameRecord> history = assertTimeoutPreemptively(Duration.ofSeconds(5),
+                () -> data.loadHistory(stub));
+
+        assertEquals(1000, history.size());
+    }
+
+    @Test
+    @DisplayName("TC-HIS-22: malformed rows at the start, middle and end are skipped; valid ones remain (NFR-REL-02)")
+    void malformedRowsAreSkipped() throws IOException {
+        writeHistory(SysData.HISTORY_HEADER, "BAD first", ROW_1, "BAD middle", ROW_2, "BAD last");
+
+        List<GameRecord> history = data.loadHistory(stub);
+
+
+        assertEquals(stub.recordsOf(ROW_1, ROW_2), history);
+        assertEquals(3, data.getSkippedHistoryRows());
+    }
+
+    @Test
+    @DisplayName("TC-HIS-23: a row the parser cannot turn into a record (null) is skipped")
+    void rowParsedToNullIsSkipped() throws IOException {
+        writeHistory(SysData.HISTORY_HEADER, "NULL row", ROW_1);
+
+        List<GameRecord> history = data.loadHistory(stub);
+
+
+        assertEquals(stub.recordsOf(ROW_1), history);
+        assertEquals(1, data.getSkippedHistoryRows());
+    }
+
+    @Test
+    @DisplayName("TC-HIS-24: blank lines are ignored and are not counted as skipped")
+    void blankLinesAreIgnored() throws IOException {
+        writeHistory(SysData.HISTORY_HEADER, "", ROW_1, "   ", ROW_2, "");
+
+        List<GameRecord> history = data.loadHistory(stub);
+
+
+        assertEquals(stub.recordsOf(ROW_1, ROW_2), history);
+        assertEquals(0, data.getSkippedHistoryRows());
+    }
+
+    @Test
+    @DisplayName("TC-HIS-25: a file without a header is read from its first row")
+    void fileWithoutHeaderIsReadFromTheFirstRow() throws IOException {
+        writeHistory(ROW_1, ROW_2);
+
+        List<GameRecord> history = data.loadHistory(stub);
+
+
+        assertEquals(stub.recordsOf(ROW_1, ROW_2), history);
+    }
+
+    @Test
+    @DisplayName("TC-HIS-26: a header saved by a spreadsheet (byte order mark, spaces) is recognised")
+    void headerWithByteOrderMarkIsRecognised() throws IOException {
+        writeHistory("\uFEFF" + SysData.HISTORY_HEADER.replace(",", ", "), ROW_1);
+
+        List<GameRecord> history = data.loadHistory(stub);
+
+
+        assertEquals(stub.recordsOf(ROW_1), history);
+        assertEquals(0, data.getSkippedHistoryRows());
+    }
+
+    @Test
+    @DisplayName("TC-HIS-27: the skipped count belongs to the last load only")
+    void skippedCountIsResetOnEveryLoad() throws IOException {
+        writeHistory(SysData.HISTORY_HEADER, "BAD row", ROW_1);
+        data.loadHistory(stub);
+        writeHistory(SysData.HISTORY_HEADER, ROW_1);
+
+        data.loadHistory(stub);
+
+        assertEquals(0, data.getSkippedHistoryRows());
+    }
+
+    @Test
+    @DisplayName("TC-HIS-28: an unreadable history file gives a clear message (NFR-REL-01)")
+    void unreadableFileGivesAClearMessage() throws IOException {
+        Files.createDirectories(data.historyFile());   // a folder cannot be read as a file
+
+        IllegalStateException error =
+                assertThrows(IllegalStateException.class, () -> data.loadHistory(stub));
+
+        assertTrue(error.getMessage().startsWith("The game history could not be read"),
+                "the user needs a clear message, got: " + error.getMessage());
+    }
+
+    @Test
+    @DisplayName("TC-HIS-29: a null parser is rejected")
+    void nullParserIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> data.loadHistory(null));
     }
 }
