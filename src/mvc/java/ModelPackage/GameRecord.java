@@ -52,6 +52,26 @@ public class GameRecord {
                 LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS), names, game.getElapsedSeconds());
     }
 
+    /** Returns the recorded difficulty. */
+    public Difficulty getDifficulty() {
+        return difficulty;
+    }
+
+    /** Returns the local time when the record was created. */
+    public LocalDateTime getTimestamp() {
+        return timestamp;
+    }
+
+    /** Returns the immutable list of player names in finishing order. */
+    public List<String> getRankedPlayerNames() {
+        return rankedPlayerNames;
+    }
+
+    /** Returns the final game duration in seconds. */
+    public long getDurationSeconds() {
+        return durationSeconds;
+    }
+
     /** Returns a single CSV line suitable for appending through SysData. */
     public String toCsvRow() {
         if (rankedPlayerNames == null) {
