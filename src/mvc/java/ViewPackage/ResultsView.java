@@ -8,7 +8,6 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -44,9 +43,17 @@ public final class ResultsView {
     /** Below this window height the results use a compact layout (FR-UI-11); the full page needs about 770 px. */
     private static final double COMPACT_HEIGHT = 800;
 
-    public ResultsView(Runnable onNewGame, Runnable onMainMenu) {
+    /**
+     * Creates the results screen and connects its navigation actions.
+     *
+     * @param onNewGame opens the game setup screen
+     * @param onMainMenu returns to the main menu
+     * @param onViewHistory opens the saved game history
+     */
+    public ResultsView(Runnable onNewGame, Runnable onMainMenu, Runnable onViewHistory) {
         Objects.requireNonNull(onNewGame);
         Objects.requireNonNull(onMainMenu);
+        Objects.requireNonNull(onViewHistory);
 
         title = new VBox(10,
                 Ui.label("FINAL RESULTS", "eyebrow"), heading, description);
@@ -61,9 +68,7 @@ public final class ResultsView {
 
         VBox rankingCard = Ui.card(Ui.label("Final ranking", "h2"), ranking);
 
-        Button historyButton = Ui.button("View History", "secondary", () -> { });
-        historyButton.setDisable(true);
-        historyButton.setTooltip(new Tooltip("Game history is coming soon."));
+        Button historyButton = Ui.button("View History", "secondary", onViewHistory);
         newGameButton = Ui.button("New Game", "primary", onNewGame);
         mainMenuButton = Ui.button("Main Menu", "secondary", onMainMenu);
 
