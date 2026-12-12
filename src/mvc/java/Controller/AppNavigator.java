@@ -295,7 +295,8 @@ public final class AppNavigator {
         } catch (IllegalStateException | IllegalArgumentException exception) {
             saveError = exception.getMessage();
         }
-        ResultsView results = new ResultsView(this::showGameSetup, this::showMainMenu);
+        ResultsView results = new ResultsView(
+                this::showGameSetup, this::showMainMenu, this::showGameHistory);
         results.showResults(game, game.getElapsedTime());
         show(results.getRoot());
         if (saveError != null) {

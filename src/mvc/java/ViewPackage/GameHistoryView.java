@@ -26,6 +26,12 @@ public final class GameHistoryView {
 
     private final VBox root;
 
+    /**
+     * Creates a history screen for the completed game records supplied by the navigator.
+     *
+     * @param records saved game records to display, or an empty list when there is no history
+     * @param onBack action invoked when the user selects Back to Menu
+     */
     public GameHistoryView(List<GameRecord> records, Runnable onBack) {
         TableView<GameRecord> table = new TableView<>();
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
