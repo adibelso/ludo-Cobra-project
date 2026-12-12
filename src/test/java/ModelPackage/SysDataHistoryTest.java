@@ -423,4 +423,93 @@ class SysDataHistoryTest {
     void nullParserIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> data.loadHistory(null));
     }
+
+    // ----- white-box test case of Exercise 6 -----
+
+    /**
+     * WB-DARIA-01 (iteration3_tests_COBRA): one input that takes every branch of the reading loop
+     * of {@code loadHistory}. Path: header skipped, valid row added, blank line skipped, parser
+     * exception counted, null result counted, loop ends. Branch coverage of the loop: 8 of 8.
+     */
+    @Test
+    @DisplayName("TC-HIS-30: WB-DARIA-01 path: header, valid row, blank line, BAD row and NULL row in one file")
+    void whiteBoxPathCoversEveryBranchOfTheLoop() throws IOException {
+        writeHistory(SysData.HISTORY_HEADER, ROW_1, "", "BAD row", "NULL row");
+
+        List<GameRecord> history = data.loadHistory(stub);
+
+        assertEquals(stub.recordsOf(ROW_1), history, "only the valid row becomes a record");
+        assertEquals(2, data.getSkippedHistoryRows(), "the BAD row and the NULL row are skipped");
+    }
+
+    // ----- defects found in Alina's integration review, 12.12 (NFR-REL-02) -----
+
+    /** A row whose bytes are not valid UTF-8, e.g. after the file was edited in another program. */
+    private static final byte[] BROKEN_UTF8_ROW =
+            {'G', '9', ',', 'E', 'A', 'S', 'Y', ',', (byte) 0xC3, (byte) 0x28, ',', (byte) 0xFF};
+
+    private void writeHistoryWithBrokenRow() throws IOException {
+        byte[] start = (SysData.HISTORY_HEADER + "\n" + ROW_1 + "\n").getBytes(StandardCharsets.UTF_8);
+        byte[] end = ("\n" + ROW_2 + "\n").getBytes(StandardCharsets.UTF_8);
+        byte[] all = new byte[start.length + BROKEN_UTF8_ROW.length + end.length];
+        System.arraycopy(start, 0, all, 0, start.length);
+        System.arraycopy(BROKEN_UTF8_ROW, 0, all, start.length, BROKEN_UTF8_ROW.length);
+        System.arraycopy(end, 0, all, start.length + BROKEN_UTF8_ROW.length, end.length);
+        Files.write(data.historyFile(), all);
+    }
+
+    @Test
+    @DisplayName("TC-HIS-31: a row that is not valid UTF-8 is skipped; the valid games are still read")
+    void rowWithBrokenEncodingIsSkipped() throws IOException {
+        writeHistoryWithBrokenRow();
+
+        List<GameRecord> history = data.loadHistory(stub);
+
+        assertEquals(stub.recordsOf(ROW_1, ROW_2), history, "one damaged row must not hide the others");
+        assertEquals(1, data.getSkippedHistoryRows(), "the damaged row is counted as skipped");
+    }
+
+    @Test
+    @DisplayName("TC-HIS-32: a new game is saved after a row that is not valid UTF-8; that row is kept as it was")
+    void saveWorksAfterARowWithBrokenEncoding() throws IOException {
+        writeHistoryWithBrokenRow();
+        byte[] before = Files.readAllBytes(data.historyFile());
+
+        data.appendHistoryRow(ROW_1);
+
+        byte[] after = Files.readAllBytes(data.historyFile());
+        byte[] added = (ROW_1 + "\n").getBytes(StandardCharsets.UTF_8);
+        assertEquals(before.length + added.length, after.length, "only the new row is added");
+        for (int i = 0; i < before.length; i++) {
+            assertEquals(before[i], after[i], "byte " + i + " of the earlier history must not change");
+        }
+        assertEquals(3, data.loadHistory(stub).size(), "the 3 valid games are read back");
+        assertEquals(1, data.getSkippedHistoryRows(), "the damaged row is still skipped, not lost");
+    }
+
+    @Test
+    @DisplayName("TC-HIS-33: the skipped count is reset when the history file no longer exists")
+    void skippedCountIsResetWhenTheFileIsGone() throws IOException {
+        writeHistory(SysData.HISTORY_HEADER, "BAD row", ROW_1);
+        data.loadHistory(stub);
+        assertEquals(1, data.getSkippedHistoryRows(), "precondition: one row skipped");
+        Files.delete(data.historyFile());
+
+        assertEquals(List.of(), data.loadHistory(stub));
+
+        assertEquals(0, data.getSkippedHistoryRows(), "no file means no skipped rows");
+    }
+
+    @Test
+    @DisplayName("TC-HIS-34: the skipped count is reset when the history file cannot be read")
+    void skippedCountIsResetWhenTheFileCannotBeRead() throws IOException {
+        writeHistory(SysData.HISTORY_HEADER, "BAD row", ROW_1);
+        data.loadHistory(stub);
+        Files.delete(data.historyFile());
+        Files.createDirectories(data.historyFile());   // a folder cannot be read as a file
+
+        assertThrows(IllegalStateException.class, () -> data.loadHistory(stub));
+
+        assertEquals(0, data.getSkippedHistoryRows(), "an old count must not be shown with the error");
+    }
 }
