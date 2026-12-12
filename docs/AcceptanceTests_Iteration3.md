@@ -47,7 +47,7 @@ The process follows the stages of acceptance testing (Lecture 7):
 |---|---|---|---|---|
 | 1 | `SysDataHistoryTest` (29 tests) | Daria | FR-SI-02, FR-HIS-01–04, NFR-REL-01–03, NFR-PERF-04 | On `main` (PR #33, #34) |
 | 1 | `GameRecordTest` (18 tests) | Alina | FR-HIS-01, DC-06 | On `main` (PR #35) |
-| 1 | `GameEndHistoryTest` (13 tests) | Daria | FR-END-03, FR-HIS-01/02 | In review |
+| 1 | `GameEndHistoryTest` (13 tests) | Daria | FR-END-03, FR-HIS-01/02 | Merged (PR #36, 11.12) — 13/13 pass on main 12.12 |
 | 2 | `AdminCredentialTest` (14), `SysDataAdminTest` (7) | Roni | FR-ADM-01–04, NFR-SEC-02 | On `main` |
 | 3 | `SysDataQuestionManagementTest` (15 tests) | Adi | FR-QM-02–04 | On `main` |
 | 6 | All Iteration 1–2 test classes | all | all | On `main` |
