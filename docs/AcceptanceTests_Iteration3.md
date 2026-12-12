@@ -64,7 +64,7 @@ Run on two computers: one Windows 10/11 and one macOS 13+ (DC-07, NFR-POR-01).
 |---|---|---|---|---|---|---|---|
 | AT-1.1 | First completed game creates the history file | No `~/.cobra-ludo/history.csv` | Play an Easy game to the end | 2 players: Noa, Itay | Results appear; `history.csv` exists with the header row and one record | Easy game, 2 players (Noa, Itay) played to the end: the results screen appeared; `history.csv` was created with the header and 1 record | Pass |
 | AT-1.2 | Record follows the course template | AT-1.1 done | Open `history.csv` in a text editor | – | Columns: gameID, difficulty, timestamp, 1st–4th place names, game_duration (HH:MM:SS); 3rd and 4th place empty | Record `…,EASY,2026-12-12 16:24:20,Itay,Noa,,,00:00:09`: 8 columns in the template order; 3rd and 4th place empty; duration HH:MM:SS | Pass |
-| AT-1.3 | A new game keeps the old records | AT-1.1 done | Play a Medium game with 4 players to the end | Noa, Itay, Maya, Dan | `history.csv` has 2 records; the first is unchanged | Run 1 on Easy with 4 players (Liam, Maya, Noa, Itay): a 2nd record with all four places; the 1st record unchanged. Medium with 4 players: Run 2 | Pass |
+| AT-1.3 | A new game keeps the old records | AT-1.1 done | Play a Medium game with 4 players to the end | Noa, Itay, Maya, Dan | `history.csv` has 2 records; the first is unchanged | Run 1b: Medium, 4 players (Noa, Itay, Maya, Dan) played to the end with 22 questions and 3 surprises: a 2nd record `…,MEDIUM,…,Itay,Maya,Dan,Noa,00:00:32`; the 1st record unchanged | Pass |
 | AT-1.4 | Game History screen shows all games | AT-1.3 done | Main Menu → Game History | – | Table shows both games: places, difficulty, timestamp, duration | The table shows both games with date and time, difficulty, places and duration | Pass |
 | AT-1.5 | A game left before the end is not saved | AT-1.3 done | Start a game → Back to Menu → Leave game | – | `history.csv` still has 2 records | "The game is not finished. If you leave now, it will not be saved to history." → Leave game → Main Menu; `history.csv` still has 2 records | Pass |
 | AT-1.6 | Exit during a game does not save it | AT-1.3 done | Start a game → Exit → Exit | – | `history.csv` still has 2 records | "The current game is not finished and will not be saved to history. Exit COBRA Ludo?" → Exit: the app closed; `history.csv` still has 2 records | Pass |
@@ -96,9 +96,9 @@ Run on two computers: one Windows 10/11 and one macOS 13+ (DC-07, NFR-POR-01).
 | AT-3.4 | Empty text is rejected | AT-3.1 | Add with empty text | text = "" | Rejected with an explanation | Empty text → "Question text is empty"; nothing saved | Pass |
 | AT-3.5 | Duplicate answers are rejected | AT-3.1 | Add with two equal answers | answers A, A, B, C | Rejected with an explanation | Answers A, A, B, C → "Answer 2 repeats another answer"; nothing saved | Pass |
 | AT-3.6 | Edit a question | AT-3.1 | Select a question → Edit → change the text → Save | new text | Success message; the table shows the new text | Question 901: text changed → "Question updated."; the table shows the new text; the ID cannot be changed | Pass |
-| AT-3.7 | Edit cannot leave a level empty | Only one question left in a level (test bank) | Change that question's level | Easy → Hard | Rejected with an explanation | Covered by JUnit QM08 (moving the only Hard question to Easy is rejected with "At least one question must remain at the HARD level."); manual check in Run 2 | Pass (JUnit) |
+| AT-3.7 | Edit cannot leave a level empty | Only one question left in a level (test bank) | Change that question's level | Easy → Hard | Rejected with an explanation | Run 1b: test bank with one Hard question (ID 40): Edit → level Easy → Save → "At least one question must remain at the HARD level."; nothing saved | Pass |
 | AT-3.8 | Delete after confirmation | Bank has more than 30 questions | Select → Delete → Cancel, then Delete → Confirm | – | Cancel keeps it; Confirm removes it | "Delete question 902?" → Cancel keeps it; Delete removes it ("Question deleted.") | Pass |
-| AT-3.9 | Delete below 30 is rejected | Bank has exactly 30 questions (boundary) | Delete any question | – | Rejected: at least 30 questions must remain | Covered by JUnit QM10 (deleting at 30 questions: "At least 30 questions must remain."); manual check in Run 2 | Pass (JUnit) |
+| AT-3.9 | Delete below 30 is rejected | Bank has exactly 30 questions (boundary) | Delete any question | – | Rejected: at least 30 questions must remain | Run 1b: test bank of exactly 30 questions: Delete → confirm → "At least 30 questions must remain."; still 30 questions | Pass |
 | AT-3.10 | Changes are kept between runs | AT-3.2 done | Close the app, start it again, log in | – | The added question is still there | After a restart question 901 is still in the bank with its edited text | Pass |
 | AT-3.11 | Changes apply from the next game only | AT-3.2 done | Start a game: try to open Question Management during the game; then finish or leave it and start a new game | – | The wizard cannot be opened from a running game, so the running game is not affected; the new game is created with the updated bank | The game screen has no way to open Admin Login; a running game keeps the deck it started with (JUnit QM14); a new game uses the updated bank | Pass |
 
@@ -121,36 +121,37 @@ Run on two computers: one Windows 10/11 and one macOS 13+ (DC-07, NFR-POR-01).
 |---|---|---|---|---|---|---|---|
 | AT-5.1 | Class diagram matches the code | All PRs merged | Compare `docs/ClassDiagram_COBRA.png` with `ModelPackage` | new classes and methods of Iteration 3 | Every new class and public method appears in the diagram | The diagram has every new class (GameRecord, AdminCredential, GameHistoryView, AdminLoginView, QuestionManagementView) and every new public method (history, admin and question-management methods of SysData, finishGame, fromGame, toCsvRow, fromCsvRow) | Pass |
 | AT-5.2 | All data goes through SysData | – | Search the View and Controller code for file access | `Files.`, `FileReader`, `FileWriter` | Only SysData reads or writes data files | No `Files.`, `FileReader`, `FileWriter` or file streams in ViewPackage or Controller; only SysData reads and writes data files | Pass |
-| AT-5.3 | New public classes have Javadoc | – | Open each new class of Iteration 3 | – | Class Javadoc says its responsibility; non-trivial methods have parameters and return values described | All new classes have class Javadoc. The constructor of `GameHistoryView` (2 parameters) has no Javadoc | Fail — minor, Alina |
+| AT-5.3 | New public classes have Javadoc | – | Open each new class of Iteration 3 | – | Class Javadoc says its responsibility; non-trivial methods have parameters and return values described | Run 1b retest: the `GameHistoryView` constructor now has Javadoc with both parameters (PR #45); all new classes and public methods are documented | Pass |
 
 ### US 6 — Regression (all)
 
 | ID | Description | Preconditions | Steps | Test data | Expected | Actual | Result |
 |---|---|---|---|---|---|---|---|
 | AT-6.1 | Complete Easy game | Fresh start | Play to the end | 2 players | Results shown and saved | Easy, 2 players, played to the end: results shown and saved | Pass |
-| AT-6.2 | Complete Medium game with questions and surprises | Fresh start | Play to the end | 3 players | Questions and surprises work; results shown and saved | | |
-| AT-6.3 | Complete Hard game | Fresh start | Play to the end | 4 players | Results shown and saved | | |
-| AT-6.4 | Iteration 1 checklist | – | Run `docs/AcceptanceTests_Iteration1.md` | – | All tests pass | The Iteration 1 acceptance tests US2–US6 (31 JUnit tests) pass; manual checklist in Run 2 | Pass (JUnit) |
-| AT-6.5 | Iteration 2 scenarios | – | Run the 31 scenarios of the Iteration 2 system report | – | All scenarios behave as described | The 31 Iteration 2 scenarios are covered by their JUnit classes (all pass); manual play of Medium and Hard in Run 2 | Pass (JUnit) |
+| AT-6.2 | Complete Medium game with questions and surprises | Fresh start | Play to the end | 3 players | Questions and surprises work; results shown and saved | Run 1b: Medium, 3 players, played to the end: 17 questions (8 correct, 9 wrong), surprises "extra roll" and "lose the next turn"; results shown; record `…,MEDIUM,…,Noa,Maya,Itay,,00:00:15` | Pass |
+| AT-6.3 | Complete Hard game | Fresh start | Play to the end | 4 players | Results shown and saved | Run 1b: Hard, 4 players: 15 questions (6 correct, 9 wrong), surprises "extra roll", "straight home", "return to castle"; results shown; record `…,HARD,…,Maya,Noa,Dan,Itay,00:00:18`. Also Hard with 2 players: saved with 3rd and 4th place empty | Pass |
+| AT-6.4 | Iteration 1 checklist | – | Run `docs/AcceptanceTests_Iteration1.md` | – | All tests pass | The Iteration 1 acceptance tests US2–US6 (31 JUnit tests) pass; complete Easy games with 2 and 4 players played on the screens (AT-1.1, AT-1.3 in Run 1) | Pass |
+| AT-6.5 | Iteration 2 scenarios | – | Run the 31 scenarios of the Iteration 2 system report | – | All scenarios behave as described | All 31 Iteration 2 scenarios have passing JUnit classes; on the screens, Medium and Hard games showed the S/N/M dice, questions with correct and wrong answers, all six surprise effects across the games (including the opponent setback window) | Pass |
 
 ## 5. Run log
 
 | Date | Tester | Computer (OS, Java) | Commit | Tests run | Passed | Failed | Issues opened |
 |---|---|---|---|---|---|---|---|
 | 12.12.2026 | Daria Glikman (Run 1) | Linux, Java 21, JavaFX 17 — the real screens driven by a test script (no jar yet) | `364c677` + the save-message fix | 39 of 45 (+ 312 JUnit) | 38 | 1 (AT-5.3, minor) | AT-5.3: Javadoc of the `GameHistoryView` constructor (Alina) |
+| 12.12.2026 | Daria Glikman (Run 1b) | Linux, Java 21, JavaFX 17 — the real screens driven by a test script | `67bea9d` (after PRs #43–#45) | 8 + retests D-2, D-3, D-4 (+ 312 JUnit) | 8 | 0 | – |
 | | Daria Glikman (Run 2) | macOS 13+, Java 17+, `ludo-cobra-iteration3.jar` | | | | | |
 | | Daria Glikman (Run 2) | Windows 10/11, Java 17+, `ludo-cobra-iteration3.jar` | | | | | |
 
-**Left for Run 2 (final jar, 17–18.12, on Windows and macOS):** AT-4.1–4.4 (double click and the times), AT-6.2 and AT-6.3 (complete Medium and Hard games), the Medium game of AT-1.3, and a manual check of AT-3.7, AT-3.9, AT-6.4 and AT-6.5.
+**Left for Run 2 (the final jar, on Windows and macOS):** AT-4.1–4.4 — double-click start and the three times (start ≤ 5 s, Hard board ≤ 5 s, screen update ≤ 1 s). All other 41 tests have passed on the current code.
 
 **Defects and open items found in Run 1 (to fix before the sign-off):**
 
 | # | Item | Owner | Status |
 |---|---|---|---|
-| D-1 | The jar is still built as `ludo-cobra-iteration2.jar` (`pom.xml`, `finalName`); it must be `ludo-cobra-iteration3.jar` (DC-07) | Adi | Open |
-| D-2 | The question bank has 38 questions; Daria's 2 questions (`docs/Iteration3_Daria_Questions.md`) are not in it yet (OR-02: 40) | Roni | Open |
-| D-3 | Results screen: **View History** is disabled with the tooltip "Game history is coming soon." Connect it to Game History or remove it | Alina | Open |
-| D-4 | AT-5.3: the `GameHistoryView` constructor has no Javadoc | Alina | Open |
+| D-1 | The jar is still built as `ludo-cobra-iteration2.jar` (`pom.xml`, `finalName`); it must be `ludo-cobra-iteration3.jar` (DC-07) | Adi | Open — with the final jar |
+| D-2 | The question bank has 38 questions; Daria's 2 questions (`docs/Iteration3_Daria_Questions.md`) are not in it yet (OR-02: 40) | Roni | Fixed — PR #44 (bank 40/40); retest Run 1b: 40 questions, Easy 12, Medium 15, Hard 13 |
+| D-3 | Results screen: **View History** is disabled with the tooltip "Game history is coming soon." Connect it to Game History or remove it | Alina | Fixed — PR #45; retest Run 1b: View History opens Game History |
+| D-4 | AT-5.3: the `GameHistoryView` constructor has no Javadoc | Alina | Fixed — PR #45; retest Run 1b: AT-5.3 Pass |
 | D-5 | The save-failure message repeated "could not be saved to history" twice | Daria | Fixed 12.12 |
 
 ## 6. Milestone sign-off
