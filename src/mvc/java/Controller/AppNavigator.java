@@ -299,8 +299,8 @@ public final class AppNavigator {
         results.showResults(game, game.getElapsedTime());
         show(results.getRoot());
         if (saveError != null) {
-            Dialogs.notice(stage, "Game not saved",
-                    "The results are shown, but the game could not be saved to history. " + saveError);
+            // saveError already says "The game could not be saved to history: <reason>".
+            Dialogs.notice(stage, "Game not saved", saveError + "\nThe results are still shown.");
         }
     }
 
