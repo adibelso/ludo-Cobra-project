@@ -3,8 +3,11 @@ package ModelPackage;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -253,7 +256,8 @@ public class SysData {
      * without the real {@code GameRecord} (Practice 5: stubs).
      *
      * <p>Rules: the first line is skipped if it is the header; blank lines are ignored; a row whose
-     * parser throws an exception or returns null is skipped (NFR-REL-02).</p>
+     * parser throws an exception or returns null, or whose bytes are not valid UTF-8, is skipped
+     * and counted (NFR-REL-02).</p>
      *
      * @param parser turns one CSV row into a record
      * @return the records of the valid rows, in file order
@@ -264,18 +268,18 @@ public class SysData {
         if (parser == null) {
             throw new IllegalArgumentException("parser must not be null");
         }
+        skippedHistoryRows = 0;   // the count belongs to this load only, also when there is no file
         Path file = historyFile();
         if (!Files.exists(file)) {
             return List.of();
         }
         List<String> lines;
         try {
-            lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            lines = readHistoryLines(file);
         } catch (IOException e) {
             throw new IllegalStateException("The game history could not be read: " + e.getMessage(), e);
         }
         List<GameRecord> records = new ArrayList<>();
-        skippedHistoryRows = 0;
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i);
             if (line.isBlank() || (i == 0 && isHistoryHeader(line))) {
@@ -305,6 +309,36 @@ public class SysData {
     }
 
     /** True if the line is the header row; a UTF-8 byte order mark and spaces are ignored. */
+    /**
+     * NFR-REL-02: reads the history file line by line. A line whose bytes are not valid UTF-8 (for
+     * example after the file was saved by another program) is counted as skipped, so one damaged
+     * line cannot make the whole history unreadable.
+     */
+    private List<String> readHistoryLines(Path file) throws IOException {
+        byte[] bytes = Files.readAllBytes(file);
+        List<String> lines = new ArrayList<>();
+        int start = 0;
+        for (int end = 0; end <= bytes.length; end++) {
+            if (end < bytes.length && bytes[end] != '\n') {
+                continue;
+            }
+            int length = end - start;
+            if (length > 0 && bytes[start + length - 1] == '\r') {
+                length--;                         // a line saved on Windows ends with \r\n
+            }
+            if (end < bytes.length || length > 0) {
+                try {
+                    lines.add(StandardCharsets.UTF_8.newDecoder()
+                            .decode(ByteBuffer.wrap(bytes, start, length)).toString());
+                } catch (CharacterCodingException malformedLine) {
+                    skippedHistoryRows++;
+                }
+            }
+            start = end + 1;
+        }
+        return lines;
+    }
+
     private static boolean isHistoryHeader(String line) {
         String text = line.startsWith("\uFEFF") ? line.substring(1) : line;
         return text.replace(" ", "").equalsIgnoreCase(HISTORY_HEADER);
@@ -346,15 +380,22 @@ public class SysData {
         Path file = historyFile();
         try {
             Files.createDirectories(dataDirectory);
-            String content = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : "";
-            if (content.isBlank()) {
-                content = HISTORY_HEADER + "\n";      // FR-HIS-04: missing or empty file
-            } else if (!content.endsWith("\n")) {
-                content += "\n";
+            // The earlier history is copied byte for byte, so a damaged row cannot stop the save
+            // and is never changed (NFR-REL-02, NFR-REL-03).
+            byte[] existing = Files.exists(file) ? Files.readAllBytes(file) : new byte[0];
+            ByteArrayOutputStream content = new ByteArrayOutputStream();
+            if (isBlank(existing)) {
+                content.writeBytes((HISTORY_HEADER + "\n").getBytes(StandardCharsets.UTF_8)); // FR-HIS-04
+            } else {
+                content.writeBytes(existing);
+                if (existing[existing.length - 1] != '\n') {
+                    content.write('\n');
+                }
             }
+            content.writeBytes((row + "\n").getBytes(StandardCharsets.UTF_8));
             Path temporary = Files.createTempFile(dataDirectory, "history-", ".tmp");
             try {
-                Files.writeString(temporary, content + row + "\n", StandardCharsets.UTF_8);
+                Files.write(temporary, content.toByteArray());
                 Files.move(temporary, file,
                         StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException failure) {
@@ -369,6 +410,16 @@ public class SysData {
             throw new IllegalStateException(
                     "The game could not be saved to history: " + e.getMessage(), e);
         }
+    }
+
+    /** True if the bytes are empty or only spaces, tabs and line breaks. */
+    private static boolean isBlank(byte[] bytes) {
+        for (byte b : bytes) {
+            if (b != ' ' && b != '\t' && b != '\r' && b != '\n') {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The history file in the data folder ({@code ~/.cobra-ludo/history.csv}). */
