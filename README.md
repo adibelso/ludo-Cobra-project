@@ -152,8 +152,10 @@ Run only the question-management test class with
 - [Iteration 2 Work Plan](WORK_PLAN_ITERATION2.md)
 - [Iteration 3 Work Plan](WORK_PLAN_ITERATION3.md)
 - [User guide](docs/UserGuide.md)
-- [Scrum Report](docs/iteration2_scrumReport_COBRA.xlsx)
+- [Administrator guide](docs/AdminGuide.md)
+- [Scrum Report](docs/iteration3_scrumReport_COBRA.xlsx)
 - [Iteration 1 Acceptance Tests](docs/AcceptanceTests_Iteration1.md)
+- [Iteration 3 Acceptance Tests](docs/AcceptanceTests_Iteration3.md)
 
 ## Git Workflow
 

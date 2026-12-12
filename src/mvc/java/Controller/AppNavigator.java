@@ -75,14 +75,23 @@ public final class AppNavigator {
 
     /** FR-UI-07 / FR-HIS-03: loads the completed games and opens the history table. */
     public void showGameHistory() {
+        SysData data = SysData.getInstance();
         List<GameRecord> records;
         try {
-            records = SysData.getInstance().loadHistory();
-        } catch (IllegalStateException | UnsupportedOperationException exception) {
-            Dialogs.notice(stage, "Game History", "Saved games could not be loaded.");
+            records = data.loadHistory();
+        } catch (IllegalStateException exception) {
+            // NFR-REL-01: the reason is shown and the application keeps running.
+            Dialogs.notice(stage, "Game History", "Saved games could not be loaded. " + exception.getMessage());
             return;
         }
         show(new GameHistoryView(records, this::showMainMenu).getRoot());
+        // NFR-REL-02 / FR-UI-13: damaged rows are skipped, and the user is told about them.
+        int skipped = data.getSkippedHistoryRows();
+        if (skipped > 0) {
+            Dialogs.notice(stage, "Game History", skipped == 1
+                    ? "1 saved game could not be read and is not shown."
+                    : skipped + " saved games could not be read and are not shown.");
+        }
     }
 
     /** FR-NAV-02: Question Management always opens the Administrator Login, never the wizard. */

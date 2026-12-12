@@ -24,7 +24,7 @@ Open **Game Rules** for the full difficulty table and movement rules. To stop an
 
 ## Manage questions
 
-This screen requires the administrator password. Use **Admin Login** on the Main Menu to log in.
+This screen requires the administrator password. Use **Admin Login** on the Main Menu to log in. The [administrator guide](AdminGuide.md) has the password, all validation rules and where the data is stored.
 
 - The table shows IDs, difficulty, text, all four answers and the number of the correct answer.
 - Use **Add** to enter a unique positive ID, the question, its difficulty and four distinct answers. Choose the correct answer by number and select **Save**.
