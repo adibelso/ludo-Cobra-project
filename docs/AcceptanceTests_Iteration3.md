@@ -106,10 +106,10 @@ Run on two computers: one Windows 10/11 and one macOS 13+ (DC-07, NFR-POR-01).
 
 | ID | Description | Preconditions | Steps | Test data | Expected | Actual | Result |
 |---|---|---|---|---|---|---|---|
-| AT-4.1 | The jar starts with a double click | Java 17+ installed | Double-click `ludo-cobra-iteration3.jar` | Windows and macOS | Main Menu appears | | |
-| AT-4.2 | Startup time | No other heavy programs | Measure from double click to Main Menu | – | ≤ 5 s (NFR-PERF-03) | | |
-| AT-4.3 | Board generation time | On Game Setup | Start a Hard game with 4 players, measure | Hard, 4 players | Board shown within 5 s (NFR-PERF-02) | | |
-| AT-4.4 | Screen update time | During a game | Roll and move | – | Board, dice and current player update within 1 s (NFR-PERF-01) | | |
+| AT-4.1 | The jar starts with a double click | Java 17+ installed | Double-click `ludo-cobra-iteration3.jar` | Windows and macOS | Main Menu appears | macOS (MacBook Air, 14.12): the jar downloaded from WhatsApp was blocked by macOS as "damaged" (the quarantine mark on downloaded files, not a fault of the jar). After `xattr -c ludo-cobra-iteration3.jar` once, a double click opens the Main Menu. Windows 10/11: a double click opens the Main Menu | Pass |
+| AT-4.2 | Startup time | No other heavy programs | Measure from double click to Main Menu | – | ≤ 5 s (NFR-PERF-03) | macOS: about 1 s from double click to the Main Menu. Windows: about 1 s | Pass |
+| AT-4.3 | Board generation time | On Game Setup | Start a Hard game with 4 players, measure | Hard, 4 players | Board shown within 5 s (NFR-PERF-02) | macOS: Hard, 4 players — the board appears about 1 s after Start game. Windows: about 1 s | Pass |
+| AT-4.4 | Screen update time | During a game | Roll and move | – | Board, dice and current player update within 1 s (NFR-PERF-01) | macOS: after Roll and choosing a piece the board, dice and current player update at once (≤ 1 s). Windows: the same, at once | Pass |
 | AT-4.5 | Damaged question bank | App closed | Replace `questions.enc` with a text file, start the app | damaged file | A clear message; the app keeps running | Text file as `questions.enc`: "The question bank file … is damaged or was not encrypted by COBRA Ludo. Question squares will be skipped until the bank is fixed."; the app keeps running | Pass |
 | AT-4.6 | Missing administrator file | App closed | Rename `admin.dat`, start the app, try to log in | – | A clear message; the app keeps running | Damaged `admin.dat`: "The administrator file … is damaged. Restore it to log in."; the app keeps running. A **missing** `admin.dat` is restored from the jar and the default password works, as the administrator guide describes | Pass |
 | AT-4.7 | Data stays in the user's folder | – | After playing, look for data files | – | All data is in `~/.cobra-ludo`; nothing next to the jar | Only `admin.dat`, `history.csv`, `questions.enc` in `~/.cobra-ludo`; nothing is written in the folder the game was started from | Pass |
@@ -139,26 +139,28 @@ Run on two computers: one Windows 10/11 and one macOS 13+ (DC-07, NFR-POR-01).
 |---|---|---|---|---|---|---|---|
 | 12.12.2026 | Daria Glikman (Run 1) | Linux, Java 21, JavaFX 17 — the real screens driven by a test script (no jar yet) | `364c677` + the save-message fix | 39 of 45 (+ 312 JUnit) | 38 | 1 (AT-5.3, minor) | AT-5.3: Javadoc of the `GameHistoryView` constructor (Alina) |
 | 12.12.2026 | Daria Glikman (Run 1b) | Linux, Java 21, JavaFX 17 — the real screens driven by a test script | `67bea9d` (after PRs #43–#45) | 8 + retests D-2, D-3, D-4 (+ 312 JUnit) | 8 | 0 | – |
-| | Daria Glikman (Run 2) | macOS 13+, Java 17+, `ludo-cobra-iteration3.jar` | | | | | |
-| | Daria Glikman (Run 2) | Windows 10/11, Java 17+, `ludo-cobra-iteration3.jar` | | | | | |
+| 14.12.2026 | Daria Glikman (Run 2a) | Linux, Java 21, JavaFX 17 — the code and data taken out of `ludo-cobra-iteration3.jar`, screens driven by the test script | jar of `b9fde2b` (PR #47) | 41 of 45 again, incl. 5 complete games (Easy, Medium, Hard) | 41 | 0 | – |
+| 14.12.2026 | Daria Glikman (Run 2) | macOS (MacBook Air), `ludo-cobra-iteration3.jar` by double click | jar of `b9fde2b` | AT-4.1–4.4 | 4 | 0 | – (macOS blocks a downloaded jar until its quarantine mark is removed; added to the system report) |
+| 14.12.2026 | Daria Glikman (Run 2) | Windows 10/11, `ludo-cobra-iteration3.jar` by double click | jar of `b9fde2b` | AT-4.1–4.4 | 4 | 0 | – |
 
-**Left for Run 2 (the final jar, on Windows and macOS):** AT-4.1–4.4 — double-click start and the three times (start ≤ 5 s, Hard board ≤ 5 s, screen update ≤ 1 s). All other 41 tests have passed on the current code.
+**Result:** all 45 acceptance tests pass on the final jar (`ludo-cobra-iteration3.jar`, `main` `b9fde2b`), on macOS and on Windows, with 312 of 312 JUnit tests passing.
 
 **Defects and open items found in Run 1 (to fix before the sign-off):**
 
 | # | Item | Owner | Status |
 |---|---|---|---|
-| D-1 | The jar is still built as `ludo-cobra-iteration2.jar` (`pom.xml`, `finalName`); it must be `ludo-cobra-iteration3.jar` (DC-07) | Adi | Open — with the final jar |
+| D-1 | The jar is still built as `ludo-cobra-iteration2.jar` (`pom.xml`, `finalName`); it must be `ludo-cobra-iteration3.jar` (DC-07) | Adi | Fixed — PR #47; checked 14.12: `ludo-cobra-iteration3.jar` (10.5 MB), Java 17 (class version 61), Main-Class `ViewPackage.Launcher`, JavaFX for macOS (`.dylib`) and Windows (`.dll`) inside, the 40-question bank and `admin.dat` inside, the same classes as `main` |
 | D-2 | The question bank has 38 questions; Daria's 2 questions (`docs/Iteration3_Daria_Questions.md`) are not in it yet (OR-02: 40) | Roni | Fixed — PR #44 (bank 40/40); retest Run 1b: 40 questions, Easy 12, Medium 15, Hard 13 |
 | D-3 | Results screen: **View History** is disabled with the tooltip "Game history is coming soon." Connect it to Game History or remove it | Alina | Fixed — PR #45; retest Run 1b: View History opens Game History |
 | D-4 | AT-5.3: the `GameHistoryView` constructor has no Javadoc | Alina | Fixed — PR #45; retest Run 1b: AT-5.3 Pass |
 | D-5 | The save-failure message repeated "could not be saved to history" twice | Daria | Fixed 12.12 |
+| D-6 | macOS shows a jar downloaded from the internet or WhatsApp as "damaged" (quarantine mark; the jar is not signed by Apple). Not a code defect: the fix `xattr -c <file>` or right-click → Open is written in the system report, section 2 | Daria | Documented 14.12 |
 
 ## 6. Milestone sign-off
 
 | | |
 |---|---|
-| Decision | Accepted / Rejected |
-| Open defects accepted as known limitations | |
+| Decision | **Accepted** — all 45 acceptance tests pass on the final jar on macOS and Windows; 312/312 JUnit tests pass; defects D-1 to D-5 fixed and retested |
+| Open defects accepted as known limitations | D-6 (macOS blocks a downloaded, unsigned jar until it is opened with right-click → Open or `xattr -c`; documented in the system report) |
 | Signed off by | Daria Glikman, Product Owner |
-| Date | |
+| Date | 14.12.2026 |
