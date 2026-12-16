@@ -307,7 +307,7 @@ public class GameManager {
     boolean resolveAnswer(Game game, int answerIndex) {
         Question question = pendingQuestion;
         Piece piece = pendingPiece;
-        Player player = game.getCurrentPlayer();
+        Player owner = game.getOwner(piece);
         boolean correct = question.isCorrect(answerOrder.get(answerIndex));
         int steps = rules.getQuestionSteps(question.getLevel());
 
@@ -317,8 +317,8 @@ public class GameManager {
         answerOrder = List.of();
 
         String squares = steps == 1 ? " square" : " squares";
-        boolean moved = game.getBoard().moveSpecial(game, piece, player.getColor(), correct ? steps : -steps);
-        String pieceName = player.getName() + "'s piece " + pieceNumber(player, piece);
+        boolean moved = game.getBoard().moveSpecial(game, piece, owner.getColor(), correct ? steps : -steps);
+        String pieceName = owner.getName() + "'s piece " + pieceNumber(owner, piece);
         if (correct) {
             notices.add("Correct! " + pieceName + (moved ? " moves forward " + steps + squares + "."
                     : " cannot move forward and stays."));

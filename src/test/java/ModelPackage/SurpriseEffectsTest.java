@@ -1,6 +1,8 @@
 package ModelPackage;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -194,22 +196,50 @@ class SurpriseEffectsTest {
 
     @Test
     void opponentSetbackActivatesAQuestionOnTheTargetsRoute() {
-        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2, 0);
+        Setup s = setupSetbackQuestion();
         Piece target = s.green.getPieces().get(0);
-        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+        s.rollAndMove();
+        s.manager.chooseSurpriseTarget(target);
+
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+        assertEquals(Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
+        assertSame(s.red, s.game.getCurrentPlayer());
+        assertTrue(s.manager.getSurpriseTargets().isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void setbackAnswerMovesAndCapturesOnTheGreenRoute(boolean correct) {
+        Setup s = setupSetbackQuestion();
+        Piece target = s.green.getPieces().get(0);
+        Piece victim = s.red.getPieces().get(1);
+        int destination = correct ? 35 : 33;
+        s.makeRegular(destination);
+        victim.moveTo(destination);
+
+        s.rollAndMove();
+        s.manager.chooseSurpriseTarget(target);
+        s.manager.pollNotices();
+        int answer = s.manager.getDisplayedAnswers().indexOf(correct ? "2" : "1");
+        assertEquals(correct, s.manager.answerQuestion(answer));
+
+        assertTrue(victim.isInCastle(), "Green must capture the red piece on the answer destination");
+        assertSame(s.board.getSquareAt(PlayerColor.RED, destination),
+                target.getCurrentSquare(s.board, PlayerColor.GREEN));
+        assertEquals(SURPRISE, s.piece.getPathIndex());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.contains("green's piece 1")));
+    }
+
+    private static Setup setupSetbackQuestion() {
+        // Move back two squares so both answer destinations start clear of the target.
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2, 2);
+        s.placeOnRedIndex(s.green.getPieces().get(0), PlayerColor.GREEN, 36);
         Square square = s.board.getSquareAt(PlayerColor.RED, 34);
         s.board.replaceSquare(new QuestionSquare(square.getId(), square.getRow(), square.getColumn(), Difficulty.EASY));
         Question question = new Question(1, "Which number is even?", Difficulty.EASY,
                 List.of("1", "2", "3", "5"), 1);
         s.game.setQuestionDeck(new QuestionDeck(List.of(question), new Random(0)));
-
-        s.rollAndMove();
-        s.manager.chooseSurpriseTarget(target);
-
-        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
-        assertSame(question, s.manager.getPendingQuestion());
-        assertSame(s.red, s.game.getCurrentPlayer());
-        assertTrue(s.manager.getSurpriseTargets().isEmpty());
+        return s;
     }
 
     @Test
