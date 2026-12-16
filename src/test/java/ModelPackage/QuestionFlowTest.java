@@ -157,6 +157,32 @@ class QuestionFlowTest {
         assertSame(s.red, s.game.getCurrentPlayer());
     }
 
+    // ----- FR-CAP-07 / FR-QST-04: only an actual landing triggers another question -----
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2})
+    void blockedAnswerActivatesOnlyTheSquareActuallyReached(int blockDistance) {
+        Setup s = new Setup(Difficulty.HARD, bank(Difficulty.values()), 2);
+        s.makeQuestion(QUESTION + 1, Difficulty.EASY);
+        for (Piece blocker : s.green.getPieces().subList(0, 2)) {
+            s.placeOnRedIndex(blocker, PlayerColor.GREEN, QUESTION + blockDistance);
+        }
+
+        s.rollAndMove();
+        s.manager.answerQuestion(s.displayedIndex(true));
+
+        assertEquals(QUESTION + blockDistance - 1, s.piece.getPathIndex());
+        if (blockDistance == 1) {
+            assertNull(s.manager.getPendingQuestion());
+            assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+            assertSame(s.green, s.game.getCurrentPlayer());
+        } else {
+            assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+            assertEquals(Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
+            assertSame(s.red, s.game.getCurrentPlayer());
+        }
+    }
+
     // ----- FR-QST-06: a level without questions is skipped with a notice -----
 
     @Test

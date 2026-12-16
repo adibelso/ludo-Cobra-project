@@ -261,6 +261,26 @@ class SurpriseEffectsTest {
         assertSame(s.green, s.game.getCurrentPlayer());
     }
 
+    @Test
+    void blockedBackThreeAfterSetbackDoesNotReactivateTheSurprise() {
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK, SurpriseType.BACK_THREE), 2, 2, 0);
+        Piece target = s.green.getPieces().get(0);
+        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+        s.makeSurprise(34);
+        s.red.getPieces().get(1).moveTo(33);
+        s.red.getPieces().get(2).moveTo(33);
+
+        s.rollAndMove();
+        s.manager.chooseSurpriseTarget(target);
+
+        assertSame(s.board.getSquareAt(PlayerColor.RED, 34), target.getCurrentSquare(s.board, PlayerColor.GREEN));
+        assertEquals(SurpriseType.OPPONENT_BACK, s.manager.pollSurprise());
+        assertEquals(SurpriseType.BACK_THREE, s.manager.pollSurprise());
+        assertNull(s.manager.pollSurprise());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
     @ParameterizedTest
     @CsvSource({"2, 6", "3, 3", "3, 6"})
     void chainedDirectHomeRanksTheOpponentAndResolvesTheOriginalTurn(int players, int roll) {
