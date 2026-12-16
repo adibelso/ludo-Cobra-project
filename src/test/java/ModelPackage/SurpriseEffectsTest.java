@@ -2,6 +2,7 @@ package ModelPackage;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayDeque;
@@ -255,6 +256,36 @@ class SurpriseEffectsTest {
         assertTrue(target.isInCastle());
         assertEquals(SURPRISE, s.piece.getPathIndex());
         assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2, 6", "3, 3", "3, 6"})
+    void chainedDirectHomeRanksTheOpponentAndResolvesTheOriginalTurn(int players, int roll) {
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK, SurpriseType.DIRECT_HOME), players, roll - 1, 0);
+        s.piece.moveTo(SURPRISE - roll);
+        Piece target = s.green.getPieces().get(0);
+        int home = s.board.getRoute(PlayerColor.GREEN).size() - 1;
+        for (Piece other : s.green.getPieces()) {
+            if (other != target) {
+                other.moveTo(home);
+            }
+        }
+        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+        s.makeSurprise(34);
+
+        s.rollAndMove();
+        assertSame(s.red, s.game.getCurrentPlayer());
+        s.manager.chooseSurpriseTarget(target);
+
+        assertTrue(s.green.hasFinished(s.board));
+        if (players == 2) {
+            assertEquals(GameStatus.FINISHED, s.game.getStatus());
+            assertEquals(List.of(s.green, s.red), s.game.getFinishingOrder());
+        } else {
+            assertEquals(List.of(s.green), s.game.getFinishingOrder());
+            assertSame(roll == 6 ? s.red : s.yellow, s.game.getCurrentPlayer());
+            assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+        }
     }
 
     @Test

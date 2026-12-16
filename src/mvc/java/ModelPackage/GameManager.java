@@ -523,7 +523,7 @@ public class GameManager {
             applySurprise(rules.drawSurprise(), piece);
             return;
         }
-        completeMoveStep();
+        completeMoveStep(piece);
     }
 
     /**
@@ -572,13 +572,13 @@ public class GameManager {
             case DIRECT_HOME -> {
                 notices.add("Surprise: " + pieceName + " goes straight home.");
                 board.sendDirectHome(game, piece, color);
-                completeMoveStep();
+                completeMoveStep(piece);
             }
             case OPPONENT_BACK -> startOpponentSetback(piece, player);
             case RETURN_CASTLE -> {
                 notices.add("Surprise: " + pieceName + " returns to the castle.");
                 board.sendToCastle(piece);
-                completeMoveStep();
+                completeMoveStep(piece);
             }
             case BACK_THREE -> {
                 notices.add("Surprise: " + pieceName + " moves " + GameRulesConfig.SURPRISE_BACK_STEPS
@@ -589,12 +589,12 @@ public class GameManager {
                 notices.add("Surprise: " + player.getName() + " loses the next turn.");
                 player.markSkipNextTurn();
                 game.cancelExtraRoll();
-                completeMoveStep();
+                completeMoveStep(piece);
             }
             case EXTRA_ROLL -> {
                 notices.add("Surprise: " + player.getName() + " gets an extra roll with the steps and UltraBoost dice.");
                 game.grantSurpriseRoll();
-                completeMoveStep();
+                completeMoveStep(piece);
             }
             default -> throw new IllegalStateException("Unknown surprise " + type);
         }
@@ -620,7 +620,7 @@ public class GameManager {
         }
         if (targets.isEmpty()) {
             notices.add("Surprise: an opponent piece should move back, but no opponent piece can. The surprise is cancelled.");
-            completeMoveStep();
+            completeMoveStep(piece);
             return;
         }
         notices.add("Surprise: " + player.getName() + " chooses an opponent piece to move back.");
@@ -630,7 +630,7 @@ public class GameManager {
     }
 
     /**
-     * Continues after a question or surprise moved the current player's piece (SRS FR-QST-04):
+     * Continues after a question or surprise moved a piece (SRS FR-QST-04):
      * if it moved, the square it reached is activated in the same turn; if it did not move, its
      * current square is not activated again and the step completes.
      *
@@ -641,7 +641,7 @@ public class GameManager {
         if (moved) {
             resolveSpecialLanding(piece);
         } else {
-            completeMoveStep();
+            completeMoveStep(piece);
         }
     }
 
@@ -652,27 +652,29 @@ public class GameManager {
     private void resolveSpecialLanding(Piece piece) {
         chainedActivations++;
         if (chainedActivations > MAX_CHAINED_ACTIVATIONS) {
-            completeMoveStep();
+            completeMoveStep(piece);
             return;
         }
         handleLanding(piece);
     }
 
     /**
-     * Completes the current turn step after a move and its square effects (SRS FR-TRN-05,
-     * FR-END-01, FR-END-02): a player whose pieces are all home gets the next rank and the turn
-     * passes (the game ends if one unfinished player is left); otherwise the same player rolls
-     * again if an extra roll is due, or the turn passes.
+     * Ranks the moved piece's owner if all their pieces are home (FR-END-01, FR-END-02).
+     * When an opponent finishes during a chain, the original player keeps any extra roll
+     * unless the game has ended (FR-TRN-05).
      */
-    private void completeMoveStep() {
+    private void completeMoveStep(Piece piece) {
         Game game = activeGame;
-        Player player = game.getCurrentPlayer();
-        if (player.hasFinished(game.getBoard())) {
-            game.completePlayer(player);
-            if (!checkGameEnd()) {
-                game.advanceToNextPlayer();
+        Player owner = game.getOwner(piece);
+        if (owner.hasFinished(game.getBoard())) {
+            game.completePlayer(owner);
+            if (checkGameEnd()) {
+                return;
             }
-            return;
+            if (owner == game.getCurrentPlayer()) {
+                game.advanceToNextPlayer();
+                return;
+            }
         }
         nextTurn();
     }
