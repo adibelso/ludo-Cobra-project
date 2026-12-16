@@ -1,5 +1,6 @@
 package ModelPackage;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -36,6 +37,7 @@ public class GameManager {
     private Piece pendingPiece;
     private List<Piece> surpriseTargets = List.of();
     private SurpriseType lastSurprise;
+    private final ArrayDeque<SurpriseType> pendingSurprises = new ArrayDeque<>();
     private final List<String> notices = new ArrayList<>();
     private int chainedActivations;
     private final List<GameListener> listeners = new ArrayList<>();
@@ -158,6 +160,11 @@ public class GameManager {
      */
     public SurpriseType getLastSurprise() {
         return lastSurprise;
+    }
+
+    /** Returns the next surprise to present in activation order, or null if none remain. */
+    public SurpriseType pollSurprise() {
+        return pendingSurprises.pollFirst();
     }
 
     /**
@@ -312,6 +319,7 @@ public class GameManager {
         int steps = rules.getQuestionSteps(question.getLevel());
 
         lastSurprise = null;
+        pendingSurprises.clear();
         pendingQuestion = null;
         pendingPiece = null;
         answerOrder = List.of();
@@ -469,6 +477,7 @@ public class GameManager {
      */
     DiceRoll drawRoll(Game game) {
         lastSurprise = null;
+        pendingSurprises.clear();
         return game.takeSurpriseRoll()
                 ? surpriseDiceStrategy.roll(RollType.SURPRISE_EXTRA)
                 : diceStrategy.roll(RollType.NORMAL);
@@ -480,6 +489,7 @@ public class GameManager {
      */
     void resolveMove(Game game, Move move) {
         lastSurprise = null;
+        pendingSurprises.clear();
         chainedActivations = 0;
         game.getBoard().applyMove(game, move);
         handleLanding(move.getPiece());
@@ -567,6 +577,7 @@ public class GameManager {
         Player owner = game.getOwner(piece);
         PlayerColor color = owner.getColor();
         lastSurprise = type;
+        pendingSurprises.addLast(type);
         String pieceName = owner.getName() + "'s piece " + pieceNumber(owner, piece);
         switch (type) {
             case DIRECT_HOME -> {
@@ -686,6 +697,7 @@ public class GameManager {
         pendingPiece = null;
         surpriseTargets = List.of();
         lastSurprise = null;
+        pendingSurprises.clear();
         chainedActivations = 0;
     }
 

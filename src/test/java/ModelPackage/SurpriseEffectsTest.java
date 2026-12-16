@@ -91,6 +91,9 @@ class SurpriseEffectsTest {
         s.rollAndMove();
 
         assertTrue(s.piece.isInCastle(), "FR-QST-04: the second surprise square was activated");
+        assertEquals(SurpriseType.BACK_THREE, s.manager.pollSurprise());
+        assertEquals(SurpriseType.RETURN_CASTLE, s.manager.pollSurprise());
+        assertNull(s.manager.pollSurprise());
         assertEquals(SurpriseType.RETURN_CASTLE, s.manager.getLastSurprise());
         assertSame(s.green, s.game.getCurrentPlayer());
     }
@@ -286,6 +289,30 @@ class SurpriseEffectsTest {
             assertSame(roll == 6 ? s.red : s.yellow, s.game.getCurrentPlayer());
             assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
         }
+    }
+
+    @Test
+    void consecutiveSetbacksRequestTwoChoicesBeforePassingTheTurn() {
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK, SurpriseType.OPPONENT_BACK), 2, 2, 0, 0);
+        Piece target = s.green.getPieces().get(0);
+        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+        s.makeSurprise(34);
+        s.makeRegular(33);
+        int start = target.getPathIndex();
+
+        s.rollAndMove();
+        for (int choice = 0; choice < 2; choice++) {
+            assertEquals(SurpriseType.OPPONENT_BACK, s.manager.pollSurprise());
+            assertSame(s.red, s.game.getCurrentPlayer());
+            assertEquals(TurnStatus.AWAITING_TARGET, s.game.getTurnStatus());
+            assertEquals(List.of(target), s.manager.getSurpriseTargets());
+            s.manager.chooseSurpriseTarget(target);
+        }
+
+        assertNull(s.manager.pollSurprise());
+        assertEquals(start - 2, target.getPathIndex());
+        assertSame(s.green, s.game.getCurrentPlayer());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
     }
 
     @Test
