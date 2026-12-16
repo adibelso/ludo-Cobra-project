@@ -234,9 +234,43 @@ class SurpriseEffectsTest {
         assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.contains("green's piece 1")));
     }
 
+    @Test
+    void answerTriggersAnotherSurpriseAndQuestionBeforeTheTurnPasses() {
+        Setup s = setupSetbackQuestion(rules(SurpriseType.OPPONENT_BACK, SurpriseType.BACK_THREE));
+        Piece target = s.green.getPieces().get(0);
+        s.makeSurprise(35);
+        Square second = s.board.getSquareAt(PlayerColor.RED, 32);
+        s.board.replaceSquare(new QuestionSquare(second.getId(), second.getRow(), second.getColumn(), Difficulty.EASY));
+        s.makeRegular(33);
+
+        // Setback to 34, correct answer to 35, then back three to the second question.
+        s.rollAndMove();
+        assertEquals(SurpriseType.OPPONENT_BACK, s.manager.pollSurprise());
+        s.manager.chooseSurpriseTarget(target);
+        s.manager.answerQuestion(s.manager.getDisplayedAnswers().indexOf("2"));
+
+        assertEquals(SurpriseType.BACK_THREE, s.manager.pollSurprise());
+        assertEquals(second.getId(), target.getCurrentSquare(s.board, PlayerColor.GREEN).getId());
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+        assertSame(s.red, s.game.getCurrentPlayer());
+
+        s.manager.answerQuestion(s.manager.getDisplayedAnswers().indexOf("2"));
+
+        assertSame(s.board.getSquareAt(PlayerColor.RED, 33), target.getCurrentSquare(s.board, PlayerColor.GREEN));
+        assertEquals(SURPRISE, s.piece.getPathIndex());
+        assertNull(s.manager.getPendingQuestion());
+        assertNull(s.manager.pollSurprise());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
     private static Setup setupSetbackQuestion() {
+        return setupSetbackQuestion(rules(SurpriseType.OPPONENT_BACK));
+    }
+
+    private static Setup setupSetbackQuestion(GameRulesConfig rules) {
         // Move back two squares so both answer destinations start clear of the target.
-        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2, 2);
+        Setup s = new Setup(rules, 2, 2, 2);
         s.placeOnRedIndex(s.green.getPieces().get(0), PlayerColor.GREEN, 36);
         Square square = s.board.getSquareAt(PlayerColor.RED, 34);
         s.board.replaceSquare(new QuestionSquare(square.getId(), square.getRow(), square.getColumn(), Difficulty.EASY));
