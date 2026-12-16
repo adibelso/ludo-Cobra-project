@@ -185,15 +185,15 @@ public final class GameController implements GameListener {
 
     /**
      * Presents what the square reached by a move or an answer did (SRS FR-SUR-01, FR-QST-01,
-     * FR-QST-04): first the surprise drawn, with its target choice if needed, then the question if
+     * FR-QST-04): each surprise in order, including any drawn after a target choice, then the question if
      * the turn waits for an answer. An answer can move the piece onto another special square, so
      * this runs again after each answer until the turn no longer waits for the player.
      */
     private void handleSquareEffects() {
         Window owner = view.getRoot().getScene().getWindow();
-        SurpriseType surprise = manager.getLastSurprise();
-        if (surprise != null) {
-            if (game.getTurnStatus() == TurnStatus.AWAITING_TARGET) {
+        SurpriseType surprise;
+        while ((surprise = manager.pollSurprise()) != null) {
+            if (surprise == SurpriseType.OPPONENT_BACK && game.getTurnStatus() == TurnStatus.AWAITING_TARGET) {
                 List<Player> opponents = game.getPlayers().stream()
                         .filter(player -> player != game.getCurrentPlayer())
                         .toList();

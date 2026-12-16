@@ -1,6 +1,8 @@
 package ModelPackage;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -112,16 +114,32 @@ class QuestionFlowTest {
 
     // ----- FR-CAP-08: capture first, then the question -----
 
-    @Test
-    void captureHappensBeforeTheQuestion() {
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2, -2})
+    void captureHappensBeforeTheQuestion(int offset) {
         Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+        // Zero tests the initial landing. A medium answer moves two squares in either direction.
+        if (offset != 0) {
+            s.makeQuestion(QUESTION + offset, Difficulty.EASY);
+        }
         Piece victim = s.green.getPieces().get(0);
-        s.placeOnRedIndex(victim, PlayerColor.GREEN, QUESTION);
+        s.placeOnRedIndex(victim, PlayerColor.GREEN, QUESTION + offset);
+        // Observe the capture directly because GameManager publishes its events after resolution.
+        List<Piece> captured = new ArrayList<>();
+        s.board.setCaptureListener((game, piece) -> {
+            assertTrue(piece.isInCastle());
+            assertNull(s.manager.getPendingQuestion(), "The landing question must wait for capture");
+            captured.add(piece);
+        });
 
         s.rollAndMove();
+        if (offset != 0) {
+            s.manager.answerQuestion(s.displayedIndex(offset > 0));
+        }
 
-        assertTrue(victim.isInCastle(), "the opponent was captured on the question square");
+        assertEquals(List.of(victim), captured);
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+        assertEquals(offset == 0 ? Difficulty.MEDIUM : Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
     }
 
     // ----- FR-QST-04: a question movement can land on another question square -----
@@ -137,6 +155,32 @@ class QuestionFlowTest {
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
         assertEquals(Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
         assertSame(s.red, s.game.getCurrentPlayer());
+    }
+
+    // ----- FR-CAP-07 / FR-QST-04: only an actual landing triggers another question -----
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2})
+    void blockedAnswerActivatesOnlyTheSquareActuallyReached(int blockDistance) {
+        Setup s = new Setup(Difficulty.HARD, bank(Difficulty.values()), 2);
+        s.makeQuestion(QUESTION + 1, Difficulty.EASY);
+        for (Piece blocker : s.green.getPieces().subList(0, 2)) {
+            s.placeOnRedIndex(blocker, PlayerColor.GREEN, QUESTION + blockDistance);
+        }
+
+        s.rollAndMove();
+        s.manager.answerQuestion(s.displayedIndex(true));
+
+        assertEquals(QUESTION + blockDistance - 1, s.piece.getPathIndex());
+        if (blockDistance == 1) {
+            assertNull(s.manager.getPendingQuestion());
+            assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+            assertSame(s.green, s.game.getCurrentPlayer());
+        } else {
+            assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+            assertEquals(Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
+            assertSame(s.red, s.game.getCurrentPlayer());
+        }
     }
 
     // ----- FR-QST-06: a level without questions is skipped with a notice -----

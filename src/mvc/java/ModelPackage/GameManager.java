@@ -1,5 +1,6 @@
 package ModelPackage;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -36,6 +37,7 @@ public class GameManager {
     private Piece pendingPiece;
     private List<Piece> surpriseTargets = List.of();
     private SurpriseType lastSurprise;
+    private final ArrayDeque<SurpriseType> pendingSurprises = new ArrayDeque<>();
     private final List<String> notices = new ArrayList<>();
     private int chainedActivations;
     private final List<GameListener> listeners = new ArrayList<>();
@@ -158,6 +160,11 @@ public class GameManager {
      */
     public SurpriseType getLastSurprise() {
         return lastSurprise;
+    }
+
+    /** Returns the next surprise to present in activation order, or null if none remain. */
+    public SurpriseType pollSurprise() {
+        return pendingSurprises.pollFirst();
     }
 
     /**
@@ -307,18 +314,19 @@ public class GameManager {
     boolean resolveAnswer(Game game, int answerIndex) {
         Question question = pendingQuestion;
         Piece piece = pendingPiece;
-        Player player = game.getCurrentPlayer();
+        Player owner = game.getOwner(piece);
         boolean correct = question.isCorrect(answerOrder.get(answerIndex));
         int steps = rules.getQuestionSteps(question.getLevel());
 
         lastSurprise = null;
+        pendingSurprises.clear();
         pendingQuestion = null;
         pendingPiece = null;
         answerOrder = List.of();
 
         String squares = steps == 1 ? " square" : " squares";
-        boolean moved = game.getBoard().moveSpecial(game, piece, player.getColor(), correct ? steps : -steps);
-        String pieceName = player.getName() + "'s piece " + pieceNumber(player, piece);
+        boolean moved = game.getBoard().moveSpecial(game, piece, owner.getColor(), correct ? steps : -steps);
+        String pieceName = owner.getName() + "'s piece " + pieceNumber(owner, piece);
         if (correct) {
             notices.add("Correct! " + pieceName + (moved ? " moves forward " + steps + squares + "."
                     : " cannot move forward and stays."));
@@ -350,8 +358,8 @@ public class GameManager {
     /**
      * Applies the opponent-setback surprise to the chosen piece (SRS FR-SUR-01, FR-SUR-02): the
      * steps die is rolled and the piece moves back &lceil;S / 2&rceil; squares (1&rarr;1, 3&rarr;2,
-     * 5&rarr;3) with the special-movement rules; it may capture on the square it reaches. Then the
-     * turn step is completed. The moved opponent piece does not activate the square it reaches.
+     * 5&rarr;3) with the special-movement rules. A successful move resolves any capture before
+     * activating the landing square (SRS FR-QST-04).
      *
      * @param target one of {@link #getSurpriseTargets()}
      * @throws IllegalStateException    if no game is active or the turn is not waiting for a target
@@ -374,7 +382,7 @@ public class GameManager {
 
     /**
      * Setback step of {@link AwaitingTargetState}: rolls the steps die, moves the chosen piece back
-     * and completes the turn step.
+     * and resolves its landing if it moved.
      */
     void resolveSurpriseTarget(Game game, Piece target) {
         Player owner = game.getOwner(target);
@@ -386,7 +394,7 @@ public class GameManager {
                          : " cannot move back and stays."));
         surpriseTargets = List.of();
         pendingPiece = null;
-        completeMoveStep();
+        afterSpecialMove(target, moved);
     }
 
     /**
@@ -469,6 +477,7 @@ public class GameManager {
      */
     DiceRoll drawRoll(Game game) {
         lastSurprise = null;
+        pendingSurprises.clear();
         return game.takeSurpriseRoll()
                 ? surpriseDiceStrategy.roll(RollType.SURPRISE_EXTRA)
                 : diceStrategy.roll(RollType.NORMAL);
@@ -480,6 +489,7 @@ public class GameManager {
      */
     void resolveMove(Game game, Move move) {
         lastSurprise = null;
+        pendingSurprises.clear();
         chainedActivations = 0;
         game.getBoard().applyMove(game, move);
         handleLanding(move.getPiece());
@@ -514,7 +524,7 @@ public class GameManager {
      */
     private void handleLanding(Piece piece) {
         Game game = activeGame;
-        Square square = piece.getCurrentSquare(game.getBoard(), game.getCurrentPlayer().getColor());
+        Square square = piece.getCurrentSquare(game.getBoard(), game.getOwner(piece).getColor());
         if (square instanceof QuestionSquare questionSquare) {
             if (startQuestion(piece, questionSquare)) {
                 return;
@@ -523,7 +533,7 @@ public class GameManager {
             applySurprise(rules.drawSurprise(), piece);
             return;
         }
-        completeMoveStep();
+        completeMoveStep(piece);
     }
 
     /**
@@ -564,20 +574,22 @@ public class GameManager {
         Game game = activeGame;
         Board board = game.getBoard();
         Player player = game.getCurrentPlayer();
-        PlayerColor color = player.getColor();
+        Player owner = game.getOwner(piece);
+        PlayerColor color = owner.getColor();
         lastSurprise = type;
-        String pieceName = player.getName() + "'s piece " + pieceNumber(player, piece);
+        pendingSurprises.addLast(type);
+        String pieceName = owner.getName() + "'s piece " + pieceNumber(owner, piece);
         switch (type) {
             case DIRECT_HOME -> {
                 notices.add("Surprise: " + pieceName + " goes straight home.");
                 board.sendDirectHome(game, piece, color);
-                completeMoveStep();
+                completeMoveStep(piece);
             }
             case OPPONENT_BACK -> startOpponentSetback(piece, player);
             case RETURN_CASTLE -> {
                 notices.add("Surprise: " + pieceName + " returns to the castle.");
                 board.sendToCastle(piece);
-                completeMoveStep();
+                completeMoveStep(piece);
             }
             case BACK_THREE -> {
                 notices.add("Surprise: " + pieceName + " moves " + GameRulesConfig.SURPRISE_BACK_STEPS
@@ -588,12 +600,12 @@ public class GameManager {
                 notices.add("Surprise: " + player.getName() + " loses the next turn.");
                 player.markSkipNextTurn();
                 game.cancelExtraRoll();
-                completeMoveStep();
+                completeMoveStep(piece);
             }
             case EXTRA_ROLL -> {
                 notices.add("Surprise: " + player.getName() + " gets an extra roll with the steps and UltraBoost dice.");
                 game.grantSurpriseRoll();
-                completeMoveStep();
+                completeMoveStep(piece);
             }
             default -> throw new IllegalStateException("Unknown surprise " + type);
         }
@@ -619,7 +631,7 @@ public class GameManager {
         }
         if (targets.isEmpty()) {
             notices.add("Surprise: an opponent piece should move back, but no opponent piece can. The surprise is cancelled.");
-            completeMoveStep();
+            completeMoveStep(piece);
             return;
         }
         notices.add("Surprise: " + player.getName() + " chooses an opponent piece to move back.");
@@ -629,7 +641,7 @@ public class GameManager {
     }
 
     /**
-     * Continues after a question or surprise moved the current player's piece (SRS FR-QST-04):
+     * Continues after a question or surprise moved a piece (SRS FR-QST-04):
      * if it moved, the square it reached is activated in the same turn; if it did not move, its
      * current square is not activated again and the step completes.
      *
@@ -640,7 +652,7 @@ public class GameManager {
         if (moved) {
             resolveSpecialLanding(piece);
         } else {
-            completeMoveStep();
+            completeMoveStep(piece);
         }
     }
 
@@ -651,27 +663,29 @@ public class GameManager {
     private void resolveSpecialLanding(Piece piece) {
         chainedActivations++;
         if (chainedActivations > MAX_CHAINED_ACTIVATIONS) {
-            completeMoveStep();
+            completeMoveStep(piece);
             return;
         }
         handleLanding(piece);
     }
 
     /**
-     * Completes the current turn step after a move and its square effects (SRS FR-TRN-05,
-     * FR-END-01, FR-END-02): a player whose pieces are all home gets the next rank and the turn
-     * passes (the game ends if one unfinished player is left); otherwise the same player rolls
-     * again if an extra roll is due, or the turn passes.
+     * Ranks the moved piece's owner if all their pieces are home (FR-END-01, FR-END-02).
+     * When an opponent finishes during a chain, the original player keeps any extra roll
+     * unless the game has ended (FR-TRN-05).
      */
-    private void completeMoveStep() {
+    private void completeMoveStep(Piece piece) {
         Game game = activeGame;
-        Player player = game.getCurrentPlayer();
-        if (player.hasFinished(game.getBoard())) {
-            game.completePlayer(player);
-            if (!checkGameEnd()) {
-                game.advanceToNextPlayer();
+        Player owner = game.getOwner(piece);
+        if (owner.hasFinished(game.getBoard())) {
+            game.completePlayer(owner);
+            if (checkGameEnd()) {
+                return;
             }
-            return;
+            if (owner == game.getCurrentPlayer()) {
+                game.advanceToNextPlayer();
+                return;
+            }
         }
         nextTurn();
     }
@@ -683,6 +697,7 @@ public class GameManager {
         pendingPiece = null;
         surpriseTargets = List.of();
         lastSurprise = null;
+        pendingSurprises.clear();
         chainedActivations = 0;
     }
 
