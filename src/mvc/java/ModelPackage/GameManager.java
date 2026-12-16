@@ -350,8 +350,8 @@ public class GameManager {
     /**
      * Applies the opponent-setback surprise to the chosen piece (SRS FR-SUR-01, FR-SUR-02): the
      * steps die is rolled and the piece moves back &lceil;S / 2&rceil; squares (1&rarr;1, 3&rarr;2,
-     * 5&rarr;3) with the special-movement rules; it may capture on the square it reaches. Then the
-     * turn step is completed. The moved opponent piece does not activate the square it reaches.
+     * 5&rarr;3) with the special-movement rules. A successful move resolves any capture before
+     * activating the landing square (SRS FR-QST-04).
      *
      * @param target one of {@link #getSurpriseTargets()}
      * @throws IllegalStateException    if no game is active or the turn is not waiting for a target
@@ -374,7 +374,7 @@ public class GameManager {
 
     /**
      * Setback step of {@link AwaitingTargetState}: rolls the steps die, moves the chosen piece back
-     * and completes the turn step.
+     * and resolves its landing if it moved.
      */
     void resolveSurpriseTarget(Game game, Piece target) {
         Player owner = game.getOwner(target);
@@ -386,7 +386,7 @@ public class GameManager {
                          : " cannot move back and stays."));
         surpriseTargets = List.of();
         pendingPiece = null;
-        completeMoveStep();
+        afterSpecialMove(target, moved);
     }
 
     /**
@@ -514,7 +514,7 @@ public class GameManager {
      */
     private void handleLanding(Piece piece) {
         Game game = activeGame;
-        Square square = piece.getCurrentSquare(game.getBoard(), game.getCurrentPlayer().getColor());
+        Square square = piece.getCurrentSquare(game.getBoard(), game.getOwner(piece).getColor());
         if (square instanceof QuestionSquare questionSquare) {
             if (startQuestion(piece, questionSquare)) {
                 return;
@@ -564,9 +564,10 @@ public class GameManager {
         Game game = activeGame;
         Board board = game.getBoard();
         Player player = game.getCurrentPlayer();
-        PlayerColor color = player.getColor();
+        Player owner = game.getOwner(piece);
+        PlayerColor color = owner.getColor();
         lastSurprise = type;
-        String pieceName = player.getName() + "'s piece " + pieceNumber(player, piece);
+        String pieceName = owner.getName() + "'s piece " + pieceNumber(owner, piece);
         switch (type) {
             case DIRECT_HOME -> {
                 notices.add("Surprise: " + pieceName + " goes straight home.");

@@ -193,6 +193,41 @@ class SurpriseEffectsTest {
     }
 
     @Test
+    void opponentSetbackActivatesAQuestionOnTheTargetsRoute() {
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2, 0);
+        Piece target = s.green.getPieces().get(0);
+        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+        Square square = s.board.getSquareAt(PlayerColor.RED, 34);
+        s.board.replaceSquare(new QuestionSquare(square.getId(), square.getRow(), square.getColumn(), Difficulty.EASY));
+        Question question = new Question(1, "Which number is even?", Difficulty.EASY,
+                List.of("1", "2", "3", "5"), 1);
+        s.game.setQuestionDeck(new QuestionDeck(List.of(question), new Random(0)));
+
+        s.rollAndMove();
+        s.manager.chooseSurpriseTarget(target);
+
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+        assertSame(question, s.manager.getPendingQuestion());
+        assertSame(s.red, s.game.getCurrentPlayer());
+        assertTrue(s.manager.getSurpriseTargets().isEmpty());
+    }
+
+    @Test
+    void opponentSetbackActivatesASurpriseOnTheMovedPiece() {
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK, SurpriseType.RETURN_CASTLE), 2, 2, 0);
+        Piece target = s.green.getPieces().get(0);
+        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+        s.makeSurprise(34);
+
+        s.rollAndMove();
+        s.manager.chooseSurpriseTarget(target);
+
+        assertTrue(target.isInCastle());
+        assertEquals(SURPRISE, s.piece.getPathIndex());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    @Test
     void opponentSetbackCanCaptureOnTheSquareItReaches() {
         // setback die S = 1 -> 1 square back, onto a lone red piece.
         Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2, 0);
