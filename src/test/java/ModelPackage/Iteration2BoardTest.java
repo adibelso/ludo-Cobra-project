@@ -182,11 +182,8 @@ class Iteration2BoardTest {
     void crossingAnArrowMatchesStoppingOnItAndContinuing(PlayerColor color) {
         for (Difficulty difficulty : List.of(Difficulty.MEDIUM, Difficulty.HARD)) {
             Board board = createBoard(difficulty, 42);
-            Player player = new Player("Mover", color);
-            PlayerColor other = color == PlayerColor.RED ? PlayerColor.GREEN : PlayerColor.RED;
-            Game game = new Game(DifficultyConfig.forDifficulty(difficulty), board,
-                    List.of(player, new Player("Opponent", other)));
-            Piece piece = player.getPieces().get(0);
+            Game game = gameForMover(difficulty, board, color);
+            Piece piece = game.getCurrentPlayer().getPieces().get(0);
             List<Integer> route = board.getRoute(color);
             int[] boundaries = difficulty == Difficulty.MEDIUM ? new int[]{0, 52, 116} : new int[]{0, 52, 116, 188};
             int track = boundaries.length - 2;
@@ -214,6 +211,39 @@ class Iteration2BoardTest {
             }
             assertEquals(-1, track, "Each own arrow must lead inward, ending in the home column");
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(PlayerColor.class)
+    void successiveMovesPreserveEveryStepAcrossAllSharedTracks(PlayerColor color) {
+        for (Difficulty difficulty : List.of(Difficulty.MEDIUM, Difficulty.HARD)) {
+            Board board = createBoard(difficulty, 42);
+            Game game = gameForMover(difficulty, board, color);
+            Piece piece = game.getCurrentPlayer().getPieces().get(0);
+            List<Integer> route = board.getRoute(color);
+            int lastShared = route.size() - DifficultyConfig.forDifficulty(difficulty).getHomePathLength() - 1;
+            piece.moveTo(0);
+
+            // Four-step moves leave steps to spend on the next track after each inward turn.
+            for (int from = 0; from < lastShared; from += 4) {
+                int steps = Math.min(4, lastShared - from);
+                String context = difficulty + " " + color + " from route index " + from;
+                Move move = onlyMove(game, board, steps);
+                assertFalse(move.isPartial(), context);
+                assertEquals(route.subList(from + 1, from + steps + 1),
+                        move.getPath().stream().map(Square::getId).toList(), context);
+                board.applyMove(game, move);
+                assertEquals(from + steps, piece.getPathIndex(), context);
+            }
+            assertFalse(board.isHomePath(color, piece.getPathIndex()));
+            assertTrue(board.isHomePath(color, piece.getPathIndex() + 1));
+        }
+    }
+
+    private Game gameForMover(Difficulty difficulty, Board board, PlayerColor color) {
+        PlayerColor other = color == PlayerColor.RED ? PlayerColor.GREEN : PlayerColor.RED;
+        return new Game(DifficultyConfig.forDifficulty(difficulty), board,
+                List.of(new Player("Mover", color), new Player("Opponent", other)));
     }
 
     private Move onlyMove(Game game, Board board, int steps) {
