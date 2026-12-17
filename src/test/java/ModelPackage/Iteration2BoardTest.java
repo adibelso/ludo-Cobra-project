@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
@@ -250,31 +251,77 @@ class Iteration2BoardTest {
             Piece piece = game.getCurrentPlayer().getPieces().get(0);
             Player opponent = game.getPlayers().get(1);
             List<Integer> route = board.getRoute(color);
-            int crossings = 0;
-            for (int i = 1; i < route.size() - 2; i++) {
-                if (!(board.getSquare(route.get(i)) instanceof ArrowSquare arrow)
-                        || arrow.getOwnerColor() != color || board.isHomePath(color, i + 1)) {
-                    continue;
-                }
+            for (int i : inwardArrowIndices(board, color, difficulty)) {
+                Square arrow = board.getSquare(route.get(i));
                 String context = difficulty + " " + color + " at arrow " + arrow.getId();
                 piece.moveTo(i + 2);
                 assertTrue(board.moveSpecial(game, piece, color, -3), context);
                 assertEquals(i - 1, piece.getPathIndex(), context);
 
                 // The same physical square has a different index on the opponent's route.
-                int block = board.getRoute(opponent.getColor()).indexOf(route.get(i - 1));
-                assertTrue(block >= 0, context);
-                opponent.getPieces().get(0).moveTo(block);
-                opponent.getPieces().get(1).moveTo(block);
+                placeBlock(board, opponent, route.get(i - 1));
                 piece.moveTo(i + 2);
                 assertTrue(board.moveSpecial(game, piece, color, -3), context);
                 assertSame(arrow, piece.getCurrentSquare(board, color), context);
                 assertFalse(board.moveSpecial(game, piece, color, -1), context);
                 assertEquals(i, piece.getPathIndex(), context);
-                crossings++;
             }
-            assertEquals(DifficultyConfig.forDifficulty(difficulty).getTrackCount() - 1, crossings);
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(PlayerColor.class)
+    void boostedMoveCrossesArrowButStopsBeforeAnInnerTrackBlock(PlayerColor color) {
+        for (Difficulty difficulty : List.of(Difficulty.MEDIUM, Difficulty.HARD)) {
+            Board board = createBoard(difficulty, 42);
+            Game game = gameForMover(difficulty, board, color);
+            Piece piece = game.getCurrentPlayer().getPieces().get(0);
+            Player opponent = game.getPlayers().get(1);
+            List<Integer> route = board.getRoute(color);
+            // S = 3 reaches just inside the next track. Only the multiplier reaches the block.
+            DiceRoll roll = new DiceRoll(3, difficulty == Difficulty.MEDIUM ? 3 : 6, RollType.NORMAL);
+            int distance = difficulty == Difficulty.MEDIUM ? 6 : 15;
+            for (int i : inwardArrowIndices(board, color, difficulty)) {
+                Square arrow = board.getSquare(route.get(i));
+                String context = difficulty + " " + color + " at arrow " + arrow.getId();
+                int start = i - 2;
+                int destination = start + distance;
+                piece.moveTo(start);
+                Move full = board.getLegalMoves(game, roll).get(0);
+                assertFalse(full.isPartial(), context);
+                assertEquals(destination, full.getDestinationIndex(), context);
+                placeBlock(board, opponent, route.get(destination));
+
+                List<Move> moves = board.getLegalMoves(game, roll);
+                assertEquals(1, moves.size(), context);
+                Move move = moves.get(0);
+                assertTrue(move.isPartial(), context);
+                assertEquals(route.subList(start + 1, destination),
+                        move.getPath().stream().map(Square::getId).toList(), context);
+                board.applyMove(game, move);
+                assertEquals(destination - 1, piece.getPathIndex(), context);
+            }
+        }
+    }
+
+    private List<Integer> inwardArrowIndices(Board board, PlayerColor color, Difficulty difficulty) {
+        List<Integer> indices = new ArrayList<>();
+        List<Integer> route = board.getRoute(color);
+        for (int i = 0; i < route.size(); i++) {
+            if (board.getSquare(route.get(i)) instanceof ArrowSquare arrow
+                    && arrow.getOwnerColor() == color && !board.isHomePath(color, i + 1)) {
+                indices.add(i);
+            }
+        }
+        assertEquals(DifficultyConfig.forDifficulty(difficulty).getTrackCount() - 1, indices.size());
+        return indices;
+    }
+
+    private void placeBlock(Board board, Player opponent, int squareId) {
+        int index = board.getRoute(opponent.getColor()).indexOf(squareId);
+        assertTrue(index >= 0, "Opponent cannot reach square " + squareId);
+        opponent.getPieces().get(0).moveTo(index);
+        opponent.getPieces().get(1).moveTo(index);
     }
 
     private Game gameForMover(Difficulty difficulty, Board board, PlayerColor color) {
