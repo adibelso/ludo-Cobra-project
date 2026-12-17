@@ -2,13 +2,16 @@ package ModelPackage;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -376,92 +379,85 @@ class Iteration2BoardTest {
 
     // ----- FR-MOV-05 -----
 
+    private static Stream<Arguments> homeEntryCases() {
+        return Stream.of(Difficulty.MEDIUM, Difficulty.HARD)
+                .flatMap(difficulty -> Stream.of(PlayerColor.values())
+                        .map(color -> Arguments.of(difficulty, color)));
+    }
+
     @ParameterizedTest
-    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
-    void boostedMovementRequiresExactHomeEntry(Difficulty difficulty) {
-        DifficultyConfig config = DifficultyConfig.forDifficulty(difficulty);
+    @MethodSource("homeEntryCases")
+    void boostedMovementRequiresExactHomeEntry(Difficulty difficulty, PlayerColor color) {
         Board board = createBoard(difficulty, 42);
+        Game game = gameForMover(difficulty, board, color);
+        Piece piece = game.getCurrentPlayer().getPieces().get(0);
+        int finish = board.getRoute(color).size() - 1;
+        int arrow = finish - DifficultyConfig.forDifficulty(difficulty).getHomePathLength();
+        piece.moveTo(arrow);
 
-        Player red = new Player("Red", PlayerColor.RED);
-        Player green = new Player("Green", PlayerColor.GREEN);
-        Game game = new Game(config, board, List.of(red, green));
+        // From the last shared square, the full multiplier applies even inside the home column.
+        assertTrue(board.getLegalMoves(game, new DiceRoll(4, 3, RollType.NORMAL)).isEmpty());
+        assertEquals(arrow, piece.getPathIndex());
+        assertEquals(finish - 1, onlyMove(game, board, 5).getDestinationIndex());
 
-        Piece piece = red.getPieces().get(0);
-        int finalIndex = board.getRoute(PlayerColor.RED).size() - 1;
-
-        // Place the piece on the last shared-track square.
-        piece.moveTo(finalIndex - config.getHomePathLength());
-
-        // S = 4, N = 3, M = 8: overshoots home.
-        assertTrue(board.getLegalMoves(game,
-                new DiceRoll(4, 3, RollType.NORMAL)).isEmpty());
-
-        // S = 3, N = 3, M = 6: reaches home exactly.
-        List<Move> moves = board.getLegalMoves(game,
-                new DiceRoll(3, 3, RollType.NORMAL));
-
+        List<Move> moves = board.getLegalMoves(game, new DiceRoll(3, 3, RollType.NORMAL));
         assertEquals(1, moves.size());
         assertSame(piece, moves.get(0).getPiece());
-        assertEquals(finalIndex, moves.get(0).getDestinationIndex());
-
+        assertEquals(finish, moves.get(0).getDestinationIndex());
         board.applyMove(game, moves.get(0));
-
-        assertTrue(piece.isFinished(board, PlayerColor.RED));
+        assertTrue(piece.isFinished(board, color));
     }
 
     @ParameterizedTest
-    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
-    void homeColumnRequiresExactStepsWithoutMultiplier(Difficulty difficulty) {
-        DifficultyConfig config = DifficultyConfig.forDifficulty(difficulty);
+    @MethodSource("homeEntryCases")
+    void homeColumnRequiresExactStepsWithoutMultiplier(Difficulty difficulty, PlayerColor color) {
         Board board = createBoard(difficulty, 42);
+        Game game = gameForMover(difficulty, board, color);
+        Piece piece = game.getCurrentPlayer().getPieces().get(0);
+        int finish = board.getRoute(color).size() - 1;
+        piece.moveTo(finish - 2);
 
-        Player red = new Player("Red", PlayerColor.RED);
-        Player green = new Player("Green", PlayerColor.GREEN);
-        Game game = new Game(config, board, List.of(red, green));
-
-        Piece piece = red.getPieces().get(0);
-        int finalIndex = board.getRoute(PlayerColor.RED).size() - 1;
-
-        piece.moveTo(finalIndex - 2);
-
-        // Three steps overshoot home, even when M = 0.
-        assertTrue(board.getLegalMoves(game,
-                new DiceRoll(3, 1, RollType.NORMAL)).isEmpty());
-
-        // Two steps reach home exactly, regardless of M.
-        List<Move> moves = board.getLegalMoves(game,
-                new DiceRoll(2, 1, RollType.NORMAL));
-
+        // Even when M = 0, the steps die alone decides whether a home move is legal.
+        assertTrue(board.getLegalMoves(game, new DiceRoll(3, 1, RollType.NORMAL)).isEmpty());
+        List<Move> moves = board.getLegalMoves(game, new DiceRoll(2, 1, RollType.NORMAL));
         assertEquals(1, moves.size());
-        assertEquals(finalIndex, moves.get(0).getDestinationIndex());
-
+        assertEquals(finish, moves.get(0).getDestinationIndex());
         board.applyMove(game, moves.get(0));
-
-        assertTrue(piece.isFinished(board, PlayerColor.RED));
+        assertTrue(piece.isFinished(board, color));
+        assertTrue(board.getLegalMoves(game, new DiceRoll(1, 2, RollType.NORMAL)).isEmpty());
     }
 
     @ParameterizedTest
-    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
-    void specialMovementRequiresExactHomeEntry(Difficulty difficulty) {
-        DifficultyConfig config = DifficultyConfig.forDifficulty(difficulty);
+    @MethodSource("homeEntryCases")
+    void overshootExcludesOnlyThePieceThatCannotFinish(Difficulty difficulty, PlayerColor color) {
         Board board = createBoard(difficulty, 42);
+        Game game = gameForMover(difficulty, board, color);
+        List<Piece> pieces = game.getCurrentPlayer().getPieces();
+        int finish = board.getRoute(color).size() - 1;
+        pieces.get(0).moveTo(finish - 1);
+        pieces.get(1).moveTo(finish - 2);
 
-        Player red = new Player("Red", PlayerColor.RED);
-        Player green = new Player("Green", PlayerColor.GREEN);
-        Game game = new Game(config, board, List.of(red, green));
+        List<Move> moves = board.getLegalMoves(game, new DiceRoll(2, 3, RollType.NORMAL));
+        assertEquals(1, moves.size());
+        assertSame(pieces.get(1), moves.get(0).getPiece());
+        board.applyMove(game, moves.get(0));
+        assertTrue(pieces.get(1).isFinished(board, color));
+        assertEquals(finish - 1, pieces.get(0).getPathIndex());
+    }
 
-        Piece piece = red.getPieces().get(0);
-        int finalIndex = board.getRoute(PlayerColor.RED).size() - 1;
+    @ParameterizedTest
+    @MethodSource("homeEntryCases")
+    void specialMovementRequiresExactHomeEntry(Difficulty difficulty, PlayerColor color) {
+        Board board = createBoard(difficulty, 42);
+        Game game = gameForMover(difficulty, board, color);
+        Piece piece = game.getCurrentPlayer().getPieces().get(0);
+        int finish = board.getRoute(color).size() - 1;
+        piece.moveTo(finish - 2);
 
-        piece.moveTo(finalIndex - 2);
-
-        // Special movement must not overshoot home.
-        assertFalse(board.moveSpecial(game, piece, PlayerColor.RED, 3));
-        assertEquals(finalIndex - 2, piece.getPathIndex());
-
-        // Exact special movement reaches home.
-        assertTrue(board.moveSpecial(game, piece, PlayerColor.RED, 2));
-        assertTrue(piece.isFinished(board, PlayerColor.RED));
+        assertFalse(board.moveSpecial(game, piece, color, 3));
+        assertEquals(finish - 2, piece.getPathIndex());
+        assertTrue(board.moveSpecial(game, piece, color, 2));
+        assertTrue(piece.isFinished(board, color));
     }
 
     private long count(List<Square> squares, Class<? extends Square> type) {
