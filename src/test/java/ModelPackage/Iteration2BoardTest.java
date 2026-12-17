@@ -240,6 +240,43 @@ class Iteration2BoardTest {
         }
     }
 
+    // FR-MOV-07, FR-CAP-07: a setback retraces the player's route across track boundaries.
+    @ParameterizedTest
+    @EnumSource(PlayerColor.class)
+    void backwardMovementCrossesInwardArrowsAndRespectsOuterBlocks(PlayerColor color) {
+        for (Difficulty difficulty : List.of(Difficulty.MEDIUM, Difficulty.HARD)) {
+            Board board = createBoard(difficulty, 42);
+            Game game = gameForMover(difficulty, board, color);
+            Piece piece = game.getCurrentPlayer().getPieces().get(0);
+            Player opponent = game.getPlayers().get(1);
+            List<Integer> route = board.getRoute(color);
+            int crossings = 0;
+            for (int i = 1; i < route.size() - 2; i++) {
+                if (!(board.getSquare(route.get(i)) instanceof ArrowSquare arrow)
+                        || arrow.getOwnerColor() != color || board.isHomePath(color, i + 1)) {
+                    continue;
+                }
+                String context = difficulty + " " + color + " at arrow " + arrow.getId();
+                piece.moveTo(i + 2);
+                assertTrue(board.moveSpecial(game, piece, color, -3), context);
+                assertEquals(i - 1, piece.getPathIndex(), context);
+
+                // The same physical square has a different index on the opponent's route.
+                int block = board.getRoute(opponent.getColor()).indexOf(route.get(i - 1));
+                assertTrue(block >= 0, context);
+                opponent.getPieces().get(0).moveTo(block);
+                opponent.getPieces().get(1).moveTo(block);
+                piece.moveTo(i + 2);
+                assertTrue(board.moveSpecial(game, piece, color, -3), context);
+                assertSame(arrow, piece.getCurrentSquare(board, color), context);
+                assertFalse(board.moveSpecial(game, piece, color, -1), context);
+                assertEquals(i, piece.getPathIndex(), context);
+                crossings++;
+            }
+            assertEquals(DifficultyConfig.forDifficulty(difficulty).getTrackCount() - 1, crossings);
+        }
+    }
+
     private Game gameForMover(Difficulty difficulty, Board board, PlayerColor color) {
         PlayerColor other = color == PlayerColor.RED ? PlayerColor.GREEN : PlayerColor.RED;
         return new Game(DifficultyConfig.forDifficulty(difficulty), board,
