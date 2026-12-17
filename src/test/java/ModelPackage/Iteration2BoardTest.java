@@ -108,9 +108,16 @@ class Iteration2BoardTest {
     private void assertRoutes(Difficulty difficulty, int[] boundaries) {
         Board board = createBoard(difficulty, 42);
         int trackCount = boundaries.length - 1;
+        Set<Integer> reachable = new HashSet<>();
         for (PlayerColor color : PlayerColor.values()) {
             List<Integer> route = board.getRoute(color);
-            assertEquals(route.size(), new HashSet<>(route).size());
+            Set<Integer> visited = new HashSet<>(route);
+            assertEquals(route.size(), visited.size());
+            // Each colour enters an inner track just after its arrow and completes a full circuit.
+            for (int id = 0; id < boundaries[trackCount - 1]; id++) {
+                assertTrue(visited.contains(id), difficulty + " " + color + " skips inner square " + id);
+            }
+            reachable.addAll(visited);
             assertTrue(board.getSquareAt(color, 0) instanceof StartSquare s
                     && s.getOwnerColor() == color);
             int homeStart = route.size() - 6;
@@ -162,6 +169,10 @@ class Iteration2BoardTest {
             assertEquals(trackCount, transitions);
             assertEquals(-1, currentTrack);
             assertNull(board.getNextSquare(color, route.size() - 1));
+        }
+        // Outer routes start at different corners, so check their coverage across all colours.
+        for (int id = boundaries[trackCount - 1]; id < boundaries[trackCount]; id++) {
+            assertTrue(reachable.contains(id), difficulty + " outer square " + id + " is unreachable");
         }
     }
 
