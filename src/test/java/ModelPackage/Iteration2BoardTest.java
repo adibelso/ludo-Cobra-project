@@ -176,6 +176,52 @@ class Iteration2BoardTest {
         }
     }
 
+    // FR-MOV-03: landing on an arrow consumes a step. Only the following step can turn inward.
+    @ParameterizedTest
+    @EnumSource(PlayerColor.class)
+    void crossingAnArrowMatchesStoppingOnItAndContinuing(PlayerColor color) {
+        for (Difficulty difficulty : List.of(Difficulty.MEDIUM, Difficulty.HARD)) {
+            Board board = createBoard(difficulty, 42);
+            Player player = new Player("Mover", color);
+            PlayerColor other = color == PlayerColor.RED ? PlayerColor.GREEN : PlayerColor.RED;
+            Game game = new Game(DifficultyConfig.forDifficulty(difficulty), board,
+                    List.of(player, new Player("Opponent", other)));
+            Piece piece = player.getPieces().get(0);
+            List<Integer> route = board.getRoute(color);
+            int[] boundaries = difficulty == Difficulty.MEDIUM ? new int[]{0, 52, 116} : new int[]{0, 52, 116, 188};
+            int track = boundaries.length - 2;
+            for (int i = 1; i < route.size() - 1; i++) {
+                if (!(board.getSquare(route.get(i)) instanceof ArrowSquare arrow)) {
+                    continue;
+                }
+                String context = difficulty + " " + color + " at arrow " + arrow.getId();
+                Square next = board.getSquare(route.get(i + 1));
+                piece.moveTo(i - 1);
+                Move crossing = onlyMove(game, board, 2);
+                assertEquals(List.of(arrow, next), crossing.getPath(), context);
+                board.applyMove(game, crossing);
+                assertSame(next, piece.getCurrentSquare(board, color), context);
+
+                piece.moveTo(i - 1);
+                board.applyMove(game, onlyMove(game, board, 1));
+                assertSame(arrow, piece.getCurrentSquare(board, color), context);
+                board.applyMove(game, onlyMove(game, board, 1));
+                assertSame(next, piece.getCurrentSquare(board, color), context);
+                if (arrow.getOwnerColor() == color) {
+                    track--;
+                }
+                assertEquals(track, trackOf(piece.getCurrentSquare(board, color).getId(), boundaries), context);
+            }
+            assertEquals(-1, track, "Each own arrow must lead inward, ending in the home column");
+        }
+    }
+
+    private Move onlyMove(Game game, Board board, int steps) {
+        List<Move> moves = board.getLegalMoves(game, new DiceRoll(steps, 2, RollType.NORMAL));
+        assertEquals(1, moves.size());
+        return moves.get(0);
+    }
+
     private int trackOf(int id, int[] boundaries) {
         for (int i = 0; i < boundaries.length - 1; i++) {
             if (id >= boundaries[i] && id < boundaries[i + 1]) return i;
