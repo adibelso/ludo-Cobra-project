@@ -24,11 +24,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
@@ -54,15 +52,15 @@ public final class GameView {
     private final VBox messages = new VBox(8);
     private final VBox sidePanel = new VBox(12);
     private final ScrollPane sideScroll;
-    private final Button rollButton = new Button();
+    private final DiceButton rollButton = new DiceButton();
     private final FlowPane toolbar = new FlowPane(12, 8);
     private final Label turnHeading = Ui.label("CURRENT TURN", "eyebrow");
     private final Label diceHeading = Ui.label("DICE", "eyebrow");
     private final Label diceHint =
             Ui.label("A 6 earns another roll. The third consecutive normal 6 is cancelled.", "muted");
-    private final HBox diceRow = new HBox(14);
+    private final HBox diceRow = new HBox(12);
     private final VBox turnCard = new VBox(6);
-    private final VBox diceCard = Ui.card();
+    private final VBox diceCard = new VBox(12);
     private final HBox narrowControls = new HBox(12);
     private final VBox movesCard;
     private final VBox playersCard;
@@ -91,18 +89,17 @@ public final class GameView {
         timer.setAccessibleText("Elapsed game time");
         root.setTop(toolbar);
 
-        rollButton.getStyleClass().add("primary");
-        rollButton.setAccessibleText("Roll the steps die");
-        rollButton.setGraphic(Ui.label("Roll", "h2"));
         rollButton.setOnAction(event -> {
             prompt.setText("Rolling...");
             onRoll.run();
         });
-        rollButton.setDisable(true);
-
-        diceRow.setAlignment(Pos.CENTER_LEFT);
+        narrowControls.getStyleClass().add("narrow-controls");
+        narrowControls.setFillHeight(false);
+        diceCard.getStyleClass().add("dice-card");
+        diceCard.setMaxHeight(Region.USE_PREF_SIZE);
+        diceRow.setAlignment(Pos.CENTER);
         HBox.setHgrow(rollSummary, Priority.ALWAYS);
-        diceRow.getChildren().addAll(rollButton, rollSummary);
+        diceRow.getChildren().add(rollButton);
         diceCard.getChildren().addAll(diceHeading, diceRow, diceHint);
 
         HBox gameInfo = new HBox(12, difficulty, timer);
@@ -189,7 +186,7 @@ public final class GameView {
         badge.setText(color.substring(0, 1));
         playerColor.setText("(" + title(color) + ")");
         turnCard.setStyle("-turn-accent: " + BoardView.hex(player.getColor()) + ";");
-        rollButton.setDisable(!active || game.getTurnStatus() != TurnStatus.AWAITING_ROLL);
+        rollButton.prepare(game, active && game.getTurnStatus() == TurnStatus.AWAITING_ROLL);
         prompt.setText(game.isFinished() ? "Game finished" : switch (game.getTurnStatus()) {
             case AWAITING_ROLL -> game.isSurpriseRollDue()
                     ? "Bonus roll: tap the dice (UltraBoost)" : "Tap the dice to roll";
@@ -222,7 +219,7 @@ public final class GameView {
         Integer special = roll.getSpecialResult();
         int movement = roll.getMovementValue();
 
-        rollButton.setGraphic(dieFace(steps));
+        rollButton.showResult(lastGame, roll);
 
         if (special == null) {
             rollSummary.setText(playerName + " rolled " + steps + "\nMovement: " + movement);
@@ -329,11 +326,6 @@ public final class GameView {
             label.setManaged(!compact);
             label.setVisible(!compact);
         }
-        double rollSize = compact ? 72 : 104;
-        rollButton.setMinSize(rollSize, rollSize);
-        rollButton.setPrefSize(rollSize, rollSize);
-        rollButton.setMaxSize(rollSize, rollSize);
-
         if (compact) {
             root.getStyleClass().add("game-compact");
             root.setPadding(new Insets(8, 12, 10, 12));
@@ -358,6 +350,8 @@ public final class GameView {
         body.setRight(null);
         body.setBottom(null);
         if (narrow) {
+            diceRow.getChildren().remove(rollSummary);
+            diceCard.getChildren().add(2, rollSummary);
             // Keep Roll visible beside the turn card even at the minimum window height.
             sidePanel.getChildren().removeAll(turnCard, diceCard);
             turnCard.setPrefWidth(320);
@@ -372,6 +366,8 @@ public final class GameView {
             BorderPane.setMargin(sideScroll, new Insets(16, 0, 0, 0));
             body.setBottom(sideScroll);
         } else {
+            diceCard.getChildren().remove(rollSummary);
+            diceRow.getChildren().add(rollSummary);
             sidePanel.getChildren().remove(narrowControls);
             narrowControls.getChildren().clear();
             turnCard.setPrefWidth(Region.USE_COMPUTED_SIZE);
@@ -385,27 +381,6 @@ public final class GameView {
             BorderPane.setMargin(sideScroll, new Insets(0, 0, 0, 16));
             body.setRight(sideScroll);
         }
-    }
-
-    /** Creates a graphical die showing the rolled value. */
-    private static StackPane dieFace(int value) {
-        GridPane grid = new GridPane();
-        grid.setHgap(7);
-        grid.setVgap(7);
-        grid.setAlignment(Pos.CENTER);
-        boolean[][] dots = new boolean[3][3];
-        if (value % 2 == 1) dots[1][1] = true;
-        if (value >= 2) { dots[0][0] = true; dots[2][2] = true; }
-        if (value >= 4) { dots[0][2] = true; dots[2][0] = true; }
-        if (value == 6) { dots[1][0] = true; dots[1][2] = true; }
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < 3; column++) {
-                Circle dot = new Circle(5, dots[row][column]
-                        ? Color.web("#1A0F29") : Color.TRANSPARENT);
-                grid.add(dot, column, row);
-            }
-        }
-        return new StackPane(grid);
     }
 
     private static String title(String text) {
