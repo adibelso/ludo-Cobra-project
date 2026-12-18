@@ -43,6 +43,7 @@ public final class GameController implements GameListener {
     private boolean acceptingActions;
     private boolean completionNotified;
     private boolean handlingAction;
+    private boolean rolling;
 
     public GameController(
             GameManager manager,
@@ -94,19 +95,22 @@ public final class GameController implements GameListener {
             return;
         }
 
-        handlingAction = true;
+        // The model publishes DICE_ROLLED synchronously and may advance the turn.
+        // Keep the original player visible until the single real result is revealed.
+        rolling = true;
         try {
             Player roller = game.getCurrentPlayer();
-            // rollDice() may already change the current player, so retain both
-            // the actor and the returned roll for the visible result.
             DiceRoll roll = manager.rollDice();
-            view.showRoll(roll, roller.getName());
-
-            view.showMessage(rollMessage(game, roller, roll));
+            view.animateRoll(() -> {
+                rolling = false;
+                if (!acceptingActions || manager.getActiveGame() != game) return;
+                refreshView();
+                view.showRoll(roll, roller.getName());
+                view.showMessage(rollMessage(game, roller, roll));
+            });
         } catch (IllegalArgumentException | IllegalStateException exception) {
+            rolling = false;
             reportActionFailure();
-        } finally {
-            handlingAction = false;
         }
     }
 
@@ -275,7 +279,7 @@ public final class GameController implements GameListener {
 
     /** Refreshes the active game and exposes moves only while waiting for a selection. */
     public void refreshView() {
-        if (game == null || manager.getActiveGame() != game) {
+        if (rolling || game == null || manager.getActiveGame() != game) {
             return;
         }
         List<Move> moves = acceptingActions && game.getStatus() == GameStatus.ACTIVE
@@ -305,6 +309,8 @@ public final class GameController implements GameListener {
      */
     public void deactivate() {
         acceptingActions = false;
+        view.stopDiceEffects();
+        rolling = false;
         manager.removeListener(this);
         view.setOnRoll(() -> { });
         view.setOnMoveSelected(move -> { });
@@ -313,7 +319,7 @@ public final class GameController implements GameListener {
     }
 
     private boolean canAct(TurnStatus expected) {
-        return acceptingActions && game != null
+        return acceptingActions && !rolling && game != null
                 && manager.getActiveGame() == game
                 && game.getStatus() == GameStatus.ACTIVE
                 && game.getTurnStatus() == expected;

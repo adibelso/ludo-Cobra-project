@@ -184,3 +184,7 @@
 }
 .narrow-controls .dice-card { -fx-padding: 5px; }
 .narrow-controls .button.dice-button { -fx-padding: 5px 8px; }
+.dice-card:rolling, .dice-card:rolling .button.dice-button:disabled {
+    -fx-border-color: #F08BCB;
+}
+.dice-button:disabled .die-label { -fx-opacity: 1; }

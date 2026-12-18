@@ -16,6 +16,7 @@ import ModelPackage.Player;
 import ModelPackage.Square;
 import ModelPackage.TurnStatus;
 import javafx.beans.binding.Bindings;
+import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -52,6 +53,7 @@ public final class GameView {
     private final VBox messages = new VBox(8);
     private final VBox sidePanel = new VBox(12);
     private final ScrollPane sideScroll;
+    private static final PseudoClass ROLLING = PseudoClass.getPseudoClass("rolling");
     private final DiceButton rollButton = new DiceButton();
     private final FlowPane toolbar = new FlowPane(12, 8);
     private final Label turnHeading = Ui.label("CURRENT TURN", "eyebrow");
@@ -89,10 +91,7 @@ public final class GameView {
         timer.setAccessibleText("Elapsed game time");
         root.setTop(toolbar);
 
-        rollButton.setOnAction(event -> {
-            prompt.setText("Rolling...");
-            onRoll.run();
-        });
+        rollButton.setOnAction(event -> onRoll.run());
         narrowControls.getStyleClass().add("narrow-controls");
         narrowControls.setFillHeight(false);
         diceCard.getStyleClass().add("dice-card");
@@ -197,6 +196,27 @@ public final class GameView {
         });
         refreshMoves(game, displayedMoves);
         refreshPlayers(game);
+    }
+
+    /** Keep the last board state visible while the dice move, without exposing new moves. */
+    public void animateRoll(Runnable reveal) {
+        prompt.setText("Rolling...");
+        // Reserve the space for the result without showing stale values or instructions.
+        rollSummary.setVisible(false);
+        moveButtons.setVisible(false);
+        diceCard.pseudoClassStateChanged(ROLLING, true);
+        rollButton.animateRoll(() -> {
+            diceCard.pseudoClassStateChanged(ROLLING, false);
+            rollSummary.setVisible(true);
+            moveButtons.setVisible(true);
+            reveal.run();
+        });
+    }
+
+    /** Discard pending presentation callbacks when the game screen closes. */
+    public void stopDiceEffects() {
+        rollButton.stopEffects();
+        diceCard.pseudoClassStateChanged(ROLLING, false);
     }
 
     /**
