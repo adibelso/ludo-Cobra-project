@@ -31,16 +31,19 @@ public final class SurpriseDialog {
      * @param surprise the surprise drawn by the model
      */
     public static void showEffect(Window owner, SurpriseType surprise) {
-        String message = switch (surprise) {
-            case DIRECT_HOME -> "Your piece goes straight home.";
+        Dialogs.notice(owner, "Surprise!", effectMessage(surprise));
+    }
+
+    /** A setback can trigger an effect on another player's piece (FR-UI-05). */
+    static String effectMessage(SurpriseType surprise) {
+        return switch (surprise) {
+            case DIRECT_HOME -> "The piece goes straight home.";
             case OPPONENT_BACK -> "No opponent piece can move back. The surprise was cancelled.";
-            case RETURN_CASTLE -> "Your piece returns to the castle.";
-            case BACK_THREE -> "Your piece attempts to move back three squares.";
+            case RETURN_CASTLE -> "The piece returns to the castle.";
+            case BACK_THREE -> "The piece attempts to move back three squares.";
             case LOSE_NEXT_TURN -> "You lose your next turn.";
             case EXTRA_ROLL -> "You get an extra roll with the Steps and UltraBoost dice.";
         };
-
-        Dialogs.notice(owner, "Surprise!", message);
     }
 
     /**
@@ -75,6 +78,7 @@ public final class SurpriseDialog {
         pieceBox.setDisable(true);
 
         Label status = new Label("Choose an opponent to see their eligible pieces.");
+        status.setWrapText(true);
         opponentBox.getSelectionModel().selectedIndexProperty().addListener(
                 (observable, oldIndex, newIndex) -> {
                     Player opponent = opponents.get(newIndex.intValue());
@@ -93,11 +97,12 @@ public final class SurpriseDialog {
                     pieceBox.setDisable(!hasEligiblePieces);
                     status.setText(hasEligiblePieces
                             ? "Choose a piece to move back."
-                            : "This opponent has no eligible pieces. Choose another opponent.");
+                            : "No eligible pieces. Choose another opponent.");
                 });
 
         VBox content = new VBox(10, opponentBox, pieceBox, status);
         content.setPadding(new Insets(12));
+        content.setPrefWidth(390);
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().getStylesheets().add(
                 SurpriseDialog.class.getResource("/styles/cobra.css").toExternalForm());
