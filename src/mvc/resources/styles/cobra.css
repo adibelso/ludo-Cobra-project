@@ -205,3 +205,27 @@
     -fx-stroke-width: 1.8px;
 }
 .dice-sound:selected SVGPath { -fx-stroke: #F4ECFB; }
+
+.dice-card .movement-formula {
+    -fx-background-color: #2D2149;
+    -fx-text-fill: #E3D4FB;
+    -fx-background-radius: 6px;
+    -fx-padding: 4px 8px;
+    -fx-font-family: "Monospaced";
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+}
+.dice-card .movement-hint { -fx-text-fill: #B3A3C8; -fx-font-size: 13px; }
+.game-feedback {
+    -fx-background-color: #1E1430;
+    -fx-border-color: #382851;
+    -fx-text-fill: #F4ECFB;
+    -fx-border-radius: 10px;
+    -fx-background-radius: 10px;
+    -fx-padding: 8px 12px;
+    -fx-font-size: 14px;
+    -fx-font-weight: 600;
+}
+.game-feedback.warning { -fx-background-color: #3A2B12; -fx-border-color: #6A4E1C; }
+.game-feedback.success { -fx-background-color: #163427; -fx-border-color: #2A5E43; }
+.game-feedback.penalty { -fx-background-color: #3F1725; -fx-border-color: #FF7A92; }

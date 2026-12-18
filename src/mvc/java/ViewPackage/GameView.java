@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 import ModelPackage.Board;
 import ModelPackage.DiceRoll;
 import ModelPackage.Game;
+import ModelPackage.Difficulty;
 import ModelPackage.GameStatus;
 import ModelPackage.HomeSquare;
 import ModelPackage.Move;
@@ -52,10 +53,16 @@ public final class GameView {
     private final Label playerColor = new Label();
     private final Label badge = new Label();
     private final Label prompt = Ui.label("Tap the dice to roll", "turn-instruction");
-    private final Label rollSummary = Ui.label("No roll yet", "muted");
+    /** Visual priority of the single current gameplay outcome. */
+    public enum Feedback { NORMAL, WARNING, SUCCESS, PENALTY }
+
+    private final Label formula = Ui.label("", "movement-formula");
+    private final Label movementHint = Ui.label("", "movement-hint");
+    private final VBox rollSummary = new VBox(6, formula, movementHint);
+    private final Label feedback = Ui.label("", "game-feedback");
+    private final Button nextPlayer = new Button("Next Player");
     private final VBox moveButtons = new VBox(8);
     private final VBox playerRows = new VBox(8);
-    private final VBox messages = new VBox(8);
     private final VBox sidePanel = new VBox(12);
     private final ScrollPane sideScroll;
     private static final PseudoClass ROLLING = PseudoClass.getPseudoClass("rolling");
@@ -70,10 +77,10 @@ public final class GameView {
     private final HBox diceRow = new HBox(12);
     private final VBox turnCard = new VBox(6);
     private final VBox diceCard = new VBox(12);
+    private final HBox gameInfo = new HBox(12);
     private final HBox narrowControls = new HBox(12);
     private final VBox movesCard;
     private final VBox playersCard;
-    private final VBox messagesCard;
     private Runnable onRoll = () -> { };
     private Runnable onRules = () -> { };
     private Runnable onLeave = () -> { };
@@ -82,7 +89,6 @@ public final class GameView {
     private final Button leaveButton = Ui.button("Back to Menu", "secondary", () -> onLeave.run());
     private Boolean narrowLayout;
     private Boolean compactLayout;
-    private int messageLimit = 4;
     private Game lastGame;
 
     private static final double COMPACT_HEIGHT = 1040;
@@ -110,11 +116,17 @@ public final class GameView {
         diceCard.setMaxHeight(Region.USE_PREF_SIZE);
         diceRow.setAlignment(Pos.CENTER);
         HBox.setHgrow(rollSummary, Priority.ALWAYS);
+        rollSummary.setMinWidth(0);
+        rollButton.setMinWidth(Region.USE_PREF_SIZE);
+        nextPlayer.getStyleClass().add("primary");
+        nextPlayer.setMaxWidth(Double.MAX_VALUE);
+        nextPlayer.setVisible(false);
+        nextPlayer.managedProperty().bind(nextPlayer.visibleProperty());
         diceRow.getChildren().add(rollButton);
         diceCard.getChildren().addAll(diceHeading, diceRow, diceHint);
 
         configureSound(soundEnabled);
-        HBox gameInfo = new HBox(12, difficulty, timer, soundToggle);
+        gameInfo.getChildren().addAll(difficulty, timer, soundToggle);
         gameInfo.getStyleClass().add("game-info");
         HBox.setHgrow(difficulty, Priority.ALWAYS);
         timer.getStyleClass().add("game-clock");
@@ -129,18 +141,18 @@ public final class GameView {
         header.setAlignment(Pos.CENTER_LEFT);
         turnCard.getStyleClass().add("turn-card");
         turnCard.getChildren().addAll(header, prompt);
-        for (VBox list : List.of(moveButtons, playerRows, messages)) {
+        for (VBox list : List.of(moveButtons, playerRows)) {
             list.getStyleClass().add("card-list");
         }
         movesCard = Ui.card(Ui.label("AVAILABLE MOVES", "eyebrow"), moveButtons);
         playersCard = Ui.card(Ui.label("PLAYERS", "eyebrow"), playerRows);
-        messagesCard = Ui.card(Ui.label("GAME UPDATES", "eyebrow"), messages);
+        movesCard.managedProperty().bind(movesCard.visibleProperty());
         sideScroll = Ui.scroll(sidePanel);
         sideScroll.setMinWidth(0);
         sideScroll.setPadding(Insets.EMPTY);
         HBox.setHgrow(turnCard, Priority.ALWAYS);
         HBox.setHgrow(diceCard, Priority.ALWAYS);
-        sidePanel.getChildren().addAll(gameInfo, movesCard, messagesCard, playersCard);
+        sidePanel.getChildren().addAll(gameInfo, movesCard, feedback, nextPlayer, playersCard);
         sidePanel.setMinHeight(Region.USE_PREF_SIZE);
 
         VBox legend = new VBox(5,
@@ -190,6 +202,11 @@ public final class GameView {
 
     public Parent getRoot() { return root; }
 
+    /** Only a deliberate activation can acknowledge a turn with no available move. */
+    public void setOnNextPlayer(Runnable handler) {
+        nextPlayer.setOnAction(event -> handler.run());
+    }
+
     public void setOnRoll(Runnable handler) {
         onRoll = Objects.requireNonNull(handler);
     }
@@ -208,23 +225,37 @@ public final class GameView {
 
     /** Updates the board and turn controls from the game and its currently legal moves. */
     public void refresh(Game game, List<Move> legalMoves) {
+        refresh(game, legalMoves, null);
+    }
+
+    /** Show the previous roller during a handoff while identifying the model's active player. */
+    public void refresh(Game game, List<Move> legalMoves, Player pendingRoller) {
         Objects.requireNonNull(game);
         Objects.requireNonNull(legalMoves);
+        boolean initial = lastGame != game;
         lastGame = game;
+        if (initial) clearRoll();
+        boolean pending = pendingRoller != null;
+        if (pending != nextPlayer.isVisible()) sideScroll.setVvalue(0);
+        nextPlayer.setVisible(pending);
+        nextPlayer.setDisable(!pending);
+        movesCard.setVisible(!pending);
+        turnHeading.setText(pending ? "LAST ROLL" : "CURRENT TURN");
         boolean active = game.getStatus() == GameStatus.ACTIVE;
         boolean choosingMove = active && game.getTurnStatus() == TurnStatus.AWAITING_MOVE;
         // Moves from an earlier roll must never remain selectable.
         List<Move> displayedMoves = choosingMove ? List.copyOf(legalMoves) : List.of();
         boardView.render(game, displayedMoves);
         difficulty.setText(title(game.getDifficulty().name()));
-        Player player = game.getCurrentPlayer();
+        Player player = pending ? pendingRoller : game.getCurrentPlayer();
         currentPlayer.setText(player.getName());
         String color = player.getColor().name();
         badge.setText(color.substring(0, 1));
         playerColor.setText("(" + title(color) + ")");
         turnCard.setStyle("-turn-accent: " + BoardView.hex(player.getColor()) + ";");
-        rollButton.prepare(game, active && game.getTurnStatus() == TurnStatus.AWAITING_ROLL);
-        prompt.setText(game.isFinished() ? "Game finished" : switch (game.getTurnStatus()) {
+        rollButton.prepare(game, !pending && active && game.getTurnStatus() == TurnStatus.AWAITING_ROLL);
+        prompt.setText(pending ? "Active player: " + game.getCurrentPlayer().getName() + " · Confirm below"
+                : game.isFinished() ? "Game finished" : switch (game.getTurnStatus()) {
             case AWAITING_ROLL -> game.isSurpriseRollDue()
                     ? "Bonus roll: tap the dice (UltraBoost)" : "Tap the dice to roll";
             case AWAITING_MOVE -> displayedMoves.isEmpty() ? "No legal move" : "Choose a highlighted piece";
@@ -240,12 +271,14 @@ public final class GameView {
     public void animateRoll(Runnable reveal) {
         prompt.setText("Rolling...");
         // Reserve the space for the result without showing stale values or instructions.
+        feedback.setVisible(false);
         rollSummary.setVisible(false);
         moveButtons.setVisible(false);
         diceCard.pseudoClassStateChanged(ROLLING, true);
         if (soundToggle.isSelected()) diceSound.play();
         rollButton.animateRoll(() -> {
             diceCard.pseudoClassStateChanged(ROLLING, false);
+            feedback.setVisible(true);
             rollSummary.setVisible(true);
             moveButtons.setVisible(true);
             reveal.run();
@@ -272,41 +305,44 @@ public final class GameView {
         prompt.setText(choosingPiece ? "Choose a piece" : "Choose an opponent");
     }
 
-    /** Uses the roll returned by rollDice(), even if the Model already passed the turn. */
+    /** Reset the formula and faces together when a new player accepts the controls. */
+    public void clearRoll() {
+        rollButton.clearResult();
+        formula.setText(lastGame.getDifficulty() == Difficulty.EASY ? "Move = S" : "M = S × (N − 1)");
+        movementHint.setText("Roll to see this turn’s movement.");
+    }
+
+    /** Display the actual roll and model result without recalculating movement in the view. */
     public void showRoll(DiceRoll roll, String playerName) {
-        Objects.requireNonNull(roll);
         int steps = roll.getStepsResult();
         Integer special = roll.getSpecialResult();
         int movement = roll.getMovementValue();
-
         rollButton.showResult(lastGame, roll);
-
+        String explanation = "Leaving the castle needs a 6.";
         if (special == null) {
-            rollSummary.setText(playerName + " rolled " + steps + "\nMovement: " + movement);
-            rollButton.setAccessibleText("Roll the steps die. Last result: " + steps);
+            formula.setText("Move = S = " + movement);
         } else {
-            rollSummary.setText(playerName + " rolled\nSteps (S): " + steps
-                    + " · Special die (N): " + special + "\nMovement (M): " + movement);
-            rollButton.setAccessibleText("Roll the dice. Last results: steps " + steps
-                    + ", special die " + special + ", movement " + movement);
+            formula.setText("M = S × (N − 1)\n= " + steps + " × (" + special + " − 1) = " + movement);
+            explanation = "Shared routes move M. Home lane moves S = " + steps + ". " + explanation;
         }
+        movementHint.setText(playerName + " rolled. " + explanation);
+        rollButton.setAccessibleText("Roll the dice. " + playerName + " rolled " + steps
+                + (special == null ? "" : ", special die " + special) + ", movement " + movement);
     }
-    
+
     /** Called by the timer integration; this screen does not start a timer. */
     public void updateTimer(String elapsedTime) {
         timer.setText(Objects.requireNonNull(elapsedTime));
     }
 
     public void showMessage(String message) {
-        Label label = Ui.label(Objects.requireNonNull(message), "body");
-        messages.getChildren().add(0, label);
-        trimMessages();
+        showMessage(message, Feedback.NORMAL);
     }
 
-    private void trimMessages() {
-        while (messages.getChildren().size() > messageLimit) {
-            messages.getChildren().remove(messages.getChildren().size() - 1);
-        }
+    /** Replace the previous action with a single, wrapping outcome card. */
+    public void showMessage(String message, Feedback tone) {
+        feedback.setText(message);
+        feedback.getStyleClass().setAll("label", "game-feedback", tone.name().toLowerCase(Locale.ROOT));
     }
 
     /** Rebuilds move controls for the current turn and available choices. */
@@ -390,14 +426,11 @@ public final class GameView {
             root.getStyleClass().add("game-compact");
             root.setPadding(new Insets(8, 12, 10, 12));
             toolbar.setPadding(new Insets(0, 0, 8, 0));
-            messageLimit = 3;
         } else {
             root.getStyleClass().remove("game-compact");
             root.setPadding(new Insets(12, 16, 16, 16));
             toolbar.setPadding(new Insets(0, 0, 12, 0));
-            messageLimit = 4;
         }
-        trimMessages();
         if (lastGame != null) {
             refreshPlayers(lastGame);
         }
@@ -410,6 +443,10 @@ public final class GameView {
         body.setRight(null);
         body.setBottom(null);
         if (narrow) {
+            // Keep the handoff within reach without scrolling past the dice on short screens.
+            sidePanel.getChildren().removeAll(gameInfo, nextPlayer);
+            toolbar.getChildren().add(gameInfo);
+            turnCard.getChildren().add(nextPlayer);
             diceRow.getChildren().remove(rollSummary);
             diceCard.getChildren().add(2, rollSummary);
             // Keep Roll visible beside the turn card even at the minimum window height.
@@ -417,7 +454,7 @@ public final class GameView {
             turnCard.setPrefWidth(320);
             diceCard.setPrefWidth(250);
             narrowControls.getChildren().setAll(turnCard, diceCard);
-            sidePanel.getChildren().add(1, narrowControls);
+            sidePanel.getChildren().add(0, narrowControls);
             sideScroll.setPrefWidth(-1);
             // Reserve space for the toolbar, board minimum and legend on short windows.
             sideScroll.prefHeightProperty().bind(Bindings.min(240, root.heightProperty().subtract(326)));
@@ -426,6 +463,11 @@ public final class GameView {
             BorderPane.setMargin(sideScroll, new Insets(16, 0, 0, 0));
             body.setBottom(sideScroll);
         } else {
+            if (toolbar.getChildren().remove(gameInfo)) {
+                sidePanel.getChildren().add(0, gameInfo);
+                turnCard.getChildren().remove(nextPlayer);
+                sidePanel.getChildren().add(sidePanel.getChildren().indexOf(feedback) + 1, nextPlayer);
+            }
             diceCard.getChildren().remove(rollSummary);
             diceRow.getChildren().add(rollSummary);
             sidePanel.getChildren().remove(narrowControls);

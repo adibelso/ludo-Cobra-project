@@ -152,6 +152,11 @@ final class DiceButton extends Button {
         return column;
     }
 
+    /** Force the next preparation to display the starting faces for the active difficulty. */
+    void clearResult() {
+        displayedType = null;
+    }
+
     /** Clear incompatible faces when a surprise changes the next die, keeping the last roll summary. */
     void prepare(Game game, boolean canRoll) {
         setDisable(!canRoll);
