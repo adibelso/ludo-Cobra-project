@@ -15,6 +15,7 @@ import ModelPackage.Move;
 import ModelPackage.Player;
 import ModelPackage.Square;
 import ModelPackage.TurnStatus;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -167,6 +168,7 @@ public final class GameView {
         onMoveSelected = Objects.requireNonNull(handler);
     }
 
+    /** Updates the board and turn controls from the game and its currently legal moves. */
     public void refresh(Game game, List<Move> legalMoves) {
         Objects.requireNonNull(game);
         Objects.requireNonNull(legalMoves);
@@ -240,6 +242,7 @@ public final class GameView {
         }
     }
 
+    /** Rebuilds move controls for the current turn and available choices. */
     private void refreshMoves(Game game, List<Move> legalMoves) {
         moveButtons.getChildren().clear();
         Player player = game.getCurrentPlayer();
@@ -268,6 +271,7 @@ public final class GameView {
         }
     }
 
+    /** Updates player progress and identifies the active player. */
     private void refreshPlayers(Game game) {
         playerRows.getChildren().clear();
         List<HBox> rows = new ArrayList<>();
@@ -355,6 +359,7 @@ public final class GameView {
         }
     }
 
+    /** Places the controls below the board in narrow windows and beside it otherwise. */
     private void arrangePanels(boolean narrow) {
         if (narrowLayout != null && narrowLayout == narrow) return;
         narrowLayout = narrow;
@@ -362,13 +367,15 @@ public final class GameView {
         body.setBottom(null);
         if (narrow) {
             sideScroll.setPrefWidth(-1);
-            sideScroll.setPrefHeight(240);
+            // Reserve space for the toolbar, board minimum and legend on short windows.
+            sideScroll.prefHeightProperty().bind(Bindings.min(240, root.heightProperty().subtract(310)));
             sideScroll.setMinHeight(120);
             sideScroll.setMaxWidth(Double.MAX_VALUE);
             sidePanel.setPadding(new Insets(12, 0, 0, 0));
             body.setBottom(sideScroll);
         } else {
             sideScroll.setMinHeight(0);
+            sideScroll.prefHeightProperty().unbind();
             sideScroll.setPrefHeight(-1);
             sideScroll.setPrefWidth(340);
             sideScroll.setMaxWidth(340);
@@ -377,6 +384,7 @@ public final class GameView {
         }
     }
 
+    /** Creates a graphical die showing the rolled value. */
     private static StackPane dieFace(int value) {
         GridPane grid = new GridPane();
         grid.setHgap(7);

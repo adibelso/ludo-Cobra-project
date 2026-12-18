@@ -70,7 +70,7 @@ public class GameSetting {
             String name = entry.getValue();
 
             // Names must contain 1-15 characters.
-            if (name.isBlank() || name.length() > 15) {
+            if (name.isBlank() || name.codePointCount(0, name.length()) > 15) {
                 return false;
             }
 

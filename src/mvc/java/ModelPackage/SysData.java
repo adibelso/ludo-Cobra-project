@@ -44,6 +44,7 @@ public class SysData {
     private static SysData instance;
     private volatile List<Question> questions;
     private boolean questionBankLoaded;
+    private String installationWarning;
     private static final int MIN_QUESTIONS = 30;
     private AdminCredential adminCredential;
     private boolean adminAuthenticated;
@@ -61,6 +62,9 @@ public class SysData {
      * added at the end only. {@code GameRecord.toCsvRow()} writes its fields in this order.
      */
     public static final String HISTORY_HEADER =
+            "gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,"
+                    + "3rd_place_name,4rd_place_name,game_duration(HH:MM:SS)";
+    private static final String LEGACY_HISTORY_HEADER =
             "gameID,difficulty,timestamp,1st_place_name,2nd_place_name,3rd_place_name,4th_place_name,game_duration";
 
     /** Rows skipped by the last {@link #loadHistory()} (NFR-REL-02). */
@@ -197,6 +201,7 @@ public class SysData {
         return -1;
     }
 
+    /** Persists the proposed bank before publishing it and returns any validation or save errors. */
     private List<String> saveQuestionChange(List<Question> candidate) {
         for (Difficulty level : Difficulty.values()) {
             if (candidate.stream().noneMatch(question -> question.getLevel() == level)) {
@@ -341,7 +346,9 @@ public class SysData {
 
     private static boolean isHistoryHeader(String line) {
         String text = line.startsWith("\uFEFF") ? line.substring(1) : line;
-        return text.replace(" ", "").equalsIgnoreCase(HISTORY_HEADER);
+        String compact = text.replace(" ", "");
+        return compact.equalsIgnoreCase(HISTORY_HEADER.replace(" ", ""))
+                || compact.equalsIgnoreCase(LEGACY_HISTORY_HEADER);
     }
 
     /**
@@ -482,6 +489,7 @@ public class SysData {
         }
     }
 
+    /** Writes the supplied bank as encrypted CSV to the local question file. */
     private void encryptQuestions(List<Question> bank) {
         try {
             Files.createDirectories(dataDirectory);
@@ -504,6 +512,7 @@ public class SysData {
         }
     }
 
+    /** Loads and decodes the local bank or its bundled fallback. */
     private void decryptQuestions() {
         Path file = dataDirectory.resolve(QUESTIONS_FILE);
         byte[] encrypted;
@@ -529,7 +538,7 @@ public class SysData {
      * folder. If the folder is not writable the default content is still returned, so the
      * application can run.
      */
-    private static byte[] installDefaultFile(String resource, Path file) throws IOException {
+    private byte[] installDefaultFile(String resource, Path file) throws IOException {
         byte[] content;
         try (InputStream in = SysData.class.getResourceAsStream(resource)) {
             if (in == null) {
@@ -540,14 +549,23 @@ public class SysData {
         try {
             Files.createDirectories(file.getParent());
             Files.write(file, content);
-        } catch (IOException ignored) {
-            // Read-only home folder: use the default content without saving a copy.
+        } catch (IOException failure) {
+            installationWarning = "Could not save " + file.getFileName()
+                    + ". Using the bundled copy in memory. Check data folder permissions.";
         }
         return content;
     }
 
+    /** @return a failed default-file installation notice once, or null if none is pending */
+    public synchronized String pollInstallationWarning() {
+        String warning = installationWarning;
+        installationWarning = null;
+        return warning;
+    }
+
     // ----- encryption (package-private for tests and the bank tool) -----
 
+    /** Returns the encrypted payload with the nonce needed to decrypt it. */
     static byte[] encrypt(byte[] plain) {
         try {
             byte[] iv = new byte[IV_LENGTH];
@@ -613,6 +631,7 @@ public class SysData {
         return result;
     }
 
+    /** Serializes questions in file column order with CSV escaping. */
     static String toCsv(List<Question> bank) {
         StringBuilder csv = new StringBuilder(CSV_HEADER).append('\n');
         for (Question question : bank) {
@@ -640,6 +659,7 @@ public class SysData {
         return field;
     }
 
+    /** Parses records without treating quoted commas or line breaks as delimiters. */
     private static List<List<String>> splitCsv(String csv) {
         List<List<String>> rows = new ArrayList<>();
         List<String> row = new ArrayList<>();

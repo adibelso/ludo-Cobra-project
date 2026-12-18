@@ -121,6 +121,7 @@ public final class QuestionDialog {
         dialog.showAndWait();
     }
 
+    /** Creates an owned dialog for a step in the question flow. */
     private static <T> Dialog<T> create(Window owner, String header) {
         Dialog<T> dialog = new Dialog<>();
         if (owner != null) {

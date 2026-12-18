@@ -252,6 +252,7 @@ public final class GameSetupView {
         summary.setManaged(false);
     }
 
+    /** Rebuilds the name and colour inputs for the selected player count. */
     private void rebuildPlayerRows() {
         // Detach controls before reusing them in newly constructed rows.
         for (var rowNode : playerRows.getChildren()) {
@@ -309,6 +310,7 @@ public final class GameSetupView {
         }
     }
 
+    /** Updates available colours to prevent duplicate player selections. */
     private void refreshColorChoices() {
         if (updatingColors) return;
         updatingColors = true;

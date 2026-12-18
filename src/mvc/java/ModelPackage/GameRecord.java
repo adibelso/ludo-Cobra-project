@@ -16,8 +16,8 @@ import java.util.regex.Pattern;
 /**
  * One completed game as a history row in the order of {@link SysData#HISTORY_HEADER}.
  *
- * <p>Until course template [4] is available, the team examples define uppercase difficulty
- * names and local timestamps at second precision (uuuu-MM-dd HH:mm:ss). IDs are opaque.
+ * <p>New games use the course CSV format. Previously saved rows with an ISO date and
+ * uppercase difficulty remain readable and retain their original format on round-trip.
  * Duration has at least two hour digits and two digits each for minutes and seconds.
  * The reader expects eight fields and the history store requires one physical line per row.</p>
  */
@@ -25,10 +25,14 @@ public class GameRecord {
     private static final int MAX_PLAYERS = 4;
     private static final int COLUMN_COUNT = 8;
     private static final DateTimeFormatter TIMESTAMP_FORMAT =
+            DateTimeFormatter.ofPattern("dd/MM/uuuu;HH:mm:ss", Locale.ROOT)
+                    .withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter LEGACY_TIMESTAMP =
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT)
                     .withResolverStyle(ResolverStyle.STRICT);
     private static final Pattern DURATION_FORMAT = Pattern.compile("([0-9]{2,}):([0-5][0-9]):([0-5][0-9])");
 
+    private boolean legacyFormat;
     private String gameId;
     private Difficulty difficulty;
     private LocalDateTime timestamp;
@@ -80,8 +84,8 @@ public class GameRecord {
 
         List<String> fields = new ArrayList<>(COLUMN_COUNT);
         fields.add(escape(gameId));
-        fields.add(difficulty.name());
-        fields.add(TIMESTAMP_FORMAT.format(timestamp));
+        fields.add(legacyFormat ? difficulty.name() : difficulty.name().toLowerCase(Locale.ROOT));
+        fields.add((legacyFormat ? LEGACY_TIMESTAMP : TIMESTAMP_FORMAT).format(timestamp));
         for (String name : rankedPlayerNames) {
             fields.add(escape(name));
         }
@@ -109,14 +113,19 @@ public class GameRecord {
             endOfRankings--;
         }
         try {
-            return create(fields.get(0), Difficulty.valueOf(fields.get(1)),
-                    LocalDateTime.parse(fields.get(2), TIMESTAMP_FORMAT),
+            String date = fields.get(2).strip();
+            boolean legacy = date.indexOf('/') < 0;
+            GameRecord record = create(fields.get(0), Difficulty.valueOf(fields.get(1).toUpperCase(Locale.ROOT)),
+                    LocalDateTime.parse(date, legacy ? LEGACY_TIMESTAMP : TIMESTAMP_FORMAT),
                     fields.subList(3, endOfRankings), parseDuration(fields.get(COLUMN_COUNT - 1)));
+            record.legacyFormat = legacy;
+            return record;
         } catch (DateTimeParseException exception) {
             throw new IllegalArgumentException("Invalid history timestamp.", exception);
         }
     }
 
+    /** Validates the record and copies the rankings for both completed games and imported rows. */
     private static GameRecord create(String id, Difficulty difficulty, LocalDateTime timestamp,
                                      List<String> names, long durationSeconds) {
         if (id.isBlank() || hasLineBreak(id) || difficulty == null || durationSeconds < 0) {
@@ -142,6 +151,7 @@ public class GameRecord {
         return record;
     }
 
+    /** Converts a CSV duration to seconds, rejecting malformed values and overflow. */
     private static long parseDuration(String value) {
         Matcher duration = DURATION_FORMAT.matcher(value);
         if (!duration.matches()) {
@@ -167,6 +177,7 @@ public class GameRecord {
         return field;
     }
 
+    /** Splits one history row while preserving empty places and quoted names. */
     private static List<String> parseFields(String row) {
         if (row == null || hasLineBreak(row)) {
             throw new IllegalArgumentException("History requires a single CSV line.");
@@ -200,6 +211,7 @@ public class GameRecord {
         return fields;
     }
 
+    /** Appends the unescaped field to value and returns the index after its closing quote. */
     private static int readQuotedField(String row, int start, StringBuilder value) {
         for (int index = start; index < row.length(); index++) {
             char character = row.charAt(index);

@@ -10,6 +10,7 @@ import javafx.stage.Screen;
 
 /** FR-UI-08. Rule text and board parameters from the supplied prototype. */
 public final class RulesView {
+    /** Displays the rules for the supplied owner window. */
     public static void show(javafx.stage.Window owner) {
         Dialog<Void> dialog = new Dialog<>(); dialog.initOwner(owner); dialog.setTitle("Game Rules");
         VBox content = new VBox(16, Ui.label("Rules", "h1"));
@@ -31,9 +32,9 @@ public final class RulesView {
             "Lose Next Turn cancels any pending bonus from a 6 and skips your next turn.",
             "Your own arrow sends your piece to the next inner route.",
             "Landing on a lone opponent on an unprotected square sends it to its castle. Safe, start, surprise and home-lane squares are protected. Question squares are not.",
-            "Two pieces of the same color on one square form a double block: opponents cannot pass or land there.",
+            "Two or more pieces of the same color on a shared track square form a double block: opponents cannot pass or land there.",
             "Questions: Easy ±1, Medium ±2, Hard ±3 squares for a correct or wrong answer.",
-            "Finishing needs an exact count. The game ends when all players but one have finished."
+            "Finishing needs an exact count unless a surprise sends the piece straight home. The game ends when all players but one have finished."
         };
         for(String rule:rules) content.getChildren().add(Ui.label("•  "+rule,"body"));
         content.getStyleClass().add("rules-content");

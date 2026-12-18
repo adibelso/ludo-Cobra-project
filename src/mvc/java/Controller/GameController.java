@@ -88,6 +88,7 @@ public final class GameController implements GameListener {
         view.showMessage(game.getCurrentPlayer().getName() + " starts. Roll the dice.");
     }
 
+    /** Handles a roll and updates the view for the resulting turn state. */
     public void rollDice() {
         if (!canAct(TurnStatus.AWAITING_ROLL) || handlingAction) {
             return;
@@ -126,6 +127,7 @@ public final class GameController implements GameListener {
                 + game.getCurrentPlayer().getName() + " plays next.";
     }
 
+    /** Rechecks the requested move against the active turn before resolving its effects. */
     public void selectMove(Move requestedMove) {
         if (!canAct(TurnStatus.AWAITING_MOVE) || handlingAction) {
             return;
@@ -271,6 +273,7 @@ public final class GameController implements GameListener {
         }
     }
 
+    /** Refreshes the active game and exposes moves only while waiting for a selection. */
     public void refreshView() {
         if (game == null || manager.getActiveGame() != game) {
             return;
@@ -316,6 +319,7 @@ public final class GameController implements GameListener {
                 && game.getTurnStatus() == expected;
     }
 
+    /** Returns the matching legal move or null if the request is stale. */
     private Move findCurrentMove(Move requested) {
         if (requested == null) {
             return null;
@@ -338,6 +342,7 @@ public final class GameController implements GameListener {
         return positions;
     }
 
+    /** Compares previous positions with the current board to report captured pieces. */
     private void describeCaptures(Map<Piece, Integer> previousPositions) {
         for (Player player : game.getPlayers()) {
             for (int index = 0; index < player.getPieces().size(); index++) {

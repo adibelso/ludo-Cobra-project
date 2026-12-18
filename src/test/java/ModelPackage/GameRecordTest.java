@@ -23,7 +23,7 @@ class GameRecordTest {
     private static final String PREFIX = "G1,EASY,2026-12-11 10:00:00,";
     private static final String TWO_PLAYER_ROW = PREFIX + "Noa,Itay,,,00:12:41";
     private static final DateTimeFormatter TIMESTAMP_FORMAT =
-            DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT);
+            DateTimeFormatter.ofPattern("dd/MM/uuuu;HH:mm:ss", Locale.ROOT);
 
     @Test
     void capturesExistingIdDifficultyAndFinishOrderWithTwoPlayers() {
@@ -32,7 +32,7 @@ class GameRecordTest {
 
         String[] fields = GameRecord.fromGame(game).toCsvRow().split(",", -1);
 
-        assertEquals(List.of(game.getGameId(), "MEDIUM", fields[2], "Itay", "Noa", "", "", "00:00:00"),
+        assertEquals(List.of(game.getGameId(), "medium", fields[2], "Itay", "Noa", "", "", "00:00:00"),
                 List.of(fields));
     }
 
@@ -96,6 +96,28 @@ class GameRecordTest {
         finish(game, 0);
 
         assertThrows(IllegalArgumentException.class, () -> GameRecord.fromGame(game));
+    }
+
+    @Test
+    void readsCourseExampleAndWritesItsTimestampFormat() {
+        GameRecord example = GameRecord.fromCsvRow("1,hard,19/10/2026;12:01:00 ,Mor,Noy,Safa,Muhammed,01:05:04");
+        assertEquals(LocalDateTime.of(2026, 10, 19, 12, 1), example.getTimestamp());
+        assertEquals(Difficulty.HARD, example.getDifficulty());
+        assertEquals("1,hard,19/10/2026;12:01:00,Mor,Noy,Safa,Muhammed,01:05:04", example.toCsvRow());
+    }
+
+    @Test
+    void readsLegacyAndCourseRecordsWithoutRewritingExistingHistory(@TempDir Path folder) throws IOException {
+        SysData data = new SysData(folder);
+        String old = "gameID,difficulty,timestamp,1st_place_name,2nd_place_name,3rd_place_name,4th_place_name,game_duration"
+                + "\n" + TWO_PLAYER_ROW + "\n";
+        Files.writeString(data.historyFile(), old);
+        Game game = newGame(Difficulty.HARD, "A", "B");
+        finish(game, 0);
+        data.appendGameRecord(GameRecord.fromGame(game));
+        assertTrue(Files.readString(data.historyFile()).startsWith(old));
+        assertEquals(2, data.loadHistory().size());
+        assertEquals(0, data.getSkippedHistoryRows());
     }
 
     @Test

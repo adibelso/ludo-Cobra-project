@@ -116,6 +116,7 @@ public final class AppNavigator {
             login.showError(exception.getMessage());
             return;
         }
+        showInstallationWarning();
         if (verified) {
             showQuestionManagement();
         } else {
@@ -134,6 +135,7 @@ public final class AppNavigator {
             showAdminLogin();
             return;
         }
+        showInstallationWarning();
         questionManagement = new QuestionManagementView(stage, this::closeQuestionManagement,
                 question -> saveQuestionChange(() -> data.addQuestion(question), "Question added."),
                 question -> saveQuestionChange(() -> data.updateQuestion(question), "Question updated."),
@@ -142,6 +144,7 @@ public final class AppNavigator {
         show(questionManagement.getRoot());
     }
 
+    /** Applies a wizard action and returns errors for display by the editor. */
     private List<String> saveQuestionChange(Supplier<List<String>> change, String message) {
         try {
             List<String> errors = change.get();
@@ -154,6 +157,7 @@ public final class AppNavigator {
         }
     }
 
+    /** Requests confirmation before removing the selected question. */
     private void deleteQuestion(Question question) {
         if (!Dialogs.confirm(stage, "Delete Question", "Delete question " + question.getId() + "?",
                 "Delete", "Cancel")) {
@@ -193,11 +197,20 @@ public final class AppNavigator {
                     exception.getMessage() + "\n\nQuestion squares will be skipped until the bank is fixed.");
             return;
         }
+        showInstallationWarning();
         List<String> problems = data.validateQuestionBank();
         if (!problems.isEmpty()) {
             Dialogs.notice(stage, "Question bank has problems",
                     String.join("\n", problems.subList(0, Math.min(5, problems.size())))
                             + (problems.size() > 5 ? "\n… and " + (problems.size() - 5) + " more." : ""));
+        }
+    }
+
+    /** Report a failed first-run copy even when the bundled data can still be used. */
+    private void showInstallationWarning() {
+        String warning = SysData.getInstance().pollInstallationWarning();
+        if (warning != null) {
+            Dialogs.notice(stage, "Local data", warning);
         }
     }
 
@@ -243,6 +256,7 @@ public final class AppNavigator {
         }
     }
 
+    /** Starts play from setup and connects the board to its game controller. */
     private void startGame(GameSetupView setup) {
         Map<Integer, String> errors = nameErrors(setup);
         GameSetting settings = new GameSetting(

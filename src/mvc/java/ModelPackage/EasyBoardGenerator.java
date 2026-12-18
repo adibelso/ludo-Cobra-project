@@ -21,6 +21,7 @@ final class EasyBoardGenerator extends BoardGenerator {
         return createEasyFixedSquares(config);
     }
 
+    /** Builds the fixed track by rotating the first quarter around the board centre. */
     static Map<Integer, Square> createEasyFixedSquares(DifficultyConfig config) {
         checkSupportedLayout(config);
         int armLength = config.getHomePathLength();

@@ -77,8 +77,9 @@ class SysDataHistoryTest {
     @Test
     @DisplayName("TC-HIS-01: the header has the 8 columns of the course template, in order")
     void headerFollowsTheCourseTemplate() {
-        assertEquals(List.of("gameID", "difficulty", "timestamp", "1st_place_name", "2nd_place_name",
-                        "3rd_place_name", "4th_place_name", "game_duration"),
+        assertEquals(List.of("gameID", "difficulty", "timestamp(DD/MM/YYYY; HH:MM:SS)",
+                        "1st_place_name", "2nd_place_name", "3rd_place_name", "4rd_place_name",
+                        "game_duration(HH:MM:SS)"),
                 List.of(SysData.HISTORY_HEADER.split(",")),
                 "history.csv must use the template columns (DC-06)");
     }
