@@ -97,8 +97,8 @@
                     <mainClass>ViewPackage.MainApp</mainClass>
                 </configuration>
             </plugin>
-            <!-- DC-07: "mvn clean package" builds target/ludo-cobra-iteration2.jar,
-                 a single runnable jar: java -jar ludo-cobra-iteration2.jar -->
+            <!-- DC-07: "mvn clean package" builds target/ludo-cobra-iteration3.jar,
+                 a single runnable jar: java -jar ludo-cobra-iteration3.jar -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>

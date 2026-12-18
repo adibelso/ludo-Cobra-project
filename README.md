@@ -10,23 +10,45 @@ Java 17 · JavaFX 17 · Maven · MVC · JUnit 5
 
 **Current development:** Iteration 3 — Complete System and Final Integration.
 
-See the [user guide](docs/UserGuide.md) for setup, gameplay and Question Management.
+Use the [player guide](docs/UserGuide.md) for your first game and the
+[administrator guide](docs/AdminGuide.md) to manage questions and local data.
+
+## Run the Iteration 3 JAR
+
+Open a terminal in the folder containing the delivered JAR. Check that Java is
+version 17 or later, then launch the game.
+
+```sh
+java -version
+java -jar ludo-cobra-iteration3.jar
+```
+
+The Main Menu opens. Choose **New Game** to play offline on one computer.
+The JAR includes JavaFX libraries for Windows x64 and Apple Silicon Macs.
+Use the source instructions below on Intel Macs.
 
 ## Build and run from source
 
-Install a JDK (17 or later) and Maven. Run the following commands from the project
-folder containing `pom.xml`.
+Install a JDK (17 or later) and Maven. Open a terminal in the folder containing
+`pom.xml`. The first build needs internet access to download dependencies.
 
 ```sh
 java -version
 mvn -version
-mvn clean compile
-mvn javafx:run
+mvn clean package
+java -jar target/ludo-cobra-iteration3.jar
 ```
 
-The first Maven run downloads the project dependencies. The administrator can open
-**Admin Login** from the Main Menu to view or change the encrypted question
-bank. The application keeps its local data under `~/.cobra-ludo/`.
+To launch directly from source, run `mvn clean javafx:run` instead of the last
+two commands. On Intel Macs use an Intel JDK and this source launch option.
+
+## Local data
+
+Each operating system user has a separate `.cobra-ludo` folder under their home
+directory. On a fresh profile the game installs 46 encrypted questions. Updates
+preserve the existing bank, including administrator edits. See the
+[local file and recovery instructions](docs/AdminGuide.md#where-the-data-is-stored)
+before replacing any data.
 
 ## Iteration 1 — Completed
 
@@ -113,11 +135,15 @@ src/test/java/        JUnit 5 tests
 docs/
   ClassDiagram_COBRA.drawio
   ClassDiagram_COBRA.png
+  UserGuide.md
+  AdminGuide.md
   AcceptanceTests_Iteration1.md
+  AcceptanceTests_Iteration3.md
   iteration2_scrumReport_COBRA.xlsx
 
 WORK_PLAN.md
 WORK_PLAN_ITERATION2.md
+WORK_PLAN_ITERATION3.md
 ```
 
 ## Class Diagram

@@ -1,34 +1,90 @@
-# COBRA Ludo user guide
+# COBRA Ludo player guide
 
-COBRA Ludo is a local desktop game for two to four players sharing one computer.
-Use JDK 17 or later and Maven to run the source version. From the project folder, enter:
+Two to four players share one computer. To win, bring all four of your pieces
+to the end of your home lane first.
 
-```sh
-mvn clean javafx:run
-```
+## Open the game
+
+With Java 17 or later installed, open a terminal in the folder containing the
+delivered file and run `java -jar ludo-cobra-iteration3.jar`. For platform details
+or a source build, see the [launch instructions](../README.md#run-the-iteration-3-jar).
 
 ## Start a game
 
-1. Choose **New Game** from the Main Menu.
-2. Select **Easy**, **Medium**, or **Hard**. Easy uses one shared track and the steps die. Medium and Hard add tracks, question squares, surprise squares and a second die.
-3. Add two to four players with distinct names and colours. Start the game after resolving any messages shown in the setup form.
+1. Select **New Game** on the Main Menu. Choose 2, 3 or 4 players and a difficulty.
+2. Give each player a different colour and a name of 1–15 characters. Names must be unique even when capitalisation differs.
+3. Select **Start game**. The first player listed goes first. The timer starts when the board appears.
+
+| Difficulty | Tracks | Dice | Special squares |
+|---|---:|---|---|
+| Easy | 1 | Steps only | No questions or surprises |
+| Medium | 2 | Steps and Boost (1–3) | 6 questions and 2 surprises |
+| Hard | 3 | Steps and UltraBoost (1–6) | 9 questions and 3 surprises |
 
 ## Take a turn
 
-1. Check the active player, then select **Roll**. A six on the steps die allows a piece to leave its castle and can earn another roll. A third consecutive six cancels that roll and passes the turn.
-2. Select a highlighted piece. If you can choose between actions or targets, follow the on-screen prompts. A square with two opposing pieces blocks the route. Landing on an unprotected square occupied by a lone opponent sends that piece back to its castle.
-3. On a question square, select and submit an answer. Correct and incorrect answers move the piece forward or backward according to the question's difficulty. On a surprise square, follow the effect shown by the game.
-4. Use an exact roll to reach the last home square. The game displays the finishing order when all but one player have finished. Start another game or return to the Main Menu from the results screen.
+1. Check **Current Turn** and click the die. The steps die gives a value **S** from 1 to 6.
+2. Choose a highlighted piece or select its move under **Available Moves**. Use one piece per roll. If there is no legal move, the game advances automatically.
+3. Follow any question or surprise prompts. Read **Game Updates** for the distance actually moved, captures and whose turn comes next.
 
-Open **Game Rules** for the full difficulty table and movement rules. To stop an unfinished game, confirm **Leave Game**. The unfinished game is discarded.
+### How far can I move?
+
+- **Castle.** A 6 on the steps die lets you place a piece on its start square unless an opponent blocks it. You can also choose another legal move.
+- **Shared tracks.** Move clockwise by S on Easy. On Medium and Hard the second die gives **N**, and movement is **S × (N − 1)**. For example, S = 3 and N = 3 moves a piece 6 squares. N = 1 gives zero shared-track movement.
+- **Arrows and home.** Your colour's arrow directs you inward. Keep using any remaining steps. A piece that starts its move in your home lane uses S alone. You need an exact count to finish unless a surprise sends the piece directly home.
+
+### Extra rolls
+
+A 6 earns another roll even if movement is zero or no move is available. The third
+consecutive **normal** 6 cancels that roll and ends the turn. Earlier moves stand.
+A surprise roll neither counts toward nor resets this sequence. Capturing or
+finishing a piece earns no bonus by itself.
+
+### Captures and blocks
+
+Landing on an unprotected square with one opponent sends that piece back to its
+castle. Start, safe, surprise and home squares are protected. Players may share
+protected squares on shared tracks. Only your pieces can enter your home lane.
+
+Two or more pieces of one colour on a shared square block opponents from landing
+there or passing through. The owner may pass or land there. A piece already sharing
+a protected square may leave. If a full move is available, choose one. Otherwise
+you can stop just before a block if you can advance at least one square.
+
+## Questions and surprises
+
+The owner of the piece that lands on a question answers, even if another player
+moved it. Choose one of four answers and press **Confirm**. There is no time limit.
+The result shows the correct answer. Press **Continue** to resume. A capture on
+the question square happens first and stays in effect even after a wrong answer.
+
+| Question colour | Correct | Wrong |
+|---|---|---|
+| Green (Easy) | Forward 1 | Back 1 |
+| Yellow (Medium) | Forward 2 | Back 2 |
+| Red (Hard) | Forward 3 | Back 3 |
+
+A surprise applies automatically. It can send the piece straight home or back to
+the castle, move it back three squares, or trigger one of these effects.
+
+- **Opponent setback.** Choose an opponent, select an eligible piece and press **Confirm**. If that opponent has no eligible pieces, choose another. If nobody qualifies, the effect is cancelled. The game rolls the steps die and moves the piece back half that value, rounded up.
+- **Extra roll.** Roll the steps and UltraBoost dice, even on Medium. A 6 still earns another roll.
+- **Lose next turn.** Any pending bonus from a 6 is cancelled and your next turn is skipped.
+
+Special movement stops before an opponent's block. Direct Home ignores blocks.
+Backward moves stop at the start square. Landing on another question or surprise
+activates it immediately. Staying in place does not trigger the square again.
+
+## Finish, leave or review a game
+
+- Open **Rules** during play or **Game Rules** from the Main Menu.
+- To leave early, choose **Back to Menu**, then **Leave game**. This discards the unfinished game. Choose **Keep playing** to resume.
+- When all but one player have finished, the results show the final ranking and duration. Choose **New Game**, **Main Menu** or **View History**.
+- Open **Game History** from the Main Menu to see saved dates, difficulties, rankings and durations. If **Game not saved** appears, the results are still visible. Record them before leaving the screen.
+- To close the application, choose **Exit** and confirm.
 
 ## Manage questions
 
-This screen requires the administrator password. Use **Admin Login** on the Main Menu to log in. The [administrator guide](AdminGuide.md) has the password, all validation rules and where the data is stored.
-
-- The table shows IDs, difficulty, text, all four answers and the number of the correct answer.
-- Use **Add** to enter a unique positive ID, the question, its difficulty and four distinct answers. Choose the correct answer by number and select **Save**.
-- Select a row and choose **Edit** to change its details. The question keeps its ID.
-- Select a row and choose **Delete**, then confirm. At least 30 questions and one question at each difficulty must remain.
-- A success message appears when the change has been saved. If the application reports an error, correct the form and try again. Saved changes apply from the next game.
-- **Back to Menu** ends the administrator session. Opening Question Management again requires the password.
+Authorised administrators can select **Admin Login** on the Main Menu.
+The [administrator guide](AdminGuide.md) explains how to add, edit, delete
+and recover questions. Saved changes apply from the next game.
