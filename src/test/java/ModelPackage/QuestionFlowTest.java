@@ -2,6 +2,7 @@ package ModelPackage;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayDeque;
@@ -38,7 +39,8 @@ class QuestionFlowTest {
 
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
         assertEquals(Difficulty.MEDIUM, s.manager.getPendingQuestion().getLevel());
-        assertSame(s.red, s.game.getCurrentPlayer(), "the player who landed answers");
+        assertSame(s.red, s.game.getCurrentPlayer());
+        assertSame(s.red, s.manager.getQuestionPlayer());
         assertEquals(new HashSet<>(s.manager.getPendingQuestion().getAnswers()),
                 new HashSet<>(s.manager.getDisplayedAnswers()));
         assertThrows(IllegalStateException.class, s.manager::rollDice, "no roll before the answer");
@@ -49,6 +51,7 @@ class QuestionFlowTest {
         Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
 
         assertNull(s.manager.getPendingQuestion());
+        assertNull(s.manager.getQuestionPlayer());
         assertTrue(s.manager.getDisplayedAnswers().isEmpty());
         assertThrows(IllegalStateException.class, () -> s.manager.answerQuestion(0));
     }
@@ -90,6 +93,25 @@ class QuestionFlowTest {
         assertEquals(QUESTION + 1, s.piece.getPathIndex());
     }
 
+    @ParameterizedTest
+    @CsvSource({"EASY, false, -1", "MEDIUM, false, -2", "HARD, true, 3"})
+    void confirmedAnswerMovesOnceByTheSquareLevel(Difficulty level, boolean correct, int delta) {
+        Setup s = new Setup(level, bank(Difficulty.values()), 2);
+        s.rollAndMove();
+        int choice = s.displayedIndex(correct);
+        assertEquals(level, s.manager.getPendingQuestion().getLevel());
+        assertEquals(4, s.manager.getDisplayedAnswers().size());
+        assertTrue(s.manager.pollNotices().stream().noneMatch(n -> n.contains(RIGHT)));
+
+        assertEquals(correct, s.manager.answerQuestion(choice));
+
+        assertEquals(QUESTION + delta, s.piece.getPathIndex());
+        assertTrue(s.manager.getDisplayedAnswers().isEmpty());
+        assertThrows(IllegalStateException.class, () -> s.manager.answerQuestion(choice));
+        assertEquals(QUESTION + delta, s.piece.getPathIndex());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
     @Test
     void answerAfterASixKeepsTheExtraRoll() {
         Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 5);
@@ -107,9 +129,13 @@ class QuestionFlowTest {
         Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
         s.rollAndMove();
 
+        List<String> displayed = s.manager.getDisplayedAnswers();
         assertThrows(IllegalArgumentException.class, () -> s.manager.answerQuestion(4));
         assertThrows(IllegalArgumentException.class, () -> s.manager.answerQuestion(-1));
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus(), "still waiting");
+        assertEquals(displayed, s.manager.getDisplayedAnswers());
+        assertSame(s.red, s.manager.getQuestionPlayer());
+        assertEquals(QUESTION, s.piece.getPathIndex());
     }
 
     // ----- FR-CAP-08: capture first, then the question -----
@@ -271,6 +297,50 @@ class QuestionFlowTest {
         assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.contains("no hard questions")));
     }
 
+    @Test
+    void invalidOnlyLevelSkipsQuestionButPreservesCaptureAndExtraRoll() {
+        Question invalid = new Question(7, "Invalid key", Difficulty.HARD, List.of("A", "B", "C", "D"), 4);
+        Setup s = new Setup(Difficulty.HARD, List.of(invalid), 5);
+        s.piece.moveTo(QUESTION - 6);
+        Piece victim = s.green.getPieces().get(0);
+        s.placeOnRedIndex(victim, PlayerColor.GREEN, QUESTION);
+
+        s.rollAndMove();
+
+        assertTrue(victim.isInCastle());
+        assertEquals(QUESTION, s.piece.getPathIndex());
+        assertNull(s.manager.getPendingQuestion());
+        assertNull(s.manager.getQuestionPlayer());
+        assertTrue(s.manager.getDisplayedAnswers().isEmpty());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.contains("no hard questions")));
+        assertSame(s.red, s.game.getCurrentPlayer());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+    }
+
+    @Test
+    void playersShareOneQuestionCycleAcrossTurns() {
+        List<Question> questions = List.of(
+                new Question(1, "First?", Difficulty.EASY, List.of(RIGHT, "A", "B", "C"), 0),
+                new Question(2, "Second?", Difficulty.EASY, List.of("A", "B", "C", RIGHT), 3));
+        Setup s = new Setup(Difficulty.EASY, questions, 2, 2);
+        int squareId = s.board.getRoute(PlayerColor.RED).get(QUESTION);
+        int greenIndex = s.board.getRoute(PlayerColor.GREEN).indexOf(squareId);
+        Piece green = s.green.getPieces().get(0);
+        green.moveTo(greenIndex - 3);
+
+        s.rollAndMove();
+        int firstId = s.manager.getPendingQuestion().getId();
+        s.manager.answerQuestion(s.displayedIndex(true));
+        assertSame(s.green, s.game.getCurrentPlayer());
+        s.manager.rollDice();
+        s.manager.executeMove(s.manager.getLegalMoves().stream()
+                .filter(move -> move.getPiece() == green).findFirst().orElseThrow());
+
+        assertEquals(greenIndex, green.getPathIndex());
+        assertSame(s.green, s.manager.getQuestionPlayer());
+        assertNotEquals(firstId, s.manager.getPendingQuestion().getId());
+    }
+
     // ----- FR-QST-05: bank changes apply from the next game -----
 
     @Test
@@ -283,6 +353,8 @@ class QuestionFlowTest {
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus(), "running game keeps its questions");
 
         Game next = s.manager.startGame(s.settings);
+        assertNull(s.manager.getQuestionPlayer());
+        assertTrue(s.manager.getDisplayedAnswers().isEmpty());
         assertFalse(next.getQuestionDeck().hasQuestions(Difficulty.MEDIUM), "the next game uses the new bank");
     }
 

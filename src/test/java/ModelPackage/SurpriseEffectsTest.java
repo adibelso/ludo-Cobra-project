@@ -366,11 +366,13 @@ class SurpriseEffectsTest {
         Setup s = setupSetbackQuestion();
         Piece target = s.green.getPieces().get(0);
         s.rollAndMove();
+        assertNull(s.manager.getQuestionPlayer());
         s.manager.chooseSurpriseTarget(target);
 
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
         assertEquals(Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
         assertSame(s.red, s.game.getCurrentPlayer());
+        assertSame(s.green, s.manager.getQuestionPlayer());
         assertTrue(s.manager.getSurpriseTargets().isEmpty());
     }
 
@@ -438,12 +440,14 @@ class SurpriseEffectsTest {
         assertEquals(second.getId(), target.getCurrentSquare(s.board, PlayerColor.GREEN).getId());
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
         assertSame(s.red, s.game.getCurrentPlayer());
+        assertSame(s.green, s.manager.getQuestionPlayer());
 
         s.manager.answerQuestion(s.manager.getDisplayedAnswers().indexOf("2"));
 
         assertSame(s.board.getSquareAt(PlayerColor.RED, 33), target.getCurrentSquare(s.board, PlayerColor.GREEN));
         assertEquals(SURPRISE, s.piece.getPathIndex());
         assertNull(s.manager.getPendingQuestion());
+        assertNull(s.manager.getQuestionPlayer());
         assertNull(s.manager.pollSurprise());
         assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
         assertSame(s.green, s.game.getCurrentPlayer());

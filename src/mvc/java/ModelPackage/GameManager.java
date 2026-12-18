@@ -128,7 +128,7 @@ public class GameManager {
     }
 
     /**
-     * @return the question the current player must answer (SRS FR-QST-01), or null if the turn is
+     * @return the question the landing piece’s owner must answer (SRS FR-QST-01), or null if the turn is
      *         not waiting for an answer
      */
     public Question getPendingQuestion() {
@@ -136,6 +136,14 @@ public class GameManager {
             return null;
         }
         return pendingQuestion;
+    }
+
+    /**
+     * A setback can trigger a question for someone other than the roller (FR-QST-02).
+     * @return the owner of the landing piece, or null while no question is pending
+     */
+    public Player getQuestionPlayer() {
+        return getPendingQuestion() == null ? null : activeGame.getOwner(pendingPiece);
     }
 
     /**

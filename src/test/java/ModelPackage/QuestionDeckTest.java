@@ -63,6 +63,18 @@ class QuestionDeckTest {
     }
 
     @Test
+    void invalidQuestionsAreExcludedFromEveryCycleWithoutEditingTheBank() {
+        List<Question> questions = bank(1, 0);
+        questions.add(new Question(2, "Duplicate answers", Difficulty.EASY, List.of("A", "a", "C", "D"), 0));
+        QuestionDeck deck = new QuestionDeck(questions, new Random(1));
+
+        for (int draw = 0; draw < 3; draw++) {
+            assertEquals(1, deck.drawQuestion(Difficulty.EASY).getId());
+        }
+        assertEquals(2, questions.size());
+    }
+
+    @Test
     void emptyLevelHasNoQuestions() {
         QuestionDeck deck = new QuestionDeck(bank(2, 0), new Random(1));
         assertTrue(deck.hasQuestions(Difficulty.EASY));

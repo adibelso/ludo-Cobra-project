@@ -238,7 +238,7 @@ public final class GameController implements GameListener {
     private void askQuestion(Window owner) {
         Question question = manager.getPendingQuestion();
         List<String> answers = manager.getDisplayedAnswers();
-        int chosen = QuestionDialog.ask(owner, game.getCurrentPlayer().getName(),
+        int chosen = QuestionDialog.ask(owner, manager.getQuestionPlayer().getName(),
                 question.getLevel(), question.getText(), answers);
         boolean correct = manager.answerQuestion(chosen);
         QuestionDialog.showResult(owner, correct, answers.get(chosen), question.getCorrectAnswer());
