@@ -13,6 +13,7 @@ import ModelPackage.GameListener;
 import ModelPackage.GameManager;
 import ModelPackage.GameSetting;
 import ModelPackage.GameStatus;
+import ModelPackage.HomeSquare;
 import ModelPackage.Move;
 import ModelPackage.Piece;
 import ModelPackage.Player;
@@ -146,17 +147,7 @@ public final class GameController implements GameListener {
             // Executes movement, capture, finishing and turn advancement in Model.
             manager.executeMove(currentMove);
 
-            String message = player.getName() + " moved piece " + pieceNumber;
-            if (currentMove.isCastleExit()) {
-                message += " out of the castle.";
-            } else if (currentMove.getPiece().isFinished(game.getBoard(), player.getColor())) {
-                message += " to the finish.";
-            } else if (currentMove.isPartial()) {
-                message += " to the square before a block.";
-            } else {
-                message += ".";
-            }
-            view.showMessage(message);
+            view.showMessage(diceMoveMessage(player.getName(), pieceNumber, currentMove));
             handleSquareEffects();
 
             if (game.getFinishingOrder().size() > previousRankCount
@@ -181,6 +172,21 @@ public final class GameController implements GameListener {
         } finally {
             handlingAction = false;
         }
+    }
+
+    /** Use the original dice path even if a subsequent square effect has already moved the piece. */
+    static String diceMoveMessage(String playerName, int pieceNumber, Move move) {
+        String message = playerName + "'s piece " + pieceNumber + " moved";
+        if (move.isCastleExit()) {
+            return message + " out of the castle.";
+        }
+        int distance = move.getPath().size();
+        String squares = distance == 1 ? " square" : " squares";
+        String ending = move.isPartial() ? " before a block." : ".";
+        if (move.getPath().get(distance - 1) instanceof HomeSquare home && home.isFinalSquare()) {
+            ending = " to the finish.";
+        }
+        return message + " " + distance + squares + ending;
     }
 
     /**

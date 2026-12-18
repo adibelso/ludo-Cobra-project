@@ -90,6 +90,7 @@ class SurpriseEffectsTest {
 
         s.rollAndMove();
 
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.endsWith("moves back 3 squares.")));
         assertTrue(s.piece.isInCastle(), "FR-QST-04: the second surprise square was activated");
         assertEquals(SurpriseType.BACK_THREE, s.manager.pollSurprise());
         assertEquals(SurpriseType.RETURN_CASTLE, s.manager.pollSurprise());
@@ -233,6 +234,36 @@ class SurpriseEffectsTest {
     }
 
     @Test
+    void setbackKeepsTheDieValueSeparateFromTheDistanceBeforeABlock() {
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2, 4);
+        Piece target = s.green.getPieces().get(0);
+        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+        s.makeRegular(34);
+        s.red.getPieces().get(1).moveTo(33);
+        s.red.getPieces().get(2).moveTo(33);
+        int before = target.getPathIndex();
+
+        s.rollAndMove();
+        s.manager.chooseSurpriseTarget(target);
+
+        assertEquals(before - 1, target.getPathIndex());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n ->
+                n.startsWith("Setback die: 5.") && n.endsWith("moves back 1 square.")));
+    }
+
+    @Test
+    void backThreeReportsTwoSquaresWhenItReachesStart() {
+        Setup s = new Setup(rules(SurpriseType.BACK_THREE), 2, 0);
+        s.piece.moveTo(1);
+        s.makeSurprise(2);
+
+        s.rollAndMove();
+
+        assertEquals(0, s.piece.getPathIndex());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.endsWith("moves back 2 squares.")));
+    }
+
+    @Test
     void opponentSetbackActivatesAQuestionOnTheTargetsRoute() {
         Setup s = setupSetbackQuestion();
         Piece target = s.green.getPieces().get(0);
@@ -341,6 +372,9 @@ class SurpriseEffectsTest {
         s.rollAndMove();
         s.manager.chooseSurpriseTarget(target);
 
+        List<String> notices = s.manager.pollNotices();
+        assertTrue(notices.stream().anyMatch(n -> n.endsWith("moves back 1 square.")));
+        assertTrue(notices.stream().anyMatch(n -> n.endsWith("cannot move back and stays.")));
         assertSame(s.board.getSquareAt(PlayerColor.RED, 34), target.getCurrentSquare(s.board, PlayerColor.GREEN));
         assertEquals(SurpriseType.OPPONENT_BACK, s.manager.pollSurprise());
         assertEquals(SurpriseType.BACK_THREE, s.manager.pollSurprise());

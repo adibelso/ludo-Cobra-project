@@ -65,7 +65,7 @@ class QuestionFlowTest {
         assertEquals(QUESTION + 2, s.piece.getPathIndex(), "Medium: 2 squares forward");
         assertSame(s.green, s.game.getCurrentPlayer(), "S = 3: the turn passes");
         assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
-        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.startsWith("Correct!")));
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.startsWith("Correct!") && n.endsWith("moves forward 2 squares.")));
     }
 
     @Test
@@ -172,6 +172,8 @@ class QuestionFlowTest {
         s.manager.answerQuestion(s.displayedIndex(true));
 
         assertEquals(QUESTION + blockDistance - 1, s.piece.getPathIndex());
+        String expected = blockDistance == 1 ? "cannot move forward and stays." : "moves forward 1 square.";
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.endsWith(expected)));
         if (blockDistance == 1) {
             assertNull(s.manager.getPendingQuestion());
             assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
@@ -181,6 +183,34 @@ class QuestionFlowTest {
             assertEquals(Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
             assertSame(s.red, s.game.getCurrentPlayer());
         }
+    }
+
+    @Test
+    void wrongAnswerReportsOnlyTheDistanceBackToStart() {
+        Setup s = new Setup(Difficulty.HARD, bank(Difficulty.values()), 0);
+        s.piece.moveTo(0);
+        s.makeQuestion(1, Difficulty.HARD);
+        s.rollAndMove();
+
+        s.manager.answerQuestion(s.displayedIndex(false));
+
+        assertEquals(0, s.piece.getPathIndex());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.endsWith("moves back 1 square.")));
+    }
+
+    @Test
+    void overshootingHomeReportsNoMovement() {
+        Setup s = new Setup(Difficulty.HARD, bank(Difficulty.values()), 0);
+        int penultimate = s.board.getRoute(PlayerColor.RED).size() - 2;
+        // Synthetic landing to exercise the notice. Generated boards exclude home questions.
+        s.makeQuestion(penultimate, Difficulty.HARD);
+        s.piece.moveTo(penultimate - 1);
+        s.rollAndMove();
+
+        s.manager.answerQuestion(s.displayedIndex(true));
+
+        assertEquals(penultimate, s.piece.getPathIndex());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.endsWith("cannot move forward and stays.")));
     }
 
     // ----- FR-QST-06: a level without questions is skipped with a notice -----
