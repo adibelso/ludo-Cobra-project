@@ -2,6 +2,7 @@ package ViewPackage;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import ModelPackage.Piece;
 import ModelPackage.Player;
@@ -52,10 +53,12 @@ public final class SurpriseDialog {
      * @param owner the game window that owns the dialog
      * @param opponents the opponents available for selection
      * @param eligiblePieces the pieces the model allows the player to choose
+     * @param onTargetStep receives true when a piece can be selected for the opponent
      * @return the confirmed piece, or an empty result if no piece is eligible
      */
     public static Optional<Piece> chooseTarget(
-            Window owner, List<Player> opponents, List<Piece> eligiblePieces) {
+            Window owner, List<Player> opponents, List<Piece> eligiblePieces,
+            Consumer<Boolean> onTargetStep) {
         if (eligiblePieces.isEmpty()) {
             return Optional.empty();
         }
@@ -95,6 +98,7 @@ public final class SurpriseDialog {
 
                     boolean hasEligiblePieces = !pieceBox.getItems().isEmpty();
                     pieceBox.setDisable(!hasEligiblePieces);
+                    onTargetStep.accept(hasEligiblePieces);
                     status.setText(hasEligiblePieces
                             ? "Choose a piece to move back."
                             : "No eligible pieces. Choose another opponent.");

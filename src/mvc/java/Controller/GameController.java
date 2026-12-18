@@ -220,7 +220,7 @@ public final class GameController implements GameListener {
                         .filter(player -> player != game.getCurrentPlayer())
                         .toList();
 
-                SurpriseDialog.chooseTarget(owner, opponents, manager.getSurpriseTargets())
+                SurpriseDialog.chooseTarget(owner, opponents, manager.getSurpriseTargets(), view::showTargetStep)
                         .ifPresent(target -> {
                             manager.chooseSurpriseTarget(target);
                             if (!game.isFinished()) {

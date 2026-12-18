@@ -32,7 +32,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
-import javafx.scene.shape.Rectangle;
 
 /**
  * Iteration 1 game screen. The controller supplies game state and legal moves.
@@ -45,13 +44,15 @@ public final class GameView {
     private final BoardView boardView = new BoardView();
     private final Label difficulty = Ui.label("Easy", "eyebrow");
     private final Label timer = Ui.label("00:00", "body");
-    private final Label currentPlayer = Ui.label("", "h1");
-    private final Label prompt = Ui.label("Tap the dice to roll", "muted");
+    private final Label currentPlayer = Ui.label("", "turn-name");
+    private final Label playerColor = new Label();
+    private final Label badge = new Label();
+    private final Label prompt = Ui.label("Tap the dice to roll", "turn-instruction");
     private final Label rollSummary = Ui.label("No roll yet", "muted");
     private final VBox moveButtons = new VBox(8);
     private final VBox playerRows = new VBox(8);
     private final VBox messages = new VBox(8);
-    private final VBox sidePanel = new VBox(14);
+    private final VBox sidePanel = new VBox(12);
     private final ScrollPane sideScroll;
     private final Button rollButton = new Button();
     private final FlowPane toolbar = new FlowPane(12, 8);
@@ -60,11 +61,9 @@ public final class GameView {
     private final Label diceHint =
             Ui.label("A 6 earns another roll. The third consecutive normal 6 is cancelled.", "muted");
     private final HBox diceRow = new HBox(14);
-    private final VBox turnCard = Ui.card();
+    private final VBox turnCard = new VBox(6);
     private final VBox diceCard = Ui.card();
-    private final VBox compactTurnInfo = new VBox(2);
-    private final HBox compactTurnRow = new HBox(12);
-    private final VBox compactTurnCard = Ui.card();
+    private final HBox narrowControls = new HBox(12);
     private final VBox movesCard;
     private final VBox playersCard;
     private final VBox messagesCard;
@@ -79,32 +78,48 @@ public final class GameView {
     private int messageLimit = 4;
     private Game lastGame;
 
-    /**
-     * Below this window height the screen uses its compact layout (FR-UI-11);
-     * the full side panel (four moves) needs about 1030 px, so taller windows never scroll either.
-     */
     private static final double COMPACT_HEIGHT = 1040;
 
+    /** Builds the gameplay layout once so resizing retains each control and its handlers. */
     public GameView() {
         root.setPadding(new Insets(12, 16, 16, 16));
         root.setMinSize(0, 0);
 
         toolbar.setAlignment(Pos.CENTER_LEFT);
         toolbar.setPadding(new Insets(0, 0, 12, 0));
-        toolbar.getChildren().addAll(difficulty, timer, rulesButton, leaveButton);
+        toolbar.getChildren().addAll(rulesButton, leaveButton);
         timer.setAccessibleText("Elapsed game time");
         root.setTop(toolbar);
 
         rollButton.getStyleClass().add("primary");
         rollButton.setAccessibleText("Roll the steps die");
         rollButton.setGraphic(Ui.label("Roll", "h2"));
-        rollButton.setOnAction(event -> onRoll.run());
+        rollButton.setOnAction(event -> {
+            prompt.setText("Rolling...");
+            onRoll.run();
+        });
         rollButton.setDisable(true);
 
         diceRow.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(rollSummary, Priority.ALWAYS);
-        compactTurnRow.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(compactTurnInfo, Priority.ALWAYS);
+        diceRow.getChildren().addAll(rollButton, rollSummary);
+        diceCard.getChildren().addAll(diceHeading, diceRow, diceHint);
+
+        HBox gameInfo = new HBox(12, difficulty, timer);
+        gameInfo.getStyleClass().add("game-info");
+        HBox.setHgrow(difficulty, Priority.ALWAYS);
+        timer.getStyleClass().add("game-clock");
+        badge.getStyleClass().add("turn-badge");
+        playerColor.getStyleClass().add("turn-color");
+        playerColor.setMinWidth(Region.USE_PREF_SIZE);
+        HBox identity = new HBox(6, currentPlayer, playerColor);
+        identity.setAlignment(Pos.BASELINE_LEFT);
+        VBox details = new VBox(1, turnHeading, identity);
+        HBox.setHgrow(details, Priority.ALWAYS);
+        HBox header = new HBox(12, badge, details);
+        header.setAlignment(Pos.CENTER_LEFT);
+        turnCard.getStyleClass().add("turn-card");
+        turnCard.getChildren().addAll(header, prompt);
         for (VBox list : List.of(moveButtons, playerRows, messages)) {
             list.getStyleClass().add("card-list");
         }
@@ -113,22 +128,11 @@ public final class GameView {
         messagesCard = Ui.card(Ui.label("GAME UPDATES", "eyebrow"), messages);
         sideScroll = Ui.scroll(sidePanel);
         sideScroll.setMinWidth(0);
-        // The side panel fills the visible height. Every card keeps its size except
-        // GAME UPDATES, which shrinks and clips its oldest lines, so AVAILABLE MOVES
-        // never scrolls away. The scroll bar remains only as a fallback for tiny windows.
-        sideScroll.setFitToHeight(true);
-        for (VBox card : List.of(turnCard, diceCard, compactTurnCard, movesCard, playersCard)) {
-            card.setMinHeight(Region.USE_PREF_SIZE);
-        }
-        messagesCard.setMinHeight(70);
-        messagesCard.setMaxHeight(Double.MAX_VALUE);
-        VBox.setVgrow(messagesCard, Priority.ALWAYS);
-        Rectangle clip = new Rectangle();
-        clip.widthProperty().bind(messagesCard.widthProperty());
-        clip.heightProperty().bind(messagesCard.heightProperty());
-        clip.setArcWidth(32);
-        clip.setArcHeight(32);
-        messagesCard.setClip(clip);
+        sideScroll.setPadding(Insets.EMPTY);
+        HBox.setHgrow(turnCard, Priority.ALWAYS);
+        HBox.setHgrow(diceCard, Priority.ALWAYS);
+        sidePanel.getChildren().addAll(gameInfo, movesCard, messagesCard, playersCard);
+        sidePanel.setMinHeight(Region.USE_PREF_SIZE);
 
         VBox legend = new VBox(5,
                 Ui.label("# Start    ★ Safe    → Arrow    ◆ Finish", "muted"),
@@ -181,18 +185,19 @@ public final class GameView {
         difficulty.setText(title(game.getDifficulty().name()));
         Player player = game.getCurrentPlayer();
         currentPlayer.setText(player.getName());
-        currentPlayer.setStyle("-fx-text-fill: " + BoardView.hex(player.getColor()) + ";");
+        String color = player.getColor().name();
+        badge.setText(color.substring(0, 1));
+        playerColor.setText("(" + title(color) + ")");
+        turnCard.setStyle("-turn-accent: " + BoardView.hex(player.getColor()) + ";");
         rollButton.setDisable(!active || game.getTurnStatus() != TurnStatus.AWAITING_ROLL);
-
-        if (game.isFinished()) {
-            prompt.setText("Game complete");
-        } else if (choosingMove) {
-            prompt.setText("Choose a highlighted piece");
-        } else if (game.getTurnStatus() == TurnStatus.AWAITING_ROLL) {
-            prompt.setText("Tap the dice to roll");
-        } else {
-            prompt.setText("Resolving the current move");
-        }
+        prompt.setText(game.isFinished() ? "Game finished" : switch (game.getTurnStatus()) {
+            case AWAITING_ROLL -> game.isSurpriseRollDue()
+                    ? "Bonus roll: tap the dice (UltraBoost)" : "Tap the dice to roll";
+            case AWAITING_MOVE -> displayedMoves.isEmpty() ? "No legal move" : "Choose a highlighted piece";
+            case AWAITING_ANSWER -> "Answer the question";
+            case AWAITING_TARGET -> "Choose an opponent";
+            case RESOLVING -> "Resolving the current move";
+        });
         refreshMoves(game, displayedMoves);
         refreshPlayers(game);
     }
@@ -203,6 +208,11 @@ public final class GameView {
      */
     public void disableRollButton() {
         rollButton.setDisable(true);
+    }
+
+    /** Mirrors the target dialog selection while the model waits for the same setback. */
+    public void showTargetStep(boolean choosingPiece) {
+        prompt.setText(choosingPiece ? "Choose a piece" : "Choose an opponent");
     }
 
     /** Uses the roll returned by rollDice(), even if the Model already passed the turn. */
@@ -311,22 +321,14 @@ public final class GameView {
         }
     }
 
-    /**
-     * FR-UI-11: below {@link #COMPACT_HEIGHT} the side panel uses a smaller Roll button,
-     * tighter spacing, one combined turn-and-dice card, two players per line and the last
-     * three game updates, so it fits a 1280x680 or 1024x600 window without scrolling.
-     */
+    /** Keep separate turn and dice cards at both densities. */
     private void applyDensity(boolean compact) {
         if (compactLayout != null && compactLayout == compact) return;
         compactLayout = compact;
-
-        turnCard.getChildren().clear();
-        diceCard.getChildren().clear();
-        diceRow.getChildren().clear();
-        compactTurnInfo.getChildren().clear();
-        compactTurnRow.getChildren().clear();
-        compactTurnCard.getChildren().clear();
-
+        for (Label label : List.of(diceHeading, diceHint)) {
+            label.setManaged(!compact);
+            label.setVisible(!compact);
+        }
         double rollSize = compact ? 72 : 104;
         rollButton.setMinSize(rollSize, rollSize);
         rollButton.setPrefSize(rollSize, rollSize);
@@ -336,21 +338,11 @@ public final class GameView {
             root.getStyleClass().add("game-compact");
             root.setPadding(new Insets(8, 12, 10, 12));
             toolbar.setPadding(new Insets(0, 0, 8, 0));
-            sidePanel.setSpacing(8);
-            compactTurnInfo.getChildren().addAll(turnHeading, currentPlayer, prompt, rollSummary);
-            compactTurnRow.getChildren().addAll(rollButton, compactTurnInfo);
-            compactTurnCard.getChildren().add(compactTurnRow);
-            sidePanel.getChildren().setAll(compactTurnCard, movesCard, playersCard, messagesCard);
             messageLimit = 3;
         } else {
             root.getStyleClass().remove("game-compact");
             root.setPadding(new Insets(12, 16, 16, 16));
             toolbar.setPadding(new Insets(0, 0, 12, 0));
-            sidePanel.setSpacing(14);
-            turnCard.getChildren().addAll(turnHeading, currentPlayer, prompt);
-            diceRow.getChildren().addAll(rollButton, rollSummary);
-            diceCard.getChildren().addAll(diceHeading, diceRow, diceHint);
-            sidePanel.getChildren().setAll(turnCard, diceCard, movesCard, playersCard, messagesCard);
             messageLimit = 4;
         }
         trimMessages();
@@ -366,20 +358,31 @@ public final class GameView {
         body.setRight(null);
         body.setBottom(null);
         if (narrow) {
+            // Keep Roll visible beside the turn card even at the minimum window height.
+            sidePanel.getChildren().removeAll(turnCard, diceCard);
+            turnCard.setPrefWidth(320);
+            diceCard.setPrefWidth(250);
+            narrowControls.getChildren().setAll(turnCard, diceCard);
+            sidePanel.getChildren().add(1, narrowControls);
             sideScroll.setPrefWidth(-1);
             // Reserve space for the toolbar, board minimum and legend on short windows.
-            sideScroll.prefHeightProperty().bind(Bindings.min(240, root.heightProperty().subtract(310)));
+            sideScroll.prefHeightProperty().bind(Bindings.min(240, root.heightProperty().subtract(326)));
             sideScroll.setMinHeight(120);
             sideScroll.setMaxWidth(Double.MAX_VALUE);
-            sidePanel.setPadding(new Insets(12, 0, 0, 0));
+            BorderPane.setMargin(sideScroll, new Insets(16, 0, 0, 0));
             body.setBottom(sideScroll);
         } else {
+            sidePanel.getChildren().remove(narrowControls);
+            narrowControls.getChildren().clear();
+            turnCard.setPrefWidth(Region.USE_COMPUTED_SIZE);
+            diceCard.setPrefWidth(Region.USE_COMPUTED_SIZE);
+            sidePanel.getChildren().addAll(1, List.of(turnCard, diceCard));
             sideScroll.setMinHeight(0);
             sideScroll.prefHeightProperty().unbind();
             sideScroll.setPrefHeight(-1);
-            sideScroll.setPrefWidth(340);
-            sideScroll.setMaxWidth(340);
-            sidePanel.setPadding(new Insets(0, 0, 0, 16));
+            sideScroll.setPrefWidth(430);
+            sideScroll.setMaxWidth(430);
+            BorderPane.setMargin(sideScroll, new Insets(0, 0, 0, 16));
             body.setRight(sideScroll);
         }
     }
