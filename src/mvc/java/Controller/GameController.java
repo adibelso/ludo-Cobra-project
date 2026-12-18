@@ -101,27 +101,29 @@ public final class GameController implements GameListener {
             DiceRoll roll = manager.rollDice();
             view.showRoll(roll, roller.getName());
 
-            if (game.getTurnStatus() == TurnStatus.AWAITING_MOVE) {
-                view.showMessage(roller.getName() + " rolled " + roll.getStepsResult()
-                        + ". Choose a highlighted piece.");
-            } else if (roll.isSix() && game.getCurrentPlayer() != roller) {
-                view.showMessage(roller.getName()
-                        + " rolled a third consecutive 6. This roll is cancelled. "
-                        + game.getCurrentPlayer().getName() + " plays next.");
-            } else if (roll.isSix()) {
-                view.showMessage(roller.getName()
-                        + " has no legal move, but the 6 earns another roll.");
-            } else {
-                view.showMessage(roller.getName() + " rolled " + roll.getStepsResult()
-                        + " and has no legal move. "
-                        + game.getCurrentPlayer().getName() + " plays next.");
-            }
-            
+            view.showMessage(rollMessage(game, roller, roll));
         } catch (IllegalArgumentException | IllegalStateException exception) {
             reportActionFailure();
         } finally {
             handlingAction = false;
         }
+    }
+
+    /** Describe a roll after the model has resolved any cancellation or automatic turn change. */
+    static String rollMessage(Game game, Player roller, DiceRoll roll) {
+        if (game.getTurnStatus() == TurnStatus.AWAITING_MOVE) {
+            return roller.getName() + " rolled " + roll.getStepsResult() + ". Choose a highlighted piece.";
+        }
+        // A cancelled six clears the roll even if every opponent skips and the roller plays next.
+        if (roll.isSix() && game.getCurrentRoll() == null) {
+            return roller.getName() + " rolled a third consecutive normal 6. This roll is cancelled. "
+                    + game.getCurrentPlayer().getName() + " plays next.";
+        }
+        if (roll.isSix()) {
+            return roller.getName() + " has no legal move, but the 6 earns another roll.";
+        }
+        return roller.getName() + " rolled " + roll.getStepsResult() + " and has no legal move. "
+                + game.getCurrentPlayer().getName() + " plays next.";
     }
 
     public void selectMove(Move requestedMove) {

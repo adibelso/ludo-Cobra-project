@@ -57,7 +57,7 @@ public final class GameView {
     private final Label turnHeading = Ui.label("CURRENT TURN", "eyebrow");
     private final Label diceHeading = Ui.label("DICE", "eyebrow");
     private final Label diceHint =
-            Ui.label("A 6 earns another roll. The third consecutive 6 is cancelled.", "muted");
+            Ui.label("A 6 earns another roll. The third consecutive normal 6 is cancelled.", "muted");
     private final HBox diceRow = new HBox(14);
     private final VBox turnCard = Ui.card();
     private final VBox diceCard = Ui.card();

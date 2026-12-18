@@ -3,6 +3,7 @@ package ModelPackage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayDeque;
@@ -226,6 +227,84 @@ class SurpriseEffectsTest {
         s.manager.rollDice();
 
         assertSame(s.green, s.game.getCurrentPlayer(), "the third counted six is cancelled (FR-TRN-06)");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    void surpriseUsesUltraBoostAndAllowsADifferentPieceToMove(Difficulty difficulty) {
+        // Normal S=3, N=2, then surprise S=1, N=6 (outside the Medium Boost range).
+        Setup s = new Setup(difficulty, rules(SurpriseType.EXTRA_ROLL), 2, 2, 1, 0, 5);
+        Piece other = s.red.getPieces().get(1);
+        other.moveTo(10);
+        s.makeRegular(15);
+        s.rollAndMove();
+
+        DiceRoll extra = s.manager.rollDice();
+        assertEquals(RollType.SURPRISE_EXTRA, extra.getRollType());
+        assertEquals(6, extra.getSpecialResult());
+        assertEquals(5, extra.getMovementValue());
+        s.manager.executeMove(s.moveOf(other));
+
+        assertEquals(15, other.getPathIndex());
+        assertEquals(SURPRISE, s.piece.getPathIndex());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    @Test
+    void nonSixSurpriseDoesNotResetTwoNormalSixesOrConsumeTheEarnedRoll() {
+        Setup s = new Setup(rules(SurpriseType.EXTRA_ROLL), 2, 5, 5, 1, 1, 5);
+        s.piece.moveTo(SURPRISE - 12);
+        s.makeRegular(SURPRISE - 6);
+        s.makeRegular(SURPRISE + 2);
+        s.rollAndMove();
+        s.rollAndMove();
+
+        DiceRoll extra = s.manager.rollDice();
+        assertEquals(RollType.SURPRISE_EXTRA, extra.getRollType());
+        assertEquals(2, extra.getStepsResult());
+        s.manager.executeMove(s.moveOf(s.piece));
+        assertSame(s.red, s.game.getCurrentPlayer());
+
+        DiceRoll third = s.manager.rollDice();
+        assertEquals(RollType.NORMAL, third.getRollType());
+        assertTrue(third.isSix());
+        assertNull(s.game.getCurrentRoll());
+        assertEquals(SURPRISE + 2, s.piece.getPathIndex());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    @Test
+    void surpriseSixAloneEarnsAnotherRollEvenWithoutALegalMove() {
+        Setup s = new Setup(rules(SurpriseType.EXTRA_ROLL), 2, 2, 5, 0, 0);
+        s.rollAndMove();
+        for (Piece piece : s.red.getPieces().subList(1, 4)) {
+            piece.moveTo(10);
+        }
+        DiceRoll extra = s.manager.rollDice();
+
+        assertEquals(RollType.SURPRISE_EXTRA, extra.getRollType());
+        assertTrue(extra.isSix());
+        assertEquals(0, extra.getMovementValue());
+        assertTrue(s.manager.getLegalMoves().isEmpty());
+        assertSame(s.red, s.game.getCurrentPlayer());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+        assertEquals(RollType.NORMAL, s.manager.rollDice().getRollType());
+    }
+
+    @Test
+    void loseNextTurnOnSurpriseSixCancelsItsBonusAndSkipsExactlyOnce() {
+        Setup s = new Setup(rules(SurpriseType.EXTRA_ROLL, SurpriseType.LOSE_NEXT_TURN), 2, 2, 5, 1, 0, 0);
+        s.makeSurprise(SURPRISE + 6);
+        s.rollAndMove();
+        s.rollAndMove();
+
+        assertSame(s.green, s.game.getCurrentPlayer());
+        assertTrue(s.red.isSkippingNextTurn());
+        s.manager.rollDice();
+        assertSame(s.green, s.game.getCurrentPlayer());
+        assertFalse(s.red.isSkippingNextTurn());
+        s.manager.rollDice();
+        assertSame(s.red, s.game.getCurrentPlayer());
     }
 
     // ----- opponent setback -----
@@ -539,6 +618,10 @@ class SurpriseEffectsTest {
          * @param dice        scripted die values in order (face = value + 1)
          */
         Setup(GameRulesConfig rules, int playerCount, int... dice) {
+            this(Difficulty.EASY, rules, playerCount, dice);
+        }
+
+        Setup(Difficulty difficulty, GameRulesConfig rules, int playerCount, int... dice) {
             manager = new GameManager(scripted(dice), rules);
             Map<PlayerColor, String> names = new LinkedHashMap<>();
             names.put(PlayerColor.RED, "red");
@@ -546,7 +629,7 @@ class SurpriseEffectsTest {
             if (playerCount == 3) {
                 names.put(PlayerColor.YELLOW, "yellow");
             }
-            game = manager.startGame(new GameSetting(Difficulty.EASY, names));
+            game = manager.startGame(new GameSetting(difficulty, names));
             board = game.getBoard();
             red = game.getPlayers().get(0);
             green = game.getPlayers().get(1);
