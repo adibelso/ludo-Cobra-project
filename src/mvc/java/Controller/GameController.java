@@ -197,6 +197,18 @@ public final class GameController implements GameListener {
      */
     private void handleSquareEffects() {
         Window owner = view.getRoot().getScene().getWindow();
+        while (true) {
+            showPendingSurprises(owner);
+            manager.pollNotices().forEach(view::showMessage);
+            if (game.isFinished() || game.getTurnStatus() != TurnStatus.AWAITING_ANSWER) {
+                return;
+            }
+            askQuestion(owner);
+        }
+    }
+
+    /** Present queued effects, including any triggered by choosing a setback target. */
+    private void showPendingSurprises(Window owner) {
         SurpriseType surprise;
         while ((surprise = manager.pollSurprise()) != null) {
             if (surprise == SurpriseType.OPPONENT_BACK && game.getTurnStatus() == TurnStatus.AWAITING_TARGET) {
@@ -215,12 +227,6 @@ public final class GameController implements GameListener {
                 SurpriseDialog.showEffect(owner, surprise);
             }
         }
-
-        manager.pollNotices().forEach(view::showMessage);
-
-        if (!game.isFinished() && game.getTurnStatus() == TurnStatus.AWAITING_ANSWER) {
-            askQuestion(owner);
-        }
     }
 
     /**
@@ -234,7 +240,6 @@ public final class GameController implements GameListener {
                 question.getLevel(), question.getText(), answers);
         boolean correct = manager.answerQuestion(chosen);
         QuestionDialog.showResult(owner, correct, answers.get(chosen), question.getCorrectAnswer());
-        handleSquareEffects();
     }
 
     /**

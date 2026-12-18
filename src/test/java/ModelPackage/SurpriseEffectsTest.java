@@ -40,6 +40,25 @@ class SurpriseEffectsTest {
     }
 
     @Test
+    void directHomeSurpriseBypassesBlockWithoutCapturingAlongTheRoute() {
+        Setup s = new Setup(rules(SurpriseType.DIRECT_HOME), 2, 2);
+        Piece opponent = s.green.getPieces().get(0);
+        s.makeRegular(SURPRISE + 2);
+        s.placeOnRedIndex(opponent, PlayerColor.GREEN, SURPRISE + 2);
+        for (Piece blocker : s.green.getPieces().subList(1, 3)) {
+            s.placeOnRedIndex(blocker, PlayerColor.GREEN, SURPRISE + 1);
+        }
+        List<Integer> before = s.green.getPieces().stream().map(Piece::getPathIndex).toList();
+
+        s.rollAndMove();
+
+        assertTrue(s.piece.isFinished(s.board, PlayerColor.RED));
+        assertEquals(before, s.green.getPieces().stream().map(Piece::getPathIndex).toList());
+        assertEquals(SurpriseType.DIRECT_HOME, s.manager.pollSurprise());
+        assertNull(s.manager.pollSurprise());
+    }
+
+    @Test
     void directHomeOfTheLastPieceFinishesThePlayer() {
         Setup s = new Setup(rules(SurpriseType.DIRECT_HOME), 2, 2);
         int finalIndex = s.board.getRoute(PlayerColor.RED).size() - 1;
@@ -297,6 +316,28 @@ class SurpriseEffectsTest {
                 target.getCurrentSquare(s.board, PlayerColor.GREEN));
         assertEquals(SURPRISE, s.piece.getPathIndex());
         assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.contains("green's piece 1")));
+    }
+
+    @Test
+    void blockedWrongAnswerAfterSetbackKeepsCaptureWithoutRepeatingQuestion() {
+        Setup s = setupSetbackQuestion();
+        Piece target = s.green.getPieces().get(0);
+        Piece victim = s.red.getPieces().get(1);
+        victim.moveTo(34);
+        s.red.getPieces().get(2).moveTo(33);
+        s.red.getPieces().get(3).moveTo(33);
+
+        s.rollAndMove();
+        s.manager.chooseSurpriseTarget(target);
+        assertTrue(victim.isInCastle());
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+        assertFalse(s.manager.answerQuestion(s.manager.getDisplayedAnswers().indexOf("1")));
+
+        assertTrue(victim.isInCastle());
+        assertSame(s.board.getSquareAt(PlayerColor.RED, 34), target.getCurrentSquare(s.board, PlayerColor.GREEN));
+        assertNull(s.manager.getPendingQuestion());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+        assertSame(s.green, s.game.getCurrentPlayer());
     }
 
     @Test

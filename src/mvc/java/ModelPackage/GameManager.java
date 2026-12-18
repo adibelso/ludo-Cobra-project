@@ -18,8 +18,6 @@ import java.util.function.Supplier;
 public class GameManager {
         private static final System.Logger LOGGER =
             System.getLogger(GameManager.class.getName());
-    /** Safety limit for squares activated one after another in one turn step (SRS FR-QST-04). */
-    private static final int MAX_CHAINED_ACTIVATIONS = 20;
 
     private Game activeGame;
     private final Random random;
@@ -39,7 +37,6 @@ public class GameManager {
     private SurpriseType lastSurprise;
     private final ArrayDeque<SurpriseType> pendingSurprises = new ArrayDeque<>();
     private final List<String> notices = new ArrayList<>();
-    private int chainedActivations;
     private final List<GameListener> listeners = new ArrayList<>();
     private final List<GameEvent> pendingCaptureEvents = new ArrayList<>();
     /** Saves a completed game to history; SysData in the application, a stub in tests. */
@@ -495,7 +492,6 @@ public class GameManager {
     void resolveMove(Game game, Move move) {
         lastSurprise = null;
         pendingSurprises.clear();
-        chainedActivations = 0;
         game.getBoard().applyMove(game, move);
         handleLanding(move.getPiece());
     }
@@ -656,23 +652,10 @@ public class GameManager {
      */
     private void afterSpecialMove(Piece piece, boolean moved) {
         if (moved) {
-            resolveSpecialLanding(piece);
+            handleLanding(piece);
         } else {
             completeMoveStep(piece);
         }
-    }
-
-    /**
-     * Activates the question or surprise square a special movement ended on, in the same turn
-     * (SRS FR-QST-04). Captures were already applied by the movement.
-     */
-    private void resolveSpecialLanding(Piece piece) {
-        chainedActivations++;
-        if (chainedActivations > MAX_CHAINED_ACTIVATIONS) {
-            completeMoveStep(piece);
-            return;
-        }
-        handleLanding(piece);
     }
 
     /**
@@ -704,7 +687,6 @@ public class GameManager {
         surpriseTargets = List.of();
         lastSurprise = null;
         pendingSurprises.clear();
-        chainedActivations = 0;
     }
 
     /** Number (1 to 4) of a piece within its player, as shown on the board. */

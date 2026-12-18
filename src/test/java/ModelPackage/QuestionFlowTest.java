@@ -142,6 +142,50 @@ class QuestionFlowTest {
         assertEquals(offset == 0 ? Difficulty.MEDIUM : Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
     }
 
+    @Test
+    void wrongAnswerKeepsTheOriginalCaptureAndCapturesAgainOnLanding() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+        Piece first = s.green.getPieces().get(0);
+        Piece second = s.green.getPieces().get(1);
+        s.placeOnRedIndex(first, PlayerColor.GREEN, QUESTION);
+        s.placeOnRedIndex(second, PlayerColor.GREEN, QUESTION - 2);
+        Square destination = s.board.getSquareAt(PlayerColor.RED, QUESTION - 2);
+        s.board.replaceSquare(new RegularSquare(destination.getId(), destination.getRow(), destination.getColumn()));
+
+        s.rollAndMove();
+        assertTrue(first.isInCastle());
+        assertFalse(second.isInCastle(), "Passing over the second opponent must not capture it");
+        assertFalse(s.manager.answerQuestion(s.displayedIndex(false)));
+
+        assertEquals(QUESTION - 2, s.piece.getPathIndex());
+        assertTrue(first.isInCastle(), "A wrong answer must not reverse the first capture");
+        assertTrue(second.isInCastle());
+        assertSame(s.green, s.game.getCurrentPlayer());
+        for (int steps = 1; steps <= 6; steps++) {
+            List<Move> moves = s.board.getLegalMoves(s.game, new DiceRoll(steps, null, RollType.NORMAL));
+            assertEquals(steps == 6, moves.stream().anyMatch(m -> m.getPiece() == first && m.isCastleExit()));
+        }
+    }
+
+    @Test
+    void eachNewQuestionLandingStillActivatesAfterTwentyAnswers() {
+        Setup s = new Setup(Difficulty.EASY, bank(Difficulty.values()), 2);
+        s.makeQuestion(QUESTION + 1, Difficulty.EASY);
+        s.rollAndMove();
+
+        // Alternate between two adjacent question squares, then leave the pair.
+        for (int answer = 1; answer <= 21; answer++) {
+            s.manager.answerQuestion(s.displayedIndex(answer % 2 == 1));
+            assertEquals(QUESTION + answer % 2, s.piece.getPathIndex());
+            assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus(), "Landing after answer " + answer);
+            assertSame(s.red, s.game.getCurrentPlayer());
+        }
+        s.manager.answerQuestion(s.displayedIndex(true));
+        assertEquals(QUESTION + 2, s.piece.getPathIndex());
+        assertNull(s.manager.getPendingQuestion());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
     // ----- FR-QST-04: a question movement can land on another question square -----
 
     @Test
