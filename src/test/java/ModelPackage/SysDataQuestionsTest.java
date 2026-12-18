@@ -2,11 +2,14 @@ package ModelPackage;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -84,6 +87,37 @@ class SysDataQuestionsTest {
         for (Difficulty level : Difficulty.values()) {
             assertTrue(bank.stream().filter(q -> q.getLevel() == level).count() >= 10, level + " has fewer than 10");
         }
+    }
+
+    // OR-02: use topic terms in the prompts as a smoke test, independent of IDs and row order.
+    @ParameterizedTest(name = "Default bank covers {0}")
+    @CsvSource({
+            "Agile, agile|agility",
+            "Scrum, scrum|sprint goal|product backlog",
+            "MVC, mvc|model.view.controller",
+            "Design patterns, design pattern|strategy pattern|observer pattern",
+            "QA, quality assurance|equivalence partitioning|regression testing|white-box testing",
+            "Software design, software design|layered architecture|hexagonal architecture|microservices"
+    })
+    void defaultBankCoversRequiredTopic(String topic, String terms) {
+        List<Question> bank = new SysData(folder).loadQuestions();
+        Pattern pattern = Pattern.compile("\\b(" + terms + ")\\b", Pattern.CASE_INSENSITIVE);
+        assertTrue(bank.stream().anyMatch(q -> pattern.matcher(q.getText()).find()),
+                "Missing topic in default question bank: " + topic);
+    }
+
+    @Test
+    void existingEncryptedBankSurvivesStartupUnchanged() throws Exception {
+        Path file = folder.resolve("questions.enc");
+        List<Question> custom = List.of(question(1001, Difficulty.MEDIUM, "Custom question?",
+                List.of("A", "B", "C", "D"), 2));
+        byte[] original = SysData.encrypt(SysData.toCsv(custom).getBytes(StandardCharsets.UTF_8));
+        Files.write(file, original);
+
+        List<Question> loaded = new SysData(folder).loadQuestions();
+
+        assertEquals(SysData.toCsv(custom), SysData.toCsv(loaded));
+        assertArrayEquals(original, Files.readAllBytes(file));
     }
 
     @Test

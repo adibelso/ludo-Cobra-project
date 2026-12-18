@@ -1,6 +1,8 @@
 package ModelPackage;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -113,6 +115,30 @@ class BoostedRollRulesTest {
         assertEquals(2, second.getStepsResult());
         assertEquals(3, second.getSpecialResult());
         assertEquals(4, second.getMovementValue());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 6})
+    void twoUnplayableSixesStillCancelThirdSixRegardlessOfUltraBoost(int thirdFace) {
+        GameManager manager = new GameManager(scripted(5, 0, 5, 0, 5, thirdFace - 1));
+        Game game = manager.startGame(settings(Difficulty.HARD));
+        Player red = game.getCurrentPlayer();
+        placeAllPiecesOnTrack(red);
+        List<Integer> before = red.getPieces().stream().map(Piece::getPathIndex).toList();
+
+        for (int i = 0; i < 2; i++) {
+            assertEquals(0, manager.rollDice().getMovementValue());
+            assertSame(red, game.getCurrentPlayer());
+            assertEquals(TurnStatus.AWAITING_ROLL, game.getTurnStatus());
+        }
+        DiceRoll third = manager.rollDice();
+
+        assertTrue(third.isSix());
+        assertEquals(thirdFace, third.getSpecialResult());
+        assertNull(game.getCurrentRoll());
+        assertTrue(manager.getLegalMoves().isEmpty());
+        assertSame(game.getPlayers().get(1), game.getCurrentPlayer());
+        assertEquals(before, red.getPieces().stream().map(Piece::getPathIndex).toList());
     }
 
     // ----- helpers -----

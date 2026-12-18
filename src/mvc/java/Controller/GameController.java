@@ -13,6 +13,7 @@ import ModelPackage.GameListener;
 import ModelPackage.GameManager;
 import ModelPackage.GameSetting;
 import ModelPackage.GameStatus;
+import ModelPackage.HomeSquare;
 import ModelPackage.Move;
 import ModelPackage.Piece;
 import ModelPackage.Player;
@@ -87,6 +88,7 @@ public final class GameController implements GameListener {
         view.showMessage(game.getCurrentPlayer().getName() + " starts. Roll the dice.");
     }
 
+    /** Handles a roll and updates the view for the resulting turn state. */
     public void rollDice() {
         if (!canAct(TurnStatus.AWAITING_ROLL) || handlingAction) {
             return;
@@ -100,22 +102,7 @@ public final class GameController implements GameListener {
             DiceRoll roll = manager.rollDice();
             view.showRoll(roll, roller.getName());
 
-            if (game.getTurnStatus() == TurnStatus.AWAITING_MOVE) {
-                view.showMessage(roller.getName() + " rolled " + roll.getStepsResult()
-                        + ". Choose a highlighted piece.");
-            } else if (roll.isSix() && game.getCurrentPlayer() != roller) {
-                view.showMessage(roller.getName()
-                        + " rolled a third consecutive 6. This roll is cancelled. "
-                        + game.getCurrentPlayer().getName() + " plays next.");
-            } else if (roll.isSix()) {
-                view.showMessage(roller.getName()
-                        + " has no legal move, but the 6 earns another roll.");
-            } else {
-                view.showMessage(roller.getName() + " rolled " + roll.getStepsResult()
-                        + " and has no legal move. "
-                        + game.getCurrentPlayer().getName() + " plays next.");
-            }
-            
+            view.showMessage(rollMessage(game, roller, roll));
         } catch (IllegalArgumentException | IllegalStateException exception) {
             reportActionFailure();
         } finally {
@@ -123,6 +110,24 @@ public final class GameController implements GameListener {
         }
     }
 
+    /** Describe a roll after the model has resolved any cancellation or automatic turn change. */
+    static String rollMessage(Game game, Player roller, DiceRoll roll) {
+        if (game.getTurnStatus() == TurnStatus.AWAITING_MOVE) {
+            return roller.getName() + " rolled " + roll.getStepsResult() + ". Choose a highlighted piece.";
+        }
+        // A cancelled six clears the roll even if every opponent skips and the roller plays next.
+        if (roll.isSix() && game.getCurrentRoll() == null) {
+            return roller.getName() + " rolled a third consecutive normal 6. This roll is cancelled. "
+                    + game.getCurrentPlayer().getName() + " plays next.";
+        }
+        if (roll.isSix()) {
+            return roller.getName() + " has no legal move, but the 6 earns another roll.";
+        }
+        return roller.getName() + " rolled " + roll.getStepsResult() + " and has no legal move. "
+                + game.getCurrentPlayer().getName() + " plays next.";
+    }
+
+    /** Rechecks the requested move against the active turn before resolving its effects. */
     public void selectMove(Move requestedMove) {
         if (!canAct(TurnStatus.AWAITING_MOVE) || handlingAction) {
             return;
@@ -146,17 +151,7 @@ public final class GameController implements GameListener {
             // Executes movement, capture, finishing and turn advancement in Model.
             manager.executeMove(currentMove);
 
-            String message = player.getName() + " moved piece " + pieceNumber;
-            if (currentMove.isCastleExit()) {
-                message += " out of the castle.";
-            } else if (currentMove.getPiece().isFinished(game.getBoard(), player.getColor())) {
-                message += " to the finish.";
-            } else if (currentMove.isPartial()) {
-                message += " to the square before a block.";
-            } else {
-                message += ".";
-            }
-            view.showMessage(message);
+            view.showMessage(diceMoveMessage(player.getName(), pieceNumber, currentMove));
             handleSquareEffects();
 
             if (game.getFinishingOrder().size() > previousRankCount
@@ -183,6 +178,21 @@ public final class GameController implements GameListener {
         }
     }
 
+    /** Use the original dice path even if a subsequent square effect has already moved the piece. */
+    static String diceMoveMessage(String playerName, int pieceNumber, Move move) {
+        String message = playerName + "'s piece " + pieceNumber + " moved";
+        if (move.isCastleExit()) {
+            return message + " out of the castle.";
+        }
+        int distance = move.getPath().size();
+        String squares = distance == 1 ? " square" : " squares";
+        String ending = move.isPartial() ? " before a block." : ".";
+        if (move.getPath().get(distance - 1) instanceof HomeSquare home && home.isFinalSquare()) {
+            ending = " to the finish.";
+        }
+        return message + " " + distance + squares + ending;
+    }
+
     /**
      * Presents what the square reached by a move or an answer did (SRS FR-SUR-01, FR-QST-01,
      * FR-QST-04): each surprise in order, including any drawn after a target choice, then the question if
@@ -191,6 +201,18 @@ public final class GameController implements GameListener {
      */
     private void handleSquareEffects() {
         Window owner = view.getRoot().getScene().getWindow();
+        while (true) {
+            showPendingSurprises(owner);
+            manager.pollNotices().forEach(view::showMessage);
+            if (game.isFinished() || game.getTurnStatus() != TurnStatus.AWAITING_ANSWER) {
+                return;
+            }
+            askQuestion(owner);
+        }
+    }
+
+    /** Present queued effects, including any triggered by choosing a setback target. */
+    private void showPendingSurprises(Window owner) {
         SurpriseType surprise;
         while ((surprise = manager.pollSurprise()) != null) {
             if (surprise == SurpriseType.OPPONENT_BACK && game.getTurnStatus() == TurnStatus.AWAITING_TARGET) {
@@ -209,12 +231,6 @@ public final class GameController implements GameListener {
                 SurpriseDialog.showEffect(owner, surprise);
             }
         }
-
-        manager.pollNotices().forEach(view::showMessage);
-
-        if (!game.isFinished() && game.getTurnStatus() == TurnStatus.AWAITING_ANSWER) {
-            askQuestion(owner);
-        }
     }
 
     /**
@@ -224,11 +240,10 @@ public final class GameController implements GameListener {
     private void askQuestion(Window owner) {
         Question question = manager.getPendingQuestion();
         List<String> answers = manager.getDisplayedAnswers();
-        int chosen = QuestionDialog.ask(owner, game.getCurrentPlayer().getName(),
+        int chosen = QuestionDialog.ask(owner, manager.getQuestionPlayer().getName(),
                 question.getLevel(), question.getText(), answers);
         boolean correct = manager.answerQuestion(chosen);
         QuestionDialog.showResult(owner, correct, answers.get(chosen), question.getCorrectAnswer());
-        handleSquareEffects();
     }
 
     /**
@@ -258,6 +273,7 @@ public final class GameController implements GameListener {
         }
     }
 
+    /** Refreshes the active game and exposes moves only while waiting for a selection. */
     public void refreshView() {
         if (game == null || manager.getActiveGame() != game) {
             return;
@@ -303,6 +319,7 @@ public final class GameController implements GameListener {
                 && game.getTurnStatus() == expected;
     }
 
+    /** Returns the matching legal move or null if the request is stale. */
     private Move findCurrentMove(Move requested) {
         if (requested == null) {
             return null;
@@ -325,6 +342,7 @@ public final class GameController implements GameListener {
         return positions;
     }
 
+    /** Compares previous positions with the current board to report captured pieces. */
     private void describeCaptures(Map<Piece, Integer> previousPositions) {
         for (Player player : game.getPlayers()) {
             for (int index = 0; index < player.getPieces().size(); index++) {

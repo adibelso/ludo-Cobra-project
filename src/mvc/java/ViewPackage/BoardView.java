@@ -68,6 +68,7 @@ public final class BoardView extends Region {
         onMoveSelected = Objects.requireNonNull(handler);
     }
 
+    /** Redraws the game and enables selection only for pieces with legal moves. */
     public void render(Game game, List<Move> legalMoves) {
         Objects.requireNonNull(game);
         Objects.requireNonNull(legalMoves);
@@ -123,6 +124,7 @@ public final class BoardView extends Region {
 
 
 
+    /** Draws the colour's starting area with an indicator for the active player. */
     private void drawCastle(PlayerColor color, boolean active) {
         double x = castleX(color);
         double y = castleY(color);
@@ -165,6 +167,7 @@ public final class BoardView extends Region {
         drawing.getChildren().add(shape);
     }
 
+    /** Renders a board cell with its type and direction or difficulty marker. */
     private void drawSquare(Square square) {
         double x = square.getColumn() * CELL;
         double y = square.getRow() * CELL;
@@ -220,6 +223,7 @@ public final class BoardView extends Region {
         drawPiece(item, x, y, 17, game, moves);
     }
 
+    /** Arranges the pieces sharing a square within its available space. */
     private void drawOccupants(Square square, List<PieceDisplay> items,
                                Game game, List<Move> moves) {
         double x = square.getColumn() * CELL;
@@ -252,6 +256,7 @@ public final class BoardView extends Region {
         }
     }
 
+    /** Draws a numbered piece and connects its legal move when selectable. */
     private void drawPiece(PieceDisplay item, double x, double y, double radius,
                            Game game, List<Move> moves) {
         Move selectedMove = moves.stream()
@@ -301,9 +306,11 @@ public final class BoardView extends Region {
         drawing.getChildren().add(token);
     }
 
+    /** Creates a centred glyph whose requested colour takes precedence over label styles. */
     private static StackPane text(String value, double size, double fontSize, String fill) {
         Label label = new Label(value);
-        label.setTextFill(Color.web(fill));
+        // Inline colour takes precedence over the shared .label rule (FR-BRD-04).
+        label.setStyle("-fx-text-fill: " + fill + ";");
         label.setFont(Font.font("System", FontWeight.BOLD, fontSize));
         StackPane box = new StackPane(label);
         box.setMinSize(size, size);

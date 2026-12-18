@@ -332,6 +332,7 @@ public class Board {
     }
 
     
+    /** Checks the mover's route index for a blockade belonging to another colour. */
     private boolean isBlocked(
             Game game, Piece mover, PlayerColor color, int index) {
 

@@ -2,6 +2,7 @@ package ModelPackage;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayDeque;
@@ -38,7 +39,8 @@ class QuestionFlowTest {
 
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
         assertEquals(Difficulty.MEDIUM, s.manager.getPendingQuestion().getLevel());
-        assertSame(s.red, s.game.getCurrentPlayer(), "the player who landed answers");
+        assertSame(s.red, s.game.getCurrentPlayer());
+        assertSame(s.red, s.manager.getQuestionPlayer());
         assertEquals(new HashSet<>(s.manager.getPendingQuestion().getAnswers()),
                 new HashSet<>(s.manager.getDisplayedAnswers()));
         assertThrows(IllegalStateException.class, s.manager::rollDice, "no roll before the answer");
@@ -49,6 +51,7 @@ class QuestionFlowTest {
         Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
 
         assertNull(s.manager.getPendingQuestion());
+        assertNull(s.manager.getQuestionPlayer());
         assertTrue(s.manager.getDisplayedAnswers().isEmpty());
         assertThrows(IllegalStateException.class, () -> s.manager.answerQuestion(0));
     }
@@ -65,7 +68,7 @@ class QuestionFlowTest {
         assertEquals(QUESTION + 2, s.piece.getPathIndex(), "Medium: 2 squares forward");
         assertSame(s.green, s.game.getCurrentPlayer(), "S = 3: the turn passes");
         assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
-        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.startsWith("Correct!")));
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.startsWith("Correct!") && n.endsWith("moves forward 2 squares.")));
     }
 
     @Test
@@ -90,6 +93,25 @@ class QuestionFlowTest {
         assertEquals(QUESTION + 1, s.piece.getPathIndex());
     }
 
+    @ParameterizedTest
+    @CsvSource({"EASY, false, -1", "MEDIUM, false, -2", "HARD, true, 3"})
+    void confirmedAnswerMovesOnceByTheSquareLevel(Difficulty level, boolean correct, int delta) {
+        Setup s = new Setup(level, bank(Difficulty.values()), 2);
+        s.rollAndMove();
+        int choice = s.displayedIndex(correct);
+        assertEquals(level, s.manager.getPendingQuestion().getLevel());
+        assertEquals(4, s.manager.getDisplayedAnswers().size());
+        assertTrue(s.manager.pollNotices().stream().noneMatch(n -> n.contains(RIGHT)));
+
+        assertEquals(correct, s.manager.answerQuestion(choice));
+
+        assertEquals(QUESTION + delta, s.piece.getPathIndex());
+        assertTrue(s.manager.getDisplayedAnswers().isEmpty());
+        assertThrows(IllegalStateException.class, () -> s.manager.answerQuestion(choice));
+        assertEquals(QUESTION + delta, s.piece.getPathIndex());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
     @Test
     void answerAfterASixKeepsTheExtraRoll() {
         Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 5);
@@ -107,9 +129,13 @@ class QuestionFlowTest {
         Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
         s.rollAndMove();
 
+        List<String> displayed = s.manager.getDisplayedAnswers();
         assertThrows(IllegalArgumentException.class, () -> s.manager.answerQuestion(4));
         assertThrows(IllegalArgumentException.class, () -> s.manager.answerQuestion(-1));
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus(), "still waiting");
+        assertEquals(displayed, s.manager.getDisplayedAnswers());
+        assertSame(s.red, s.manager.getQuestionPlayer());
+        assertEquals(QUESTION, s.piece.getPathIndex());
     }
 
     // ----- FR-CAP-08: capture first, then the question -----
@@ -142,6 +168,50 @@ class QuestionFlowTest {
         assertEquals(offset == 0 ? Difficulty.MEDIUM : Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
     }
 
+    @Test
+    void wrongAnswerKeepsTheOriginalCaptureAndCapturesAgainOnLanding() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+        Piece first = s.green.getPieces().get(0);
+        Piece second = s.green.getPieces().get(1);
+        s.placeOnRedIndex(first, PlayerColor.GREEN, QUESTION);
+        s.placeOnRedIndex(second, PlayerColor.GREEN, QUESTION - 2);
+        Square destination = s.board.getSquareAt(PlayerColor.RED, QUESTION - 2);
+        s.board.replaceSquare(new RegularSquare(destination.getId(), destination.getRow(), destination.getColumn()));
+
+        s.rollAndMove();
+        assertTrue(first.isInCastle());
+        assertFalse(second.isInCastle(), "Passing over the second opponent must not capture it");
+        assertFalse(s.manager.answerQuestion(s.displayedIndex(false)));
+
+        assertEquals(QUESTION - 2, s.piece.getPathIndex());
+        assertTrue(first.isInCastle(), "A wrong answer must not reverse the first capture");
+        assertTrue(second.isInCastle());
+        assertSame(s.green, s.game.getCurrentPlayer());
+        for (int steps = 1; steps <= 6; steps++) {
+            List<Move> moves = s.board.getLegalMoves(s.game, new DiceRoll(steps, null, RollType.NORMAL));
+            assertEquals(steps == 6, moves.stream().anyMatch(m -> m.getPiece() == first && m.isCastleExit()));
+        }
+    }
+
+    @Test
+    void eachNewQuestionLandingStillActivatesAfterTwentyAnswers() {
+        Setup s = new Setup(Difficulty.EASY, bank(Difficulty.values()), 2);
+        s.makeQuestion(QUESTION + 1, Difficulty.EASY);
+        s.rollAndMove();
+
+        // Alternate between two adjacent question squares, then leave the pair.
+        for (int answer = 1; answer <= 21; answer++) {
+            s.manager.answerQuestion(s.displayedIndex(answer % 2 == 1));
+            assertEquals(QUESTION + answer % 2, s.piece.getPathIndex());
+            assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus(), "Landing after answer " + answer);
+            assertSame(s.red, s.game.getCurrentPlayer());
+        }
+        s.manager.answerQuestion(s.displayedIndex(true));
+        assertEquals(QUESTION + 2, s.piece.getPathIndex());
+        assertNull(s.manager.getPendingQuestion());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
     // ----- FR-QST-04: a question movement can land on another question square -----
 
     @Test
@@ -172,6 +242,8 @@ class QuestionFlowTest {
         s.manager.answerQuestion(s.displayedIndex(true));
 
         assertEquals(QUESTION + blockDistance - 1, s.piece.getPathIndex());
+        String expected = blockDistance == 1 ? "cannot move forward and stays." : "moves forward 1 square.";
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.endsWith(expected)));
         if (blockDistance == 1) {
             assertNull(s.manager.getPendingQuestion());
             assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
@@ -181,6 +253,34 @@ class QuestionFlowTest {
             assertEquals(Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
             assertSame(s.red, s.game.getCurrentPlayer());
         }
+    }
+
+    @Test
+    void wrongAnswerReportsOnlyTheDistanceBackToStart() {
+        Setup s = new Setup(Difficulty.HARD, bank(Difficulty.values()), 0);
+        s.piece.moveTo(0);
+        s.makeQuestion(1, Difficulty.HARD);
+        s.rollAndMove();
+
+        s.manager.answerQuestion(s.displayedIndex(false));
+
+        assertEquals(0, s.piece.getPathIndex());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.endsWith("moves back 1 square.")));
+    }
+
+    @Test
+    void overshootingHomeReportsNoMovement() {
+        Setup s = new Setup(Difficulty.HARD, bank(Difficulty.values()), 0);
+        int penultimate = s.board.getRoute(PlayerColor.RED).size() - 2;
+        // Synthetic landing to exercise the notice. Generated boards exclude home questions.
+        s.makeQuestion(penultimate, Difficulty.HARD);
+        s.piece.moveTo(penultimate - 1);
+        s.rollAndMove();
+
+        s.manager.answerQuestion(s.displayedIndex(true));
+
+        assertEquals(penultimate, s.piece.getPathIndex());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.endsWith("cannot move forward and stays.")));
     }
 
     // ----- FR-QST-06: a level without questions is skipped with a notice -----
@@ -197,6 +297,50 @@ class QuestionFlowTest {
         assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.contains("no hard questions")));
     }
 
+    @Test
+    void invalidOnlyLevelSkipsQuestionButPreservesCaptureAndExtraRoll() {
+        Question invalid = new Question(7, "Invalid key", Difficulty.HARD, List.of("A", "B", "C", "D"), 4);
+        Setup s = new Setup(Difficulty.HARD, List.of(invalid), 5);
+        s.piece.moveTo(QUESTION - 6);
+        Piece victim = s.green.getPieces().get(0);
+        s.placeOnRedIndex(victim, PlayerColor.GREEN, QUESTION);
+
+        s.rollAndMove();
+
+        assertTrue(victim.isInCastle());
+        assertEquals(QUESTION, s.piece.getPathIndex());
+        assertNull(s.manager.getPendingQuestion());
+        assertNull(s.manager.getQuestionPlayer());
+        assertTrue(s.manager.getDisplayedAnswers().isEmpty());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.contains("no hard questions")));
+        assertSame(s.red, s.game.getCurrentPlayer());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+    }
+
+    @Test
+    void playersShareOneQuestionCycleAcrossTurns() {
+        List<Question> questions = List.of(
+                new Question(1, "First?", Difficulty.EASY, List.of(RIGHT, "A", "B", "C"), 0),
+                new Question(2, "Second?", Difficulty.EASY, List.of("A", "B", "C", RIGHT), 3));
+        Setup s = new Setup(Difficulty.EASY, questions, 2, 2);
+        int squareId = s.board.getRoute(PlayerColor.RED).get(QUESTION);
+        int greenIndex = s.board.getRoute(PlayerColor.GREEN).indexOf(squareId);
+        Piece green = s.green.getPieces().get(0);
+        green.moveTo(greenIndex - 3);
+
+        s.rollAndMove();
+        int firstId = s.manager.getPendingQuestion().getId();
+        s.manager.answerQuestion(s.displayedIndex(true));
+        assertSame(s.green, s.game.getCurrentPlayer());
+        s.manager.rollDice();
+        s.manager.executeMove(s.manager.getLegalMoves().stream()
+                .filter(move -> move.getPiece() == green).findFirst().orElseThrow());
+
+        assertEquals(greenIndex, green.getPathIndex());
+        assertSame(s.green, s.manager.getQuestionPlayer());
+        assertNotEquals(firstId, s.manager.getPendingQuestion().getId());
+    }
+
     // ----- FR-QST-05: bank changes apply from the next game -----
 
     @Test
@@ -209,6 +353,8 @@ class QuestionFlowTest {
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus(), "running game keeps its questions");
 
         Game next = s.manager.startGame(s.settings);
+        assertNull(s.manager.getQuestionPlayer());
+        assertTrue(s.manager.getDisplayedAnswers().isEmpty());
         assertFalse(next.getQuestionDeck().hasQuestions(Difficulty.MEDIUM), "the next game uses the new bank");
     }
 

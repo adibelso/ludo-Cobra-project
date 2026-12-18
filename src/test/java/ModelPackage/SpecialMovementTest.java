@@ -2,6 +2,8 @@ package ModelPackage;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Random;
@@ -188,6 +190,32 @@ class SpecialMovementTest {
         assertFalse(board.canMoveSpecial(game, piece, PlayerColor.RED, -1));
         assertTrue(board.canMoveSpecial(game, piece, PlayerColor.RED, 2));
         assertEquals(30, piece.getPathIndex());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 1})
+    void shortenedMoveCapturesOnlyOnTheActualLandingSquare(int direction) {
+        Piece mover = red.getPieces().get(0);
+        mover.moveTo(20);
+        int landing = 20 + direction;
+        int block = 20 + 2 * direction;
+        int requested = 20 + 3 * direction;
+        makeRegular(landing);
+        makeRegular(requested);
+        Piece victim = green.getPieces().get(0);
+        Piece beyondBlock = green.getPieces().get(1);
+        placeOnRedIndex(victim, PlayerColor.GREEN, landing);
+        placeGreenBlockOnRedIndex(block);
+        placeOnRedIndex(beyondBlock, PlayerColor.GREEN, requested);
+
+        assertTrue(board.moveSpecial(game, mover, PlayerColor.RED, 3 * direction));
+
+        assertEquals(landing, mover.getPathIndex());
+        assertTrue(victim.isInCastle());
+        assertSame(board.getSquareAt(PlayerColor.RED, requested), beyondBlock.getCurrentSquare(board, PlayerColor.GREEN));
+        for (Piece blocker : green.getPieces().subList(2, 4)) {
+            assertSame(board.getSquareAt(PlayerColor.RED, block), blocker.getCurrentSquare(board, PlayerColor.GREEN));
+        }
     }
 
     // ----- direct home -----

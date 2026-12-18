@@ -10,7 +10,7 @@ import java.util.Random;
 /**
  * Per-game question queues; no repeats until a level is used up.
  * SRS: FR-QST-05 (random question of the square's level, no repeats until the level is used up,
- * then reshuffle), FR-QST-06 (a level may have no questions).
+ * then reshuffle), FR-QST-06 (a level may have no valid questions).
  *
  * <p>A deck takes a copy of the bank when the game starts, so bank changes made during a game
  * apply from the next game.</p>
@@ -40,7 +40,7 @@ public class QuestionDeck {
             remainingIndices.put(level, new ArrayList<>());
         }
         for (Question question : questions) {
-            if (question != null && question.getLevel() != null) {
+            if (question != null && question.validate().isEmpty()) {
                 questionsByLevel.get(question.getLevel()).add(question);
             }
         }

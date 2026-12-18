@@ -61,6 +61,7 @@ public final class GameHistoryView {
         return root;
     }
 
+    /** Builds a history column using the supplied record formatter. */
     private static TableColumn<GameRecord, String> column(
             String title, double minWidth, double preferredWidth, Function<GameRecord, String> value) {
         TableColumn<GameRecord, String> column = new TableColumn<>(title);

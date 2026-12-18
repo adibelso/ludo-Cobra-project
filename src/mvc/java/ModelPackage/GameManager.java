@@ -18,8 +18,6 @@ import java.util.function.Supplier;
 public class GameManager {
         private static final System.Logger LOGGER =
             System.getLogger(GameManager.class.getName());
-    /** Safety limit for squares activated one after another in one turn step (SRS FR-QST-04). */
-    private static final int MAX_CHAINED_ACTIVATIONS = 20;
 
     private Game activeGame;
     private final Random random;
@@ -39,7 +37,6 @@ public class GameManager {
     private SurpriseType lastSurprise;
     private final ArrayDeque<SurpriseType> pendingSurprises = new ArrayDeque<>();
     private final List<String> notices = new ArrayList<>();
-    private int chainedActivations;
     private final List<GameListener> listeners = new ArrayList<>();
     private final List<GameEvent> pendingCaptureEvents = new ArrayList<>();
     /** Saves a completed game to history; SysData in the application, a stub in tests. */
@@ -131,7 +128,7 @@ public class GameManager {
     }
 
     /**
-     * @return the question the current player must answer (SRS FR-QST-01), or null if the turn is
+     * @return the question the landing piece’s owner must answer (SRS FR-QST-01), or null if the turn is
      *         not waiting for an answer
      */
     public Question getPendingQuestion() {
@@ -139,6 +136,14 @@ public class GameManager {
             return null;
         }
         return pendingQuestion;
+    }
+
+    /**
+     * A setback can trigger a question for someone other than the roller (FR-QST-02).
+     * @return the owner of the landing piece, or null while no question is pending
+     */
+    public Player getQuestionPlayer() {
+        return getPendingQuestion() == null ? null : activeGame.getOwner(pendingPiece);
     }
 
     /**
@@ -324,18 +329,23 @@ public class GameManager {
         pendingPiece = null;
         answerOrder = List.of();
 
-        String squares = steps == 1 ? " square" : " squares";
+        int before = piece.getPathIndex();
         boolean moved = game.getBoard().moveSpecial(game, piece, owner.getColor(), correct ? steps : -steps);
         String pieceName = owner.getName() + "'s piece " + pieceNumber(owner, piece);
-        if (correct) {
-            notices.add("Correct! " + pieceName + (moved ? " moves forward " + steps + squares + "."
-                    : " cannot move forward and stays."));
-        } else {
-            notices.add("Wrong. The correct answer was: " + question.getCorrectAnswer() + ". " + pieceName
-                    + (moved ? " moves back " + steps + squares + "." : " cannot move back and stays."));
-        }
+        String result = correct ? "Correct! " : "Wrong. The correct answer was: " + question.getCorrectAnswer() + ". ";
+        notices.add(result + pieceName + movementOutcome(before, piece, correct));
         afterSpecialMove(piece, moved);
         return correct;
+    }
+
+    /** Describe the actual route distance before a chained landing can move the piece again. */
+    private static String movementOutcome(int before, Piece piece, boolean forward) {
+        int distance = Math.abs(piece.getPathIndex() - before);
+        String direction = forward ? "forward" : "back";
+        if (distance == 0) {
+            return " cannot move " + direction + " and stays.";
+        }
+        return " moves " + direction + " " + distance + (distance == 1 ? " square." : " squares.");
     }
 
     /**
@@ -388,10 +398,10 @@ public class GameManager {
         Player owner = game.getOwner(target);
         int steps = setbackDiceStrategy.roll(RollType.NORMAL).getStepsResult();
         int back = (steps + 1) / 2;
+        int before = target.getPathIndex();
         boolean moved = game.getBoard().moveSpecial(game, target, owner.getColor(), -back);
         notices.add("Setback die: " + steps + ". " + owner.getName() + "'s piece " + pieceNumber(owner, target)
-                + (moved ? " moves back " + back + (back == 1 ? " square." : " squares.")
-                         : " cannot move back and stays."));
+                + movementOutcome(before, target, false));
         surpriseTargets = List.of();
         pendingPiece = null;
         afterSpecialMove(target, moved);
@@ -490,7 +500,6 @@ public class GameManager {
     void resolveMove(Game game, Move move) {
         lastSurprise = null;
         pendingSurprises.clear();
-        chainedActivations = 0;
         game.getBoard().applyMove(game, move);
         handleLanding(move.getPiece());
     }
@@ -592,9 +601,10 @@ public class GameManager {
                 completeMoveStep(piece);
             }
             case BACK_THREE -> {
-                notices.add("Surprise: " + pieceName + " moves " + GameRulesConfig.SURPRISE_BACK_STEPS
-                        + " squares back.");
-                afterSpecialMove(piece, board.moveSpecial(game, piece, color, -GameRulesConfig.SURPRISE_BACK_STEPS));
+                int before = piece.getPathIndex();
+                boolean moved = board.moveSpecial(game, piece, color, -GameRulesConfig.SURPRISE_BACK_STEPS);
+                notices.add("Surprise: " + pieceName + movementOutcome(before, piece, false));
+                afterSpecialMove(piece, moved);
             }
             case LOSE_NEXT_TURN -> {
                 notices.add("Surprise: " + player.getName() + " loses the next turn.");
@@ -650,23 +660,10 @@ public class GameManager {
      */
     private void afterSpecialMove(Piece piece, boolean moved) {
         if (moved) {
-            resolveSpecialLanding(piece);
+            handleLanding(piece);
         } else {
             completeMoveStep(piece);
         }
-    }
-
-    /**
-     * Activates the question or surprise square a special movement ended on, in the same turn
-     * (SRS FR-QST-04). Captures were already applied by the movement.
-     */
-    private void resolveSpecialLanding(Piece piece) {
-        chainedActivations++;
-        if (chainedActivations > MAX_CHAINED_ACTIVATIONS) {
-            completeMoveStep(piece);
-            return;
-        }
-        handleLanding(piece);
     }
 
     /**
@@ -698,7 +695,6 @@ public class GameManager {
         surpriseTargets = List.of();
         lastSurprise = null;
         pendingSurprises.clear();
-        chainedActivations = 0;
     }
 
     /** Number (1 to 4) of a piece within its player, as shown on the board. */

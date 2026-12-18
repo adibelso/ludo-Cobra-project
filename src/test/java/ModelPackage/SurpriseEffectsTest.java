@@ -3,6 +3,7 @@ package ModelPackage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayDeque;
@@ -37,6 +38,25 @@ class SurpriseEffectsTest {
         assertTrue(s.piece.isFinished(s.board, PlayerColor.RED));
         assertSame(s.green, s.game.getCurrentPlayer(), "S = 3: the turn passes");
         assertEquals(SurpriseType.DIRECT_HOME, s.manager.getLastSurprise());
+    }
+
+    @Test
+    void directHomeSurpriseBypassesBlockWithoutCapturingAlongTheRoute() {
+        Setup s = new Setup(rules(SurpriseType.DIRECT_HOME), 2, 2);
+        Piece opponent = s.green.getPieces().get(0);
+        s.makeRegular(SURPRISE + 2);
+        s.placeOnRedIndex(opponent, PlayerColor.GREEN, SURPRISE + 2);
+        for (Piece blocker : s.green.getPieces().subList(1, 3)) {
+            s.placeOnRedIndex(blocker, PlayerColor.GREEN, SURPRISE + 1);
+        }
+        List<Integer> before = s.green.getPieces().stream().map(Piece::getPathIndex).toList();
+
+        s.rollAndMove();
+
+        assertTrue(s.piece.isFinished(s.board, PlayerColor.RED));
+        assertEquals(before, s.green.getPieces().stream().map(Piece::getPathIndex).toList());
+        assertEquals(SurpriseType.DIRECT_HOME, s.manager.pollSurprise());
+        assertNull(s.manager.pollSurprise());
     }
 
     @Test
@@ -90,12 +110,47 @@ class SurpriseEffectsTest {
 
         s.rollAndMove();
 
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.endsWith("moves back 3 squares.")));
         assertTrue(s.piece.isInCastle(), "FR-QST-04: the second surprise square was activated");
         assertEquals(SurpriseType.BACK_THREE, s.manager.pollSurprise());
         assertEquals(SurpriseType.RETURN_CASTLE, s.manager.pollSurprise());
         assertNull(s.manager.pollSurprise());
         assertEquals(SurpriseType.RETURN_CASTLE, s.manager.getLastSurprise());
         assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    @Test
+    void occupiedSurpriseProtectsResidentWhileApplyingEffectToMover() {
+        Setup s = new Setup(rules(SurpriseType.RETURN_CASTLE), 2, 2);
+        Piece resident = s.green.getPieces().get(0);
+        s.placeOnRedIndex(resident, PlayerColor.GREEN, SURPRISE);
+        int original = resident.getPathIndex();
+        assertTrue(original >= 0);
+
+        s.rollAndMove();
+
+        assertEquals(original, resident.getPathIndex());
+        assertTrue(s.piece.isInCastle());
+        assertEquals(SurpriseType.RETURN_CASTLE, s.manager.pollSurprise());
+        assertNull(s.manager.pollSurprise());
+    }
+
+    @Test
+    void chainedSurpriseProtectsResidentAndStillActivatesOnBackwardLanding() {
+        Setup s = new Setup(rules(SurpriseType.BACK_THREE, SurpriseType.DIRECT_HOME), 2, 2);
+        s.makeSurprise(START);
+        Piece resident = s.green.getPieces().get(0);
+        s.placeOnRedIndex(resident, PlayerColor.GREEN, START);
+        int original = resident.getPathIndex();
+        assertTrue(original >= 0);
+
+        s.rollAndMove();
+
+        assertEquals(original, resident.getPathIndex());
+        assertTrue(s.piece.isFinished(s.board, PlayerColor.RED));
+        assertEquals(SurpriseType.BACK_THREE, s.manager.pollSurprise());
+        assertEquals(SurpriseType.DIRECT_HOME, s.manager.pollSurprise());
+        assertNull(s.manager.pollSurprise());
     }
 
     // ----- lose next turn -----
@@ -174,6 +229,84 @@ class SurpriseEffectsTest {
         assertSame(s.green, s.game.getCurrentPlayer(), "the third counted six is cancelled (FR-TRN-06)");
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Difficulty.class, names = {"MEDIUM", "HARD"})
+    void surpriseUsesUltraBoostAndAllowsADifferentPieceToMove(Difficulty difficulty) {
+        // Normal S=3, N=2, then surprise S=1, N=6 (outside the Medium Boost range).
+        Setup s = new Setup(difficulty, rules(SurpriseType.EXTRA_ROLL), 2, 2, 1, 0, 5);
+        Piece other = s.red.getPieces().get(1);
+        other.moveTo(10);
+        s.makeRegular(15);
+        s.rollAndMove();
+
+        DiceRoll extra = s.manager.rollDice();
+        assertEquals(RollType.SURPRISE_EXTRA, extra.getRollType());
+        assertEquals(6, extra.getSpecialResult());
+        assertEquals(5, extra.getMovementValue());
+        s.manager.executeMove(s.moveOf(other));
+
+        assertEquals(15, other.getPathIndex());
+        assertEquals(SURPRISE, s.piece.getPathIndex());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    @Test
+    void nonSixSurpriseDoesNotResetTwoNormalSixesOrConsumeTheEarnedRoll() {
+        Setup s = new Setup(rules(SurpriseType.EXTRA_ROLL), 2, 5, 5, 1, 1, 5);
+        s.piece.moveTo(SURPRISE - 12);
+        s.makeRegular(SURPRISE - 6);
+        s.makeRegular(SURPRISE + 2);
+        s.rollAndMove();
+        s.rollAndMove();
+
+        DiceRoll extra = s.manager.rollDice();
+        assertEquals(RollType.SURPRISE_EXTRA, extra.getRollType());
+        assertEquals(2, extra.getStepsResult());
+        s.manager.executeMove(s.moveOf(s.piece));
+        assertSame(s.red, s.game.getCurrentPlayer());
+
+        DiceRoll third = s.manager.rollDice();
+        assertEquals(RollType.NORMAL, third.getRollType());
+        assertTrue(third.isSix());
+        assertNull(s.game.getCurrentRoll());
+        assertEquals(SURPRISE + 2, s.piece.getPathIndex());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    @Test
+    void surpriseSixAloneEarnsAnotherRollEvenWithoutALegalMove() {
+        Setup s = new Setup(rules(SurpriseType.EXTRA_ROLL), 2, 2, 5, 0, 0);
+        s.rollAndMove();
+        for (Piece piece : s.red.getPieces().subList(1, 4)) {
+            piece.moveTo(10);
+        }
+        DiceRoll extra = s.manager.rollDice();
+
+        assertEquals(RollType.SURPRISE_EXTRA, extra.getRollType());
+        assertTrue(extra.isSix());
+        assertEquals(0, extra.getMovementValue());
+        assertTrue(s.manager.getLegalMoves().isEmpty());
+        assertSame(s.red, s.game.getCurrentPlayer());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+        assertEquals(RollType.NORMAL, s.manager.rollDice().getRollType());
+    }
+
+    @Test
+    void loseNextTurnOnSurpriseSixCancelsItsBonusAndSkipsExactlyOnce() {
+        Setup s = new Setup(rules(SurpriseType.EXTRA_ROLL, SurpriseType.LOSE_NEXT_TURN), 2, 2, 5, 1, 0, 0);
+        s.makeSurprise(SURPRISE + 6);
+        s.rollAndMove();
+        s.rollAndMove();
+
+        assertSame(s.green, s.game.getCurrentPlayer());
+        assertTrue(s.red.isSkippingNextTurn());
+        s.manager.rollDice();
+        assertSame(s.green, s.game.getCurrentPlayer());
+        assertFalse(s.red.isSkippingNextTurn());
+        s.manager.rollDice();
+        assertSame(s.red, s.game.getCurrentPlayer());
+    }
+
     // ----- opponent setback -----
 
     @Test
@@ -199,15 +332,47 @@ class SurpriseEffectsTest {
     }
 
     @Test
+    void setbackKeepsTheDieValueSeparateFromTheDistanceBeforeABlock() {
+        Setup s = new Setup(rules(SurpriseType.OPPONENT_BACK), 2, 2, 4);
+        Piece target = s.green.getPieces().get(0);
+        s.placeOnRedIndex(target, PlayerColor.GREEN, 35);
+        s.makeRegular(34);
+        s.red.getPieces().get(1).moveTo(33);
+        s.red.getPieces().get(2).moveTo(33);
+        int before = target.getPathIndex();
+
+        s.rollAndMove();
+        s.manager.chooseSurpriseTarget(target);
+
+        assertEquals(before - 1, target.getPathIndex());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n ->
+                n.startsWith("Setback die: 5.") && n.endsWith("moves back 1 square.")));
+    }
+
+    @Test
+    void backThreeReportsTwoSquaresWhenItReachesStart() {
+        Setup s = new Setup(rules(SurpriseType.BACK_THREE), 2, 0);
+        s.piece.moveTo(1);
+        s.makeSurprise(2);
+
+        s.rollAndMove();
+
+        assertEquals(0, s.piece.getPathIndex());
+        assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.endsWith("moves back 2 squares.")));
+    }
+
+    @Test
     void opponentSetbackActivatesAQuestionOnTheTargetsRoute() {
         Setup s = setupSetbackQuestion();
         Piece target = s.green.getPieces().get(0);
         s.rollAndMove();
+        assertNull(s.manager.getQuestionPlayer());
         s.manager.chooseSurpriseTarget(target);
 
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
         assertEquals(Difficulty.EASY, s.manager.getPendingQuestion().getLevel());
         assertSame(s.red, s.game.getCurrentPlayer());
+        assertSame(s.green, s.manager.getQuestionPlayer());
         assertTrue(s.manager.getSurpriseTargets().isEmpty());
     }
 
@@ -235,6 +400,28 @@ class SurpriseEffectsTest {
     }
 
     @Test
+    void blockedWrongAnswerAfterSetbackKeepsCaptureWithoutRepeatingQuestion() {
+        Setup s = setupSetbackQuestion();
+        Piece target = s.green.getPieces().get(0);
+        Piece victim = s.red.getPieces().get(1);
+        victim.moveTo(34);
+        s.red.getPieces().get(2).moveTo(33);
+        s.red.getPieces().get(3).moveTo(33);
+
+        s.rollAndMove();
+        s.manager.chooseSurpriseTarget(target);
+        assertTrue(victim.isInCastle());
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+        assertFalse(s.manager.answerQuestion(s.manager.getDisplayedAnswers().indexOf("1")));
+
+        assertTrue(victim.isInCastle());
+        assertSame(s.board.getSquareAt(PlayerColor.RED, 34), target.getCurrentSquare(s.board, PlayerColor.GREEN));
+        assertNull(s.manager.getPendingQuestion());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+        assertSame(s.green, s.game.getCurrentPlayer());
+    }
+
+    @Test
     void answerTriggersAnotherSurpriseAndQuestionBeforeTheTurnPasses() {
         Setup s = setupSetbackQuestion(rules(SurpriseType.OPPONENT_BACK, SurpriseType.BACK_THREE));
         Piece target = s.green.getPieces().get(0);
@@ -253,12 +440,14 @@ class SurpriseEffectsTest {
         assertEquals(second.getId(), target.getCurrentSquare(s.board, PlayerColor.GREEN).getId());
         assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
         assertSame(s.red, s.game.getCurrentPlayer());
+        assertSame(s.green, s.manager.getQuestionPlayer());
 
         s.manager.answerQuestion(s.manager.getDisplayedAnswers().indexOf("2"));
 
         assertSame(s.board.getSquareAt(PlayerColor.RED, 33), target.getCurrentSquare(s.board, PlayerColor.GREEN));
         assertEquals(SURPRISE, s.piece.getPathIndex());
         assertNull(s.manager.getPendingQuestion());
+        assertNull(s.manager.getQuestionPlayer());
         assertNull(s.manager.pollSurprise());
         assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
         assertSame(s.green, s.game.getCurrentPlayer());
@@ -307,6 +496,9 @@ class SurpriseEffectsTest {
         s.rollAndMove();
         s.manager.chooseSurpriseTarget(target);
 
+        List<String> notices = s.manager.pollNotices();
+        assertTrue(notices.stream().anyMatch(n -> n.endsWith("moves back 1 square.")));
+        assertTrue(notices.stream().anyMatch(n -> n.endsWith("cannot move back and stays.")));
         assertSame(s.board.getSquareAt(PlayerColor.RED, 34), target.getCurrentSquare(s.board, PlayerColor.GREEN));
         assertEquals(SurpriseType.OPPONENT_BACK, s.manager.pollSurprise());
         assertEquals(SurpriseType.BACK_THREE, s.manager.pollSurprise());
@@ -430,6 +622,10 @@ class SurpriseEffectsTest {
          * @param dice        scripted die values in order (face = value + 1)
          */
         Setup(GameRulesConfig rules, int playerCount, int... dice) {
+            this(Difficulty.EASY, rules, playerCount, dice);
+        }
+
+        Setup(Difficulty difficulty, GameRulesConfig rules, int playerCount, int... dice) {
             manager = new GameManager(scripted(dice), rules);
             Map<PlayerColor, String> names = new LinkedHashMap<>();
             names.put(PlayerColor.RED, "red");
@@ -437,7 +633,7 @@ class SurpriseEffectsTest {
             if (playerCount == 3) {
                 names.put(PlayerColor.YELLOW, "yellow");
             }
-            game = manager.startGame(new GameSetting(Difficulty.EASY, names));
+            game = manager.startGame(new GameSetting(difficulty, names));
             board = game.getBoard();
             red = game.getPlayers().get(0);
             green = game.getPlayers().get(1);

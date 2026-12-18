@@ -2,6 +2,9 @@ package ModelPackage;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Random;
@@ -163,6 +166,79 @@ class CaptureTest {
         assertTrue(board.isHomePath(PlayerColor.RED, mover.getPathIndex()));
         assertEquals(5, greenPiece.getPathIndex());
         assertEquals(5, yellowPiece.getPathIndex());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Difficulty.class)
+    void onlyStartSafeSurpriseAndHomeSquaresAreProtected(Difficulty difficulty) {
+        Board generated = new BoardFactory(new Random(42))
+                .createBoard(DifficultyConfig.forDifficulty(difficulty));
+        for (Square square : generated.getAllSquares()) {
+            boolean protectedType = square instanceof StartSquare || square instanceof SafeSquare
+                    || square instanceof SurpriseSquare || square instanceof HomeSquare;
+            assertEquals(protectedType, square.isProtected(),
+                    () -> square.getClass().getSimpleName() + " " + square.getId());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 1})
+    void specialMoveOntoSafeSquarePreservesLoneOpponent(int steps) {
+        int target = firstSharedIndexOf(SafeSquare.class);
+        Piece mover = red.getPieces().get(0);
+        Piece resident = green.getPieces().get(0);
+        placeOn(resident, PlayerColor.GREEN, target);
+        int original = resident.getPathIndex();
+        mover.moveTo(target - steps);
+
+        assertTrue(board.moveSpecial(game, mover, PlayerColor.RED, steps));
+        assertEquals(target, mover.getPathIndex());
+        assertEquals(original, resident.getPathIndex());
+    }
+
+    @Test
+    void backwardMoveClampedAtOccupiedStartDoesNotCapture() {
+        Piece mover = red.getPieces().get(0);
+        Piece resident = green.getPieces().get(0);
+        placeOn(resident, PlayerColor.GREEN, 0);
+        int original = resident.getPathIndex();
+        mover.moveTo(1);
+
+        assertTrue(board.moveSpecial(game, mover, PlayerColor.RED, -3));
+        assertEquals(0, mover.getPathIndex());
+        assertEquals(original, resident.getPathIndex());
+    }
+
+    @Test
+    void safeSquareBlockLetsResidentLeaveAndReopensWhenOneOwnerPieceLeaves() {
+        int target = firstSharedIndexOf(SafeSquare.class);
+        Piece first = red.getPieces().get(0);
+        Piece second = red.getPieces().get(1);
+        Piece resident = green.getPieces().get(0);
+        Piece visitor = yellow.getPieces().get(0);
+        first.moveTo(target);
+        second.moveTo(target - 1);
+        placeOn(resident, PlayerColor.GREEN, target);
+        int greenIndex = resident.getPathIndex();
+        int yellowIndex = board.getRoute(PlayerColor.YELLOW).indexOf(board.getRoute(PlayerColor.RED).get(target));
+        visitor.moveTo(yellowIndex - 1);
+
+        moveRed(second, 1);
+        assertEquals(target, second.getPathIndex());
+        assertEquals(greenIndex, resident.getPathIndex());
+        assertFalse(board.moveSpecial(game, visitor, PlayerColor.YELLOW, 1));
+        assertFalse(board.moveSpecial(game, visitor, PlayerColor.YELLOW, 2));
+        assertEquals(yellowIndex - 1, visitor.getPathIndex());
+
+        assertTrue(board.moveSpecial(game, resident, PlayerColor.GREEN, 1));
+        assertEquals(greenIndex + 1, resident.getPathIndex());
+        assertFalse(board.moveSpecial(game, visitor, PlayerColor.YELLOW, 1));
+
+        moveRed(second, 1);
+        assertEquals(target + 1, second.getPathIndex());
+        assertTrue(board.moveSpecial(game, visitor, PlayerColor.YELLOW, 1));
+        assertEquals(yellowIndex, visitor.getPathIndex());
+        assertEquals(target, first.getPathIndex());
     }
 
     // ----- helpers -----

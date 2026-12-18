@@ -76,6 +76,7 @@ public final class QuestionManagementView {
         status.setText(message);
     }
 
+    /** Adds a question table column using the provided value extractor. */
     private void addColumn(String title, double width, Function<Question, String> value) {
         TableColumn<Question, String> column = new TableColumn<>(title);
         column.setPrefWidth(width);
@@ -97,6 +98,7 @@ public final class QuestionManagementView {
         table.getColumns().add(column);
     }
 
+    /** Edits an existing question or creates a new one and displays errors returned by onSave. */
     private void showEditor(Window owner, Question existing, Function<Question, List<String>> onSave) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(owner);

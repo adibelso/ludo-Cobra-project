@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * FR-UI-04 / FR-QST-02: shows a question square's question to all players, lets the current
- * player select and confirm one answer (no time limit), then shows whether it was correct and
+ * FR-UI-04 / FR-QST-02: shows a question square's question to all players, lets the landing
+ * piece’s owner select and confirm one answer (no time limit), then shows whether it was correct and
  * the correct answer. Presentation only; the Controller passes the choice to the Model.
  *
  * <p>Owner: Roni &middot; first needed in iteration 2.</p>
@@ -121,6 +121,7 @@ public final class QuestionDialog {
         dialog.showAndWait();
     }
 
+    /** Creates an owned dialog for a step in the question flow. */
     private static <T> Dialog<T> create(Window owner, String header) {
         Dialog<T> dialog = new Dialog<>();
         if (owner != null) {

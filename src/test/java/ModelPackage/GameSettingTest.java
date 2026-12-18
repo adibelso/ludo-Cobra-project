@@ -67,6 +67,16 @@ class GameSettingTest {
     }
 
     @Test
+    void nameLimitCountsUnicodeCharactersLikeTheSetupForm() {
+        Map<PlayerColor, String> players = validPlayers();
+        String name = "A".repeat(14) + "🎲";
+        players.put(PlayerColor.BLUE, name);
+        assertTrue(new GameSetting(Difficulty.EASY, players).validate());
+        players.put(PlayerColor.BLUE, name + "B");
+        assertFalse(new GameSetting(Difficulty.EASY, players).validate());
+    }
+
+    @Test
     void duplicateNamesShouldFail() {
         Map<PlayerColor, String> players = validPlayers();
         players.put(PlayerColor.BLUE, "ALINA");
