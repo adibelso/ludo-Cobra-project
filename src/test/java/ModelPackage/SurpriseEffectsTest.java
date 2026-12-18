@@ -98,6 +98,40 @@ class SurpriseEffectsTest {
         assertSame(s.green, s.game.getCurrentPlayer());
     }
 
+    @Test
+    void occupiedSurpriseProtectsResidentWhileApplyingEffectToMover() {
+        Setup s = new Setup(rules(SurpriseType.RETURN_CASTLE), 2, 2);
+        Piece resident = s.green.getPieces().get(0);
+        s.placeOnRedIndex(resident, PlayerColor.GREEN, SURPRISE);
+        int original = resident.getPathIndex();
+        assertTrue(original >= 0);
+
+        s.rollAndMove();
+
+        assertEquals(original, resident.getPathIndex());
+        assertTrue(s.piece.isInCastle());
+        assertEquals(SurpriseType.RETURN_CASTLE, s.manager.pollSurprise());
+        assertNull(s.manager.pollSurprise());
+    }
+
+    @Test
+    void chainedSurpriseProtectsResidentAndStillActivatesOnBackwardLanding() {
+        Setup s = new Setup(rules(SurpriseType.BACK_THREE, SurpriseType.DIRECT_HOME), 2, 2);
+        s.makeSurprise(START);
+        Piece resident = s.green.getPieces().get(0);
+        s.placeOnRedIndex(resident, PlayerColor.GREEN, START);
+        int original = resident.getPathIndex();
+        assertTrue(original >= 0);
+
+        s.rollAndMove();
+
+        assertEquals(original, resident.getPathIndex());
+        assertTrue(s.piece.isFinished(s.board, PlayerColor.RED));
+        assertEquals(SurpriseType.BACK_THREE, s.manager.pollSurprise());
+        assertEquals(SurpriseType.DIRECT_HOME, s.manager.pollSurprise());
+        assertNull(s.manager.pollSurprise());
+    }
+
     // ----- lose next turn -----
 
     @Test
