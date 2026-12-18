@@ -16,6 +16,8 @@ import ModelPackage.Player;
 import ModelPackage.Square;
 import ModelPackage.TurnStatus;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -23,6 +25,8 @@ import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -31,6 +35,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.SVGPath;
 
 /**
  * Iteration 1 game screen. The controller supplies game state and legal moves.
@@ -54,6 +59,8 @@ public final class GameView {
     private final VBox sidePanel = new VBox(12);
     private final ScrollPane sideScroll;
     private static final PseudoClass ROLLING = PseudoClass.getPseudoClass("rolling");
+    private final DiceSound diceSound = new DiceSound();
+    private final ToggleButton soundToggle = new ToggleButton();
     private final DiceButton rollButton = new DiceButton();
     private final FlowPane toolbar = new FlowPane(12, 8);
     private final Label turnHeading = Ui.label("CURRENT TURN", "eyebrow");
@@ -80,8 +87,13 @@ public final class GameView {
 
     private static final double COMPACT_HEIGHT = 1040;
 
-    /** Builds the gameplay layout once so resizing retains each control and its handlers. */
+    /** Creates a standalone game with sound enabled. */
     public GameView() {
+        this(new SimpleBooleanProperty(true));
+    }
+
+    /** Builds the game screen with the current application's sound preference. */
+    public GameView(BooleanProperty soundEnabled) {
         root.setPadding(new Insets(12, 16, 16, 16));
         root.setMinSize(0, 0);
 
@@ -101,7 +113,8 @@ public final class GameView {
         diceRow.getChildren().add(rollButton);
         diceCard.getChildren().addAll(diceHeading, diceRow, diceHint);
 
-        HBox gameInfo = new HBox(12, difficulty, timer);
+        configureSound(soundEnabled);
+        HBox gameInfo = new HBox(12, difficulty, timer, soundToggle);
         gameInfo.getStyleClass().add("game-info");
         HBox.setHgrow(difficulty, Priority.ALWAYS);
         timer.getStyleClass().add("game-clock");
@@ -148,6 +161,31 @@ public final class GameView {
                 applyDensity(height.doubleValue() > 0 && height.doubleValue() < COMPACT_HEIGHT));
         arrangePanels(false);
         applyDensity(false);
+    }
+
+    /** Keep the speaker icon, accessible name and session preference in sync. */
+    private void configureSound(BooleanProperty enabled) {
+        SVGPath icon = new SVGPath();
+        String speaker = "M1 7 H5 L10 3 V17 L5 13 H1 Z ";
+        String waves = "M13 7 Q16 10 13 13 M16 4 Q22 10 16 16";
+        String muted = "M13 7 L19 13 M19 7 L13 13";
+        icon.contentProperty().bind(Bindings.when(soundToggle.selectedProperty())
+                .then(speaker + waves).otherwise(speaker + muted));
+        soundToggle.setGraphic(icon);
+        soundToggle.getStyleClass().add("dice-sound");
+        soundToggle.selectedProperty().bindBidirectional(enabled);
+        Tooltip tooltip = new Tooltip();
+        tooltip.textProperty().bind(Bindings.when(soundToggle.selectedProperty())
+                .then("Dice sound on").otherwise("Dice sound off"));
+        soundToggle.setTooltip(tooltip);
+        soundToggle.accessibleTextProperty().bind(tooltip.textProperty());
+        soundToggle.setOnAction(event -> {
+            if (!soundToggle.isSelected()) diceSound.stop();
+        });
+        // Only acquire a mixer for a game that actually reaches the screen.
+        root.sceneProperty().addListener((obs, previous, scene) -> {
+            if (scene != null) diceSound.prepare();
+        });
     }
 
     public Parent getRoot() { return root; }
@@ -205,6 +243,7 @@ public final class GameView {
         rollSummary.setVisible(false);
         moveButtons.setVisible(false);
         diceCard.pseudoClassStateChanged(ROLLING, true);
+        if (soundToggle.isSelected()) diceSound.play();
         rollButton.animateRoll(() -> {
             diceCard.pseudoClassStateChanged(ROLLING, false);
             rollSummary.setVisible(true);
@@ -215,6 +254,7 @@ public final class GameView {
 
     /** Discard pending presentation callbacks when the game screen closes. */
     public void stopDiceEffects() {
+        diceSound.close();
         rollButton.stopEffects();
         diceCard.pseudoClassStateChanged(ROLLING, false);
     }

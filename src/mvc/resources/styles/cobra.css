@@ -188,3 +188,20 @@
     -fx-border-color: #F08BCB;
 }
 .dice-button:disabled .die-label { -fx-opacity: 1; }
+
+.game-compact .game-info { -fx-padding: 2px 14px; }
+.game-info .dice-sound {
+    -fx-min-height: 26px;
+    -fx-min-width: 32px;
+    -fx-padding: 4px 6px;
+    -fx-background-radius: 8px;
+    -fx-border-radius: 8px;
+}
+.dice-sound SVGPath {
+    -fx-fill: transparent;
+    -fx-stroke: #B3A3C8;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+    -fx-stroke-width: 1.8px;
+}
+.dice-sound:selected SVGPath { -fx-stroke: #F4ECFB; }

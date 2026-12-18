@@ -17,6 +17,8 @@ import ViewPackage.QuestionManagementView;
 import ViewPackage.ResultsView;
 import ViewPackage.RulesView;
 import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
@@ -44,6 +46,7 @@ public final class AppNavigator {
     private final Scene scene;
     private final GameManager manager;
 
+    private final BooleanProperty diceSoundEnabled = new SimpleBooleanProperty(true);
     private GameController gameController;
     private GameTimer gameTimer;
     private QuestionManagementView questionManagement;
@@ -269,7 +272,7 @@ public final class AppNavigator {
             return;
         }
 
-        GameView view = new GameView();
+        GameView view = new GameView(diceSoundEnabled);
         GameController controller = new GameController(manager, view,
                 () -> RulesView.show(stage), this::requestLeaveGame, this::showResults);
         // FR-SET-02: Easy, Medium and Hard can all be started.
