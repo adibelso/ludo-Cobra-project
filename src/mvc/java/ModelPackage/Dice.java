@@ -49,9 +49,7 @@ public class Dice {
         return random.nextInt(sides) + 1;
     }
 
-    /**
-     * @return the kind of this die
-     */
+    /** {@return the kind of this die} */
     public DiceType getType() {
         return type;
     }

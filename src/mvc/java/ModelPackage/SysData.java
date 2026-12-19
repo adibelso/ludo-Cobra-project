@@ -82,18 +82,22 @@ public class SysData {
 
     private final Path dataDirectory;
 
+    /** Uses the application data directory under the current user profile. */
     private SysData() {
         this(Path.of(System.getProperty("user.home"), ".cobra-ludo"));
     }
 
     /**
      * Creates an instance on another data folder. Only for tests; the application uses {@link #getInstance()}.
+     *
+     * @param dataDirectory directory for local game data
      */
     SysData(Path dataDirectory) {
         this.dataDirectory = dataDirectory;
         this.questions = List.of();
     }
 
+    /** {@return shared store for the current user profile} */
     public static synchronized SysData getInstance() {
         if (instance == null) {
             instance = new SysData();
@@ -110,21 +114,48 @@ public class SysData {
      *                               cannot be decrypted or is not in the expected format;
      *                               the previously loaded questions are kept
      */
-    public synchronized List<Question> loadQuestions() {
+    synchronized List<Question> loadQuestions() {
         questionBankLoaded = false;
         decryptQuestions();
         questionBankLoaded = true;
         return questions;
     }
 
-    /**
-     * @return the questions loaded last (unmodifiable; empty before the first successful load)
-     */
-    public List<Question> getQuestions() {
+    /** {@return the questions loaded last (unmodifiable; empty before the first successful load)} */
+    List<Question> getQuestions() {
         return questions;
     }
 
-    /** Adds a question and returns any validation errors. An empty list means it was saved. */
+    /** Loads the encrypted bank for game setup without exposing any questions to the caller.
+     *
+     * @throws IllegalStateException if the bank cannot be loaded
+     */
+    public void initializeQuestionBank() {
+        loadQuestions();
+    }
+
+    /**
+     * Provides the wizard with the current immutable snapshot during an administrator session.
+     *
+     * @return questions and answer keys for the management table
+     * @throws IllegalStateException if logged out or the last load failed
+     */
+    public synchronized List<Question> getQuestionsForAdmin() {
+        if (!isAdminAuthenticated()) {
+            throw new IllegalStateException("Log in as administrator to view the question bank.");
+        }
+        if (!questionBankLoaded) {
+            throw new IllegalStateException("Load the question bank before viewing it.");
+        }
+        return questions;
+    }
+
+    /**
+     * Adds a question and returns any validation errors. An empty list means it was saved.
+     *
+     * @param question question to validate or persist
+     * @return validation errors, or an empty list when saved
+     */
     public synchronized List<String> addQuestion(Question question) {
         List<String> errors = questionWriteErrors(question);
         if (!errors.isEmpty()) {
@@ -138,7 +169,12 @@ public class SysData {
         return saveQuestionChange(candidate);
     }
 
-    /** Updates the question with the supplied ID and returns any validation errors. */
+    /**
+     * Updates the question with the supplied ID and returns any validation errors.
+     *
+     * @param question question to validate or persist
+     * @return validation errors, or an empty list when saved
+     */
     public synchronized List<String> updateQuestion(Question question) {
         List<String> errors = questionWriteErrors(question);
         if (!errors.isEmpty()) {
@@ -153,7 +189,12 @@ public class SysData {
         return saveQuestionChange(candidate);
     }
 
-    /** Removes a question only if the resulting bank meets the size and difficulty rules. */
+    /**
+     * Removes a question only if the resulting bank meets the size and difficulty rules.
+     *
+     * @param id question identifier
+     * @return reasons for rejection, or an empty list after deletion
+     */
     public synchronized List<String> deleteQuestion(int id) {
         List<String> errors = questionWriteErrors();
         if (!errors.isEmpty()) {
@@ -171,6 +212,11 @@ public class SysData {
         return saveQuestionChange(candidate);
     }
 
+    /**
+     * Checks login and bank readiness before a write.
+     *
+     * @return problems preventing this write, or an empty list
+     */
     private List<String> questionWriteErrors() {
         if (!isAdminAuthenticated()) {
             return List.of("Log in as administrator to change the question bank.");
@@ -181,6 +227,12 @@ public class SysData {
         return List.of();
     }
 
+    /**
+     * Checks login and bank readiness before validating the proposed question.
+     *
+     * @param question question to validate or persist
+     * @return problems preventing this write, or an empty list
+     */
     private List<String> questionWriteErrors(Question question) {
         List<String> errors = questionWriteErrors();
         if (!errors.isEmpty()) {
@@ -192,6 +244,12 @@ public class SysData {
         return question.validate();
     }
 
+    /**
+     * Finds a question by its stable identifier.
+     *
+     * @param id question identifier
+     * @return position in the loaded bank, or -1 for an unknown ID
+     */
     private int questionIndex(int id) {
         for (int index = 0; index < questions.size(); index++) {
             if (questions.get(index).getId() == id) {
@@ -201,7 +259,12 @@ public class SysData {
         return -1;
     }
 
-    /** Persists the proposed bank before publishing it and returns any validation or save errors. */
+    /**
+     * Persists the proposed bank before publishing it and returns any validation or save errors.
+     *
+     * @param candidate proposed complete bank after the edit
+     * @return validation errors, or an empty list after a successful save
+     */
     private List<String> saveQuestionChange(List<Question> candidate) {
         for (Difficulty level : Difficulty.values()) {
             if (candidate.stream().noneMatch(question -> question.getLevel() == level)) {
@@ -236,9 +299,13 @@ public class SysData {
     /**
      * Writes the current questions to {@code questions.enc}, encrypted.
      *
-     * @throws IllegalStateException if the file cannot be written
+     * @throws IllegalStateException if unauthorized, the bank is not loaded or the write fails
      */
     public synchronized void saveQuestions() {
+        List<String> errors = questionWriteErrors();
+        if (!errors.isEmpty()) {
+            throw new IllegalStateException(errors.get(0));
+        }
         encryptQuestions(questions);
     }
 
@@ -282,7 +349,7 @@ public class SysData {
         try {
             lines = readHistoryLines(file);
         } catch (IOException e) {
-            throw new IllegalStateException("The game history could not be read: " + e.getMessage(), e);
+            throw new IllegalStateException("The game history could not be read. Check the file and its permissions.", e);
         }
         List<GameRecord> records = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
@@ -306,8 +373,8 @@ public class SysData {
     }
 
     /**
-     * @return how many rows the last {@link #loadHistory()} skipped because they could not be read
-     *         (NFR-REL-02), so the Game History screen can tell the user
+     * {@return how many rows the last {@link #loadHistory()} skipped because they could not be read
+     *         (NFR-REL-02), so the Game History screen can tell the user}
      */
     public int getSkippedHistoryRows() {
         return skippedHistoryRows;
@@ -318,6 +385,10 @@ public class SysData {
      * NFR-REL-02: reads the history file line by line. A line whose bytes are not valid UTF-8 (for
      * example after the file was saved by another program) is counted as skipped, so one damaged
      * line cannot make the whole history unreadable.
+     *
+     * @param file local data path
+     * @return decoded lines with malformed records isolated
+     * @throws IOException if the history file cannot be read
      */
     private List<String> readHistoryLines(Path file) throws IOException {
         byte[] bytes = Files.readAllBytes(file);
@@ -344,6 +415,12 @@ public class SysData {
         return lines;
     }
 
+    /**
+     * Recognises course and legacy headers before parsing data rows.
+     *
+     * @param line candidate history header
+     * @return true for a recognised history header
+     */
     private static boolean isHistoryHeader(String line) {
         String text = line.startsWith("\uFEFF") ? line.substring(1) : line;
         String compact = text.replace(" ", "");
@@ -387,6 +464,7 @@ public class SysData {
         Path file = historyFile();
         try {
             Files.createDirectories(dataDirectory);
+            requireWritable(file, "The game could not be saved to history.");
             // The earlier history is copied byte for byte, so a damaged row cannot stop the save
             // and is never changed (NFR-REL-02, NFR-REL-03).
             byte[] existing = Files.exists(file) ? Files.readAllBytes(file) : new byte[0];
@@ -415,11 +493,16 @@ public class SysData {
             }
         } catch (IOException e) {
             throw new IllegalStateException(
-                    "The game could not be saved to history: " + e.getMessage(), e);
+                    "The game could not be saved to history. Check the file and its permissions.", e);
         }
     }
 
-    /** True if the bytes are empty or only spaces, tabs and line breaks. */
+    /**
+     * True if the bytes are empty or only spaces, tabs and line breaks.
+     *
+     * @param bytes raw history file contents
+     * @return true if no meaningful history content is present
+     */
     private static boolean isBlank(byte[] bytes) {
         for (byte b : bytes) {
             if (b != ' ' && b != '\t' && b != '\r' && b != '\n') {
@@ -429,7 +512,11 @@ public class SysData {
         return true;
     }
 
-    /** The history file in the data folder ({@code ~/.cobra-ludo/history.csv}). */
+    /**
+     * The history file in the data folder ({@code ~/.cobra-ludo/history.csv}).
+     *
+     * @return path to the current profile's history CSV
+     */
     Path historyFile() {
         return dataDirectory.resolve(HISTORY_FILE);
     }
@@ -469,6 +556,8 @@ public class SysData {
     /**
      * FR-SI-04: reads the administrator credential. If the data folder has no {@code admin.dat}
      * yet, the default one packed in the jar is copied there first.
+     *
+     * @return credential read from the local or bundled file
      */
     private AdminCredential loadAdminCredential() {
         Path file = dataDirectory.resolve(ADMIN_FILE);
@@ -479,20 +568,37 @@ public class SysData {
                     : installDefaultFile(DEFAULT_ADMIN_RESOURCE, file);
             text = new String(content, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new IllegalStateException("The administrator file could not be read: " + e.getMessage(), e);
+            throw new IllegalStateException("The administrator file could not be read. Check the file and its permissions.", e);
         }
         try {
             return AdminCredential.fromFileText(text);
         } catch (IllegalArgumentException e) {
             throw new IllegalStateException(
-                    "The administrator file " + file + " is damaged. Restore it to log in.", e);
+                    "The administrator file " + file.getFileName() + " is damaged. Restore it to log in.", e);
         }
     }
 
-    /** Writes the supplied bank as encrypted CSV to the local question file. */
+    /**
+     * Atomic replacement can overwrite a read-only file when its directory is writable.
+     *
+     * @param file local data path
+     * @param message error message for a denied write
+     */
+    private static void requireWritable(Path file, String message) {
+        if (Files.exists(file) && !Files.isWritable(file)) {
+            throw new IllegalStateException(message + " Allow writing to " + file.getFileName() + ".");
+        }
+    }
+
+    /**
+     * Writes the supplied bank as encrypted CSV to the local question file.
+     *
+     * @param bank question snapshot to serialize
+     */
     private void encryptQuestions(List<Question> bank) {
         try {
             Files.createDirectories(dataDirectory);
+            requireWritable(dataDirectory.resolve(QUESTIONS_FILE), "The question bank could not be saved.");
             byte[] encrypted = encrypt(toCsv(bank).getBytes(StandardCharsets.UTF_8));
             Path temporary = Files.createTempFile(dataDirectory, "questions-", ".tmp");
             try {
@@ -508,7 +614,7 @@ public class SysData {
                 throw failure;
             }
         } catch (IOException e) {
-            throw new IllegalStateException("The question bank could not be saved: " + e.getMessage(), e);
+            throw new IllegalStateException("The question bank could not be saved. Check the file and its permissions.", e);
         }
     }
 
@@ -521,14 +627,14 @@ public class SysData {
                     ? Files.readAllBytes(file)
                     : installDefaultFile(DEFAULT_QUESTIONS_RESOURCE, file);
         } catch (IOException e) {
-            throw new IllegalStateException("The question bank could not be read: " + e.getMessage(), e);
+            throw new IllegalStateException("The question bank could not be read. Check the file and its permissions.", e);
         }
         String csv;
         try {
             csv = new String(decrypt(encrypted), StandardCharsets.UTF_8);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(
-                    "The question bank file " + file + " is damaged or was not encrypted by COBRA Ludo.", e);
+                    "The question bank file " + file.getFileName() + " is damaged or was not encrypted by COBRA Ludo.", e);
         }
         questions = Collections.unmodifiableList(parseCsv(csv));
     }
@@ -537,6 +643,11 @@ public class SysData {
      * Copies a default file (question bank or administrator credential) from the jar into the data
      * folder. If the folder is not writable the default content is still returned, so the
      * application can run.
+     *
+     * @param resource classpath location of the bundled resource
+     * @param file local data path
+     * @return bytes read from the bundled default
+     * @throws IOException if the bundled resource cannot be read
      */
     private byte[] installDefaultFile(String resource, Path file) throws IOException {
         byte[] content;
@@ -556,7 +667,7 @@ public class SysData {
         return content;
     }
 
-    /** @return a failed default-file installation notice once, or null if none is pending */
+    /** {@return a failed default-file installation notice once, or null if none is pending} */
     public synchronized String pollInstallationWarning() {
         String warning = installationWarning;
         installationWarning = null;
@@ -565,7 +676,12 @@ public class SysData {
 
     // ----- encryption (package-private for tests and the bank tool) -----
 
-    /** Returns the encrypted payload with the nonce needed to decrypt it. */
+    /**
+     * Returns the encrypted payload with the nonce needed to decrypt it.
+     *
+     * @param plain UTF-8 question CSV bytes
+     * @return encrypted bank bytes including the initialization vector
+     */
     static byte[] encrypt(byte[] plain) {
         try {
             byte[] iv = new byte[IV_LENGTH];
@@ -582,6 +698,10 @@ public class SysData {
     }
 
     /**
+     * Authenticates and decodes a stored question bank.
+     *
+     * @param encrypted stored question bank bytes
+     * @return decoded bank contents after authentication
      * @throws GeneralSecurityException if the data is too short, was changed or used another key
      */
     static byte[] decrypt(byte[] encrypted) throws GeneralSecurityException {
@@ -600,6 +720,8 @@ public class SysData {
      * Parses the question CSV. Field values may be quoted ("...") to contain commas, quotes ("")
      * or line breaks. The header row is required.
      *
+     * @param csv decoded question bank text
+     * @return questions reconstructed from the bank
      * @throws IllegalStateException naming the line of the first row that cannot be read
      */
     static List<Question> parseCsv(String csv) {
@@ -631,7 +753,12 @@ public class SysData {
         return result;
     }
 
-    /** Serializes questions in file column order with CSV escaping. */
+    /**
+     * Serializes questions in file column order with CSV escaping.
+     *
+     * @param bank question snapshot to serialize
+     * @return CSV representation of the complete bank
+     */
     static String toCsv(List<Question> bank) {
         StringBuilder csv = new StringBuilder(CSV_HEADER).append('\n');
         for (Question question : bank) {
@@ -652,6 +779,12 @@ public class SysData {
         return csv.toString();
     }
 
+    /**
+     * Escapes a field for the encrypted question bank's underlying CSV.
+     *
+     * @param field unescaped CSV field
+     * @return field escaped for the question CSV
+     */
     private static String quote(String field) {
         if (field.contains(",") || field.contains("\"") || field.contains("\n") || field.contains("\r")) {
             return '"' + field.replace("\"", "\"\"") + '"';
@@ -659,7 +792,12 @@ public class SysData {
         return field;
     }
 
-    /** Parses records without treating quoted commas or line breaks as delimiters. */
+    /**
+     * Parses records without treating quoted commas or line breaks as delimiters.
+     *
+     * @param csv decoded question bank text
+     * @return decoded rows in their original order
+     */
     private static List<List<String>> splitCsv(String csv) {
         List<List<String>> rows = new ArrayList<>();
         List<String> row = new ArrayList<>();

@@ -101,7 +101,11 @@ public final class GameView {
         this(new SimpleBooleanProperty(true));
     }
 
-    /** Builds the game screen with the current application's sound preference. */
+    /**
+     * Builds the game screen with the current application's sound preference.
+     *
+     * @param soundEnabled shared preference for dice audio
+     */
     public GameView(BooleanProperty soundEnabled) {
         root.setPadding(new Insets(0, 16, 16, 16));
         root.setMinSize(0, 0);
@@ -204,7 +208,11 @@ public final class GameView {
         applyDensity(false);
     }
 
-    /** Keep the speaker icon, accessible name and session preference in sync. */
+    /**
+     * Keep the speaker icon, accessible name and session preference in sync.
+     *
+     * @param enabled whether dice sound should play
+     */
     private void configureSound(BooleanProperty enabled) {
         SVGPath icon = new SVGPath();
         String speaker = "M1 7 H5 L10 3 V17 L5 13 H1 Z ";
@@ -229,35 +237,71 @@ public final class GameView {
         });
     }
 
+    /** {@return root node of this screen} */
     public Parent getRoot() { return root; }
 
-    /** Only a deliberate activation can acknowledge a turn with no available move. */
+    /**
+     * Only a deliberate activation can acknowledge a turn with no available move.
+     *
+     * @param handler action to invoke from the corresponding control
+     */
     public void setOnNextPlayer(Runnable handler) {
         nextPlayer.setOnAction(event -> handler.run());
     }
 
+    /**
+     * Registers the action invoked when the dice are pressed.
+     *
+     * @param handler action to invoke from the corresponding control
+     */
     public void setOnRoll(Runnable handler) {
         onRoll = Objects.requireNonNull(handler);
     }
 
+    /**
+     * Registers the action for opening the rules.
+     *
+     * @param handler action to invoke from the corresponding control
+     */
     public void setOnRules(Runnable handler) {
         onRules = Objects.requireNonNull(handler);
     }
 
+    /**
+     * Registers the action that requests confirmation before leaving.
+     *
+     * @param handler action to invoke from the corresponding control
+     */
     public void setOnLeaveGame(Runnable handler) {
         onLeave = Objects.requireNonNull(handler);
     }
 
+    /**
+     * Registers the action for a legal piece choice.
+     *
+     * @param handler action to invoke from the corresponding control
+     */
     public void setOnMoveSelected(Consumer<Move> handler) {
         onMoveSelected = Objects.requireNonNull(handler);
     }
 
-    /** Updates the board and turn controls from the game and its currently legal moves. */
+    /**
+     * Updates the board and turn controls from the game and its currently legal moves.
+     *
+     * @param game game whose current state is being processed
+     * @param legalMoves choices available for this roll
+     */
     public void refresh(Game game, List<Move> legalMoves) {
         refresh(game, legalMoves, null);
     }
 
-    /** Show the previous roller during a handoff while identifying the model's active player. */
+    /**
+     * Show the previous roller during a handoff while identifying the model's active player.
+     *
+     * @param game game whose current state is being processed
+     * @param legalMoves choices available for this roll
+     * @param pendingRoller last roller awaiting acknowledgement, or null during normal play
+     */
     public void refresh(Game game, List<Move> legalMoves, Player pendingRoller) {
         Objects.requireNonNull(game);
         Objects.requireNonNull(legalMoves);
@@ -285,7 +329,7 @@ public final class GameView {
         playerColor.setText("(" + title(color) + ")");
         turnCard.setStyle("-turn-accent: " + BoardView.hex(player.getColor()) + ";");
         rollButton.prepare(game, !pending && active && game.getTurnStatus() == TurnStatus.AWAITING_ROLL);
-        prompt.setText(pending ? "No move possible. Press Next player"
+        prompt.setText(pending ? "No move possible. Press Next Player"
                 : game.isFinished() ? "Game finished" : switch (game.getTurnStatus()) {
             case AWAITING_ROLL -> "Tap the dice to roll";
             case AWAITING_MOVE -> displayedMoves.isEmpty() ? "No legal move" : "Choose a highlighted piece";
@@ -297,7 +341,11 @@ public final class GameView {
         refreshPlayers(game);
     }
 
-    /** Keep the last board state visible while the dice move, without exposing new moves. */
+    /**
+     * Keep the last board state visible while the dice move, without exposing new moves.
+     *
+     * @param reveal callback that displays the real roll when animation ends
+     */
     public void animateRoll(Runnable reveal) {
         sideScroll.setVvalue(sideScroll.getVmin());
         prompt.setText("Rolling...");
@@ -329,7 +377,11 @@ public final class GameView {
         rollButton.setDisable(true);
     }
 
-    /** Mirrors the target dialog selection while the model waits for the same setback. */
+    /**
+     * Mirrors the target dialog selection while the model waits for the same setback.
+     *
+     * @param choosingPiece whether the opponent has been chosen
+     */
     public void showTargetStep(boolean choosingPiece) {
         prompt.setText(choosingPiece ? "Choose a piece" : "Choose an opponent");
     }
@@ -341,7 +393,12 @@ public final class GameView {
         movementHint.setText("Roll to see this turn’s movement.");
     }
 
-    /** Display the actual roll and model result without recalculating movement in the view. */
+    /**
+     * Display the actual roll and model result without recalculating movement in the view.
+     *
+     * @param roll dice results for this action
+     * @param playerName display name of the player who rolled
+     */
     public void showRoll(DiceRoll roll, String playerName) {
         int steps = roll.getStepsResult();
         Integer special = roll.getSpecialResult();
@@ -359,22 +416,41 @@ public final class GameView {
                 + (special == null ? "" : ", special die " + special) + ", movement " + movement);
     }
 
-    /** Called by the timer integration; this screen does not start a timer. */
+    /**
+     * Called by the timer integration; this screen does not start a timer.
+     *
+     * @param elapsedTime formatted game clock text
+     */
     public void updateTimer(String elapsedTime) {
         timer.setText(Objects.requireNonNull(elapsedTime));
     }
 
+    /**
+     * Displays contextual feedback for the current action.
+     *
+     * @param message feedback for the current turn
+     */
     public void showMessage(String message) {
         showMessage(message, Feedback.NORMAL);
     }
 
-    /** Replace the previous action with a single, wrapping outcome card. */
+    /**
+     * Replace the previous action with a single, wrapping outcome card.
+     *
+     * @param message feedback for the current turn
+     * @param tone feedback style for the message
+     */
     public void showMessage(String message, Feedback tone) {
         feedback.setText(message);
         feedback.getStyleClass().setAll("label", "game-feedback", tone.name().toLowerCase(Locale.ROOT));
     }
 
-    /** Present only the controller's choices. Even a sole move waits for an explicit action. */
+    /**
+     * Present only the controller's choices. Even a sole move waits for an explicit action.
+     *
+     * @param game game whose current state is being processed
+     * @param legalMoves choices available for this roll
+     */
     private void refreshMoves(Game game, List<Move> legalMoves) {
         moveButtons.getChildren().clear();
         moveButtons.setVisible(!legalMoves.isEmpty());
@@ -402,7 +478,13 @@ public final class GameView {
         }
     }
 
-    /** Distinguish each endpoint, including individual home lane squares. */
+    /**
+     * Distinguish each endpoint, including individual home lane squares.
+     *
+     * @param game game whose current state is being processed
+     * @param index position on the piece route
+     * @return name of the origin or destination shown on a move card
+     */
     private static String location(Game game, int index) {
         Board board = game.getBoard();
         var color = game.getCurrentPlayer().getColor();
@@ -417,6 +499,13 @@ public final class GameView {
         return (square instanceof StartSquare ? "Start #" : "#") + (square.getId() + 1);
     }
 
+    /**
+     * Adds a player colour marker to the sidebar.
+     *
+     * @param player player involved in this action
+     * @param text identifier displayed on the badge
+     * @return player-coloured marker containing the supplied text
+     */
     private static Label colorBadge(Player player, String text) {
         Label badge = new Label(text);
         badge.getStyleClass().add("player-badge");
@@ -424,7 +513,11 @@ public final class GameView {
         return badge;
     }
 
-    /** Keep every player's progress visible alongside rank or a pending skipped turn. */
+    /**
+     * Keep every player's progress visible alongside rank or a pending skipped turn.
+     *
+     * @param game game whose current state is being processed
+     */
     private void refreshPlayers(Game game) {
         playerRows.getChildren().clear();
         for (Player player : game.getPlayers()) {
@@ -472,7 +565,11 @@ public final class GameView {
         }
     }
 
-    /** Keep separate turn and dice cards at both densities. */
+    /**
+     * Keep separate turn and dice cards at both densities.
+     *
+     * @param compact whether to use tighter vertical spacing
+     */
     private void applyDensity(boolean compact) {
         if (compactLayout != null && compactLayout == compact) return;
         compactLayout = compact;
@@ -489,7 +586,11 @@ public final class GameView {
         }
     }
 
-    /** Places the controls below the board in narrow windows and beside it otherwise. */
+    /**
+     * Places the controls below the board in narrow windows and beside it otherwise.
+     *
+     * @param narrow whether to place controls below the board
+     */
     private void arrangePanels(boolean narrow) {
         if (narrowLayout != null && narrowLayout == narrow) return;
         narrowLayout = narrow;
@@ -537,6 +638,12 @@ public final class GameView {
         }
     }
 
+    /**
+     * Converts an internal name to a readable caption.
+     *
+     * @param text name to capitalise
+     * @return display label with initial capital
+     */
     private static String title(String text) {
         return text.substring(0, 1) + text.substring(1).toLowerCase(Locale.ROOT);
     }

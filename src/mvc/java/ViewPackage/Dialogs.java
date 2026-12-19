@@ -13,12 +13,18 @@ import java.util.Optional;
  * Presentation only; the caller decides what a confirmed choice does.
  */
 public final class Dialogs {
+    /** This utility exposes only static operations. */
     private Dialogs() { }
 
     /**
      * Asks the user to confirm an action. Cancel is the default button, so pressing
      * Enter by accident never confirms.
      *
+     * @param owner window that owns the dialog
+     * @param title heading shown to the user
+     * @param message text shown to the user
+     * @param confirmLabel caption for accepting the action
+     * @param cancelLabel caption for dismissing the action
      * @return true only if the user pressed the confirm button
      */
     public static boolean confirm(Window owner, String title, String message,
@@ -34,11 +40,28 @@ public final class Dialogs {
         return choice.isPresent() && choice.get() == confirm;
     }
 
-    /** Shows an information message with a single OK button. */
+    /**
+     * Shows an information message with a single OK button.
+     *
+     * @param owner window that owns the dialog
+     * @param title heading shown to the user
+     * @param message text shown to the user
+     */
     public static void notice(Window owner, String title, String message) {
-        create(Alert.AlertType.INFORMATION, owner, title, message).showAndWait();
+        Alert notice = create(Alert.AlertType.INFORMATION, owner, title, message);
+        notice.getButtonTypes().setAll(new ButtonType("OK", ButtonBar.ButtonData.OK_DONE));
+        notice.showAndWait();
     }
 
+    /**
+     * Sets up a modal alert with the application stylesheet.
+     *
+     * @param type alert category
+     * @param owner window that owns the dialog
+     * @param title heading shown to the user
+     * @param message text shown to the user
+     * @return styled alert ready to display
+     */
     private static Alert create(Alert.AlertType type, Window owner, String title, String message) {
         Alert alert = new Alert(type);
         if (owner != null) alert.initOwner(owner);

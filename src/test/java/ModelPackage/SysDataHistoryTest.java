@@ -191,7 +191,8 @@ class SysDataHistoryTest {
         IllegalStateException error =
                 assertThrows(IllegalStateException.class, () -> data.appendHistoryRow(ROW_1));
 
-        assertTrue(error.getMessage().startsWith("The game could not be saved to history"),
+        assertEquals("The game could not be saved to history. Check the file and its permissions.",
+                error.getMessage(),
                 "the user needs a clear message, got: " + error.getMessage());
         assertEquals("old", Files.readString(data.historyFile().resolve("keep.txt")),
                 "existing data must not change");

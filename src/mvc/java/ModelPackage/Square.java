@@ -24,18 +24,22 @@ public abstract class Square {
         this.column = column;
     }
 
+    /** {@return identifier of this square} */
     public int getId() {
     return id;
 }
 
+/** {@return grid row of this square} */
 public int getRow() {
     return row;
 }
 
+/** {@return grid column of this square} */
 public int getColumn() {
     return column;
 }
 
 
+    /** {@return true when capture is forbidden here} */
     public abstract boolean isProtected();
 }

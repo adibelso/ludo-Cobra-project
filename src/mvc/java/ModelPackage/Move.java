@@ -36,22 +36,27 @@ public class Move {
         this.partial = partial;
     }
 
+    /** {@return piece that would move} */
     public Piece getPiece() {
         return piece;
     }
 
+    /** {@return final position on the owner's route} */
     public int getDestinationIndex() {
         return destinationIndex;
     }
 
+    /** {@return immutable ordered list of traversed squares} */
     public List<Square> getPath() {
         return path;
     }
 
+    /** {@return true for a move from the castle to start} */
     public boolean isCastleExit() {
         return castleExit;
     }
 
+    /** {@return true when a block shortens this move} */
     public boolean isPartial() {
         return partial;
     }

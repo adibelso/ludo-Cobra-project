@@ -21,6 +21,15 @@ public final class MainMenuView {
     private final VBox actions = new VBox(10);
     private final VBox instructions;
 
+    /**
+     * Builds the launch screen and connects its five navigation actions.
+     *
+     * @param newGame opens game setup
+     * @param rules opens the game rules
+     * @param history opens the completed games table
+     * @param administration opens administrator login
+     * @param exit requests application exit
+     */
     public MainMenuView(Runnable newGame, Runnable rules, Runnable history,
                         Runnable administration, Runnable exit) {
         hero.getChildren().addAll(logo, title,
@@ -36,7 +45,7 @@ public final class MainMenuView {
         String[] steps = {
             "Tap the dice to roll them. Pieces that can move are highlighted.",
             "Click a highlighted piece, or its button in the side panel, to move it.",
-            "A 6 lets a piece leave its castle and gives another roll, up to 2 extra rolls in a row. A third 6 in a row is cancelled.",
+            "A 6 can release a piece and earns another roll. The third consecutive normal 6 is cancelled. Surprise rolls do not count.",
             "Land on a lone opponent to send it back to its castle. Star, start, surprise and home-lane squares are protected.",
             "Medium and Hard add a second die N: on shared routes you move M = S × (N − 1). In the home lane you move S.",
             "Question squares ask a course question; surprise squares trigger an event.",
@@ -66,11 +75,14 @@ public final class MainMenuView {
         root.heightProperty().addListener((o, old, height) -> fitHeight(height.doubleValue()));
     }
 
+    /** {@return root node of this screen} */
     public Parent getRoot() { return root; }
 
     /**
      * FR-UI-11: scales the logo, title and spacing with the window height so all
      * menu buttons stay visible without scrolling down to a 1024x600 window.
+     *
+     * @param height available height in pixels
      */
     private void fitHeight(double height) {
         if (height <= 0) return;
@@ -94,6 +106,14 @@ public final class MainMenuView {
         }
     }
 
+    /**
+     * Keeps the requested size within the responsive layout bounds.
+     *
+     * @param value proposed layout measurement
+     * @param min lower bound
+     * @param max upper bound
+     * @return input limited to the inclusive bounds
+     */
     private static double clamp(double value, double min, double max) {
         return Math.max(min, Math.min(max, value));
     }

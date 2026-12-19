@@ -61,10 +61,13 @@ class SysDataQuestionsTest {
     }
 
     @Test
-    void savedQuestionsLoadAgain() {
+    void savedQuestionsLoadAgain() throws Exception {
+        String temporaryPassword = java.util.UUID.randomUUID().toString();
+        Files.writeString(folder.resolve("admin.dat"), AdminCredential.create(temporaryPassword).toFileText());
         SysData data = new SysData(folder);
         data.loadQuestions();
         int count = data.getQuestions().size();
+        assertTrue(data.loginAdmin(temporaryPassword));
         data.saveQuestions();
 
         SysData again = new SysData(folder);
@@ -131,6 +134,7 @@ class SysDataQuestionsTest {
 
         IllegalStateException error = assertThrows(IllegalStateException.class, data::loadQuestions);
         assertTrue(error.getMessage().contains("damaged"));
+        assertFalse(error.getMessage().contains(folder.toString()));
         assertEquals(count, data.getQuestions().size());
     }
 

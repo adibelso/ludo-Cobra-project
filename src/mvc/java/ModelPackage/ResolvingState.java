@@ -9,9 +9,11 @@ package ModelPackage;
 final class ResolvingState extends TurnState {
     static final ResolvingState INSTANCE = new ResolvingState();
 
+    /** Only the shared state instance is needed. */
     private ResolvingState() {
     }
 
+    /** {@return turn phase represented by this state} */
     @Override
     public TurnStatus getStatus() {
         return TurnStatus.RESOLVING;

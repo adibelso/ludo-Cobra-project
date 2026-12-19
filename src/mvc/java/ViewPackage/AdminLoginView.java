@@ -23,6 +23,8 @@ public final class AdminLoginView {
     private final Label error = Ui.label("", "error-summary");
 
     /**
+     * Builds the password form and connects its navigation actions.
+     *
      * @param onBack  FR-NAV-03: returns to the Main Menu
      * @param onLogin called when the user presses Log in or Enter in the password field
      */
@@ -56,13 +58,12 @@ public final class AdminLoginView {
         Platform.runLater(password::requestFocus);
     }
 
+    /** {@return root node of this screen} */
     public Parent getRoot() {
         return root;
     }
 
-    /**
-     * @return the entered password; read it once and do not keep it
-     */
+    /** {@return the entered password; read it once and do not keep it} */
     public String getPassword() {
         return password.getText();
     }
@@ -80,6 +81,7 @@ public final class AdminLoginView {
         password.requestFocus();
     }
 
+    /** Clears the previous login warning. */
     private void hideError() {
         if (error.isVisible() && !password.getText().isEmpty()) {
             error.setManaged(false);

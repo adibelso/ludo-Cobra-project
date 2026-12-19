@@ -12,6 +12,8 @@ final class EasyDiceRollStrategy implements DiceRollStrategy {
     private final Dice stepsDie;
 
     /**
+     * Configures the regular die for Easy games.
+     *
      * @param random random source of the die (a seeded one makes rolls reproducible in tests)
      * @throws IllegalArgumentException if random is null
      */
@@ -19,6 +21,12 @@ final class EasyDiceRollStrategy implements DiceRollStrategy {
         this.stepsDie = new Dice(DiceType.STEPS, GameRulesConfig.STEPS_DIE_SIDES, random);
     }
 
+    /**
+     * Generates one roll without moving a piece.
+     *
+     * @param rollType normal or surprise roll
+     * @return values of the dice required for this roll
+     */
     @Override
     public DiceRoll roll(RollType rollType) {
         return new DiceRoll(stepsDie.roll(), null, rollType);

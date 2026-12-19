@@ -15,6 +15,7 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 /**
  * Displays the effects of landing on a surprise square.
@@ -35,7 +36,12 @@ public final class SurpriseDialog {
         Dialogs.notice(owner, "Surprise!", effectMessage(surprise));
     }
 
-    /** A setback can trigger an effect on another player's piece (FR-UI-05). */
+    /**
+     * A setback can trigger an effect on another player's piece (FR-UI-05).
+     *
+     * @param surprise effect being announced
+     * @return explanation of the resolved surprise
+     */
     static String effectMessage(SurpriseType surprise) {
         return switch (surprise) {
             case DIRECT_HOME -> "The piece goes straight home.";
@@ -126,6 +132,10 @@ public final class SurpriseDialog {
                     .toList();
             return choices.get(pieceBox.getSelectionModel().getSelectedIndex());
         });
+        // FR-SUR-02: a native close can hide the stage even if the Dialog event
+        // is consumed, leaving the game waiting for a target with no controls.
+        dialog.setOnShown(event -> dialog.getDialogPane().getScene().getWindow()
+                .addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, request -> request.consume()));
         dialog.setOnCloseRequest(event -> {
             if (dialog.getResult() == null) {
                 event.consume();

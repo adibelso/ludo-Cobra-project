@@ -57,11 +57,20 @@ public final class GameHistoryView {
         root.setPadding(new Insets(24));
     }
 
+    /** {@return root node of this screen} */
     public Parent getRoot() {
         return root;
     }
 
-    /** Builds a history column using the supplied record formatter. */
+    /**
+     * Builds a history column using the supplied record formatter.
+     *
+     * @param title heading shown to the user
+     * @param minWidth minimum column width in pixels
+     * @param preferredWidth initial column width in pixels
+     * @param value extractor for the text in each row
+     * @return history column with a formatted cell for each record
+     */
     private static TableColumn<GameRecord, String> column(
             String title, double minWidth, double preferredWidth, Function<GameRecord, String> value) {
         TableColumn<GameRecord, String> column = new TableColumn<>(title);
@@ -77,6 +86,12 @@ public final class GameHistoryView {
                 content.maxWidthProperty().bind(widthProperty().subtract(16));
             }
 
+            /**
+             * Refreshes a reused cell and clears content when the row is empty.
+             *
+             * @param text formatted cell text
+             * @param empty whether this table cell has no row
+             */
             @Override
             protected void updateItem(String text, boolean empty) {
                 super.updateItem(text, empty);
@@ -87,15 +102,34 @@ public final class GameHistoryView {
         return column;
     }
 
+    /**
+     * Looks up the name for a ranking column.
+     *
+     * @param names player names in finishing order
+     * @param rank zero-based position in the ranking
+     * @return name at this place, or an empty string for an unused rank
+     */
     private static String playerAtRank(List<String> names, int rank) {
         return rank < names.size() ? names.get(rank) : "";
     }
 
+    /**
+     * Formats a difficulty for the history table.
+     *
+     * @param difficulty recorded game difficulty
+     * @return readable level name
+     */
     private static String difficultyLabel(Difficulty difficulty) {
         String name = difficulty.name();
         return name.substring(0, 1) + name.substring(1).toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Formats the full elapsed time without wrapping at midnight.
+     *
+     * @param seconds elapsed game time in seconds
+     * @return duration formatted in hours, minutes and seconds
+     */
     private static String formatDuration(long seconds) {
         return String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60);
     }

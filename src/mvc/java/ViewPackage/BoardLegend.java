@@ -21,6 +21,7 @@ import javafx.scene.shape.Circle;
 final class BoardLegend extends TitledPane {
     private final GridPane entries = new GridPane();
 
+    /** Creates the collapsible key for the current board. */
     BoardLegend() {
         getStyleClass().add("board-legend");
         setAnimated(false);
@@ -35,7 +36,11 @@ final class BoardLegend extends TitledPane {
         setContent(entries);
     }
 
-    /** Build the two columns once per game, omitting types absent from this difficulty. */
+    /**
+     * Build the two columns once per game, omitting types absent from this difficulty.
+     *
+     * @param game game whose current state is being processed
+     */
     void showBoard(Game game) {
         DifficultyConfig config = DifficultyConfig.forDifficulty(game.getDifficulty());
         String level = game.getDifficulty().name();
@@ -69,6 +74,12 @@ final class BoardLegend extends TitledPane {
         }
     }
 
+    /**
+     * Places an icon and its explanation in the legend grid.
+     *
+     * @param icon node illustrating the board feature
+     * @param description explanation beside the legend symbol
+     */
     private void add(Node icon, String description) {
         Label caption = new Label(description);
         caption.setWrapText(true);
@@ -77,6 +88,13 @@ final class BoardLegend extends TitledPane {
         entries.getChildren().add(item);
     }
 
+    /**
+     * Creates a marker for one row of the board key.
+     *
+     * @param glyph character identifying the square type
+     * @param style CSS class to apply
+     * @return styled legend marker
+     */
     private static Label symbol(String glyph, String style) {
         Label icon = new Label(glyph);
         icon.getStyleClass().addAll("legend-symbol", style);

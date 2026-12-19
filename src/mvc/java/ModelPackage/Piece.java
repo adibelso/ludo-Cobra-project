@@ -23,16 +23,12 @@ public class Piece {
         this.pathIndex = CASTLE_INDEX;
     }
 
-    /**
-     * @return index on the owner's route, or {@link #CASTLE_INDEX} when in the castle
-     */
+    /** {@return index on the owner's route, or {@link #CASTLE_INDEX} when in the castle} */
     public int getPathIndex() {
         return pathIndex;
     }
 
-    /**
-     * @return true if the piece is in its castle
-     */
+    /** {@return true if the piece is in its castle} */
     public boolean isInCastle() {
         return pathIndex == CASTLE_INDEX;
     }
@@ -49,6 +45,8 @@ public class Piece {
     }
 
     /**
+     * Resolves the piece's route index on the supplied board.
+     *
      * @param board the game board
      * @param color the owner's colour
      * @return the square the piece stands on, or null if it is in the castle

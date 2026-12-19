@@ -9,14 +9,23 @@ package ModelPackage;
 final class AwaitingTargetState extends TurnState {
     static final AwaitingTargetState INSTANCE = new AwaitingTargetState();
 
+    /** Only the shared state instance is needed. */
     private AwaitingTargetState() {
     }
 
+    /** {@return turn phase represented by this state} */
     @Override
     public TurnStatus getStatus() {
         return TurnStatus.AWAITING_TARGET;
     }
 
+    /**
+     * Applies the setback to a legal opposing piece.
+     *
+     * @param manager coordinator for the game session
+     * @param game game whose current state is being processed
+     * @param target chosen opponent piece
+     */
     @Override
     void chooseSurpriseTarget(GameManager manager, Game game, Piece target) {
         manager.checkSurpriseTarget(target);

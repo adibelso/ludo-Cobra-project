@@ -18,8 +18,16 @@ import javafx.scene.transform.Scale;
 final class SpecialSquareIcon {
     private static final double SIDE = 38;
 
+    /** This utility exposes only static operations. */
     private SpecialSquareIcon() { }
 
+    /**
+     * Draws a question tile with the appropriate palette.
+     *
+     * @param level difficulty determining the tile colours
+     * @param size tile width and height in pixels
+     * @return coloured question icon for the board or legend
+     */
     static Group question(Difficulty level, double size) {
         return switch (level) {
             case EASY -> question(size, "#153D30", "#32B875", "#80F5B6");
@@ -28,6 +36,15 @@ final class SpecialSquareIcon {
         };
     }
 
+    /**
+     * Draws a question tile with the appropriate palette.
+     *
+     * @param size tile width and height in pixels
+     * @param fill interior colour
+     * @param border outline colour
+     * @param ink symbol colour
+     * @return coloured question icon for the board or legend
+     */
     private static Group question(double size, String fill, String border, String ink) {
         Group tile = tile(size, fill, border);
         Text mark = new Text("?");
@@ -43,6 +60,12 @@ final class SpecialSquareIcon {
         return tile;
     }
 
+    /**
+     * Draws the gift symbol inside a surprise tile.
+     *
+     * @param size tile width and height in pixels
+     * @return gift icon for a surprise square
+     */
     static Group surprise(double size) {
         Group tile = tile(size, "#321D38", "#C875AB");
         SVGPath gift = new SVGPath();
@@ -62,6 +85,14 @@ final class SpecialSquareIcon {
         return tile;
     }
 
+    /**
+     * Builds the shared background and border for a special square.
+     *
+     * @param size tile width and height in pixels
+     * @param fill interior colour
+     * @param border outline colour
+     * @return background and outline shared by special icons
+     */
     private static Group tile(double size, String fill, String border) {
         Rectangle base = rounded(0, 0, SIDE, SIDE, 10, fill);
         base.setStroke(Color.web(border));
@@ -73,6 +104,17 @@ final class SpecialSquareIcon {
         return tile;
     }
 
+    /**
+     * Creates a rounded shape for the gift artwork.
+     *
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     * @param w width in pixels
+     * @param h height in pixels
+     * @param arc corner diameter in pixels
+     * @param fill interior colour
+     * @return rectangle with rounded corners
+     */
     private static Rectangle rounded(double x, double y, double w, double h, double arc, String fill) {
         Rectangle shape = new Rectangle(x, y, w, h);
         shape.setArcWidth(arc);

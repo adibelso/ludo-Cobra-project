@@ -16,17 +16,18 @@ package ModelPackage;
  */
 public abstract class TurnState {
 
+    /** Restricts turn-state implementations to the model package. */
     TurnState() {
     }
 
-    /**
-     * @return the name of this step, as shown to the View and Controller
-     */
+    /** {@return the name of this step, as shown to the View and Controller} */
     public abstract TurnStatus getStatus();
 
     /**
      * Rolls the dice for the current player.
      *
+     * @param manager coordinator for the game session
+     * @param game game whose current state is being processed
      * @return the roll that was made
      * @throws IllegalStateException if this step does not wait for a roll
      */
@@ -37,6 +38,9 @@ public abstract class TurnState {
     /**
      * Executes one of the legal moves of the current roll.
      *
+     * @param manager coordinator for the game session
+     * @param game game whose current state is being processed
+     * @param move move being resolved or displayed
      * @throws IllegalStateException if this step does not wait for a move
      */
     void executeMove(GameManager manager, Game game, Move move) {
@@ -46,6 +50,9 @@ public abstract class TurnState {
     /**
      * Applies the answer to the pending question.
      *
+     * @param manager coordinator for the game session
+     * @param game game whose current state is being processed
+     * @param answerIndex zero-based choice in the displayed answer order
      * @return true if the answer was correct
      * @throws IllegalStateException if this step does not wait for an answer
      */
@@ -56,6 +63,9 @@ public abstract class TurnState {
     /**
      * Applies the opponent setback to the chosen piece.
      *
+     * @param manager coordinator for the game session
+     * @param game game whose current state is being processed
+     * @param target chosen opponent piece
      * @throws IllegalStateException if this step does not wait for a setback target
      */
     void chooseSurpriseTarget(GameManager manager, Game game, Piece target) {
@@ -63,6 +73,8 @@ public abstract class TurnState {
     }
 
     /**
+     * Maps a phase name to its shared stateless implementation.
+     *
      * @param status the name of a step
      * @return the state object of that step
      */
@@ -76,11 +88,18 @@ public abstract class TurnState {
         };
     }
 
+    /** {@return name of the current turn phase} */
     @Override
     public String toString() {
         return getStatus().name();
     }
 
+    /**
+     * Builds the error for an action attempted during the wrong phase.
+     *
+     * @param action attempted operation
+     * @return exception describing the incompatible turn action
+     */
     private IllegalStateException reject(String action) {
         return new IllegalStateException("Turn is " + getStatus() + ": cannot " + action + " now");
     }

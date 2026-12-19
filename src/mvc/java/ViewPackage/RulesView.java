@@ -1,6 +1,7 @@
 package ViewPackage;
 
 import javafx.geometry.Rectangle2D;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.ScrollPane;
@@ -10,7 +11,11 @@ import javafx.stage.Screen;
 
 /** FR-UI-08. Rule text and board parameters from the supplied prototype. */
 public final class RulesView {
-    /** Displays the rules for the supplied owner window. */
+    /**
+     * Displays the rules for the supplied owner window.
+     *
+     * @param owner window that owns the dialog
+     */
     public static void show(javafx.stage.Window owner) {
         Dialog<Void> dialog = new Dialog<>(); dialog.initOwner(owner); dialog.setTitle("Game Rules");
         VBox content = new VBox(16, Ui.label("Rules", "h1"));
@@ -43,7 +48,8 @@ public final class RulesView {
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
         scroll.setPrefViewportWidth(Math.min(850, screen.getWidth() - 160));
         scroll.setPrefViewportHeight(Math.min(560, screen.getHeight() - 200));
-        dialog.getDialogPane().setContent(scroll); dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.getDialogPane().setContent(scroll);
+        dialog.getDialogPane().getButtonTypes().add(new ButtonType("Close", ButtonBar.ButtonData.CANCEL_CLOSE));
         dialog.getDialogPane().getStylesheets().add(RulesView.class.getResource("/styles/cobra.css").toExternalForm());
         dialog.setResizable(true); dialog.showAndWait();
     }

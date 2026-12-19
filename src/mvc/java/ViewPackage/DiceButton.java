@@ -36,6 +36,7 @@ final class DiceButton extends Button {
     private final Timeline hoverMotion = new Timeline();
     private final Timeline shake = new Timeline();
 
+    /** Creates the graphical roll control with its two die positions. */
     DiceButton() {
         getStyleClass().add("dice-button");
         steps.getStyleClass().add("die-face");
@@ -73,7 +74,11 @@ final class DiceButton extends Button {
         });
     }
 
-    /** Ease both dice toward the pointer pose or back to their resting positions. */
+    /**
+     * Ease both dice toward the pointer pose or back to their resting positions.
+     *
+     * @param over whether the pointer is over the dice
+     */
     private void tilt(boolean over) {
         hoverMotion.stop();
         hoverMotion.getKeyFrames().setAll(
@@ -82,12 +87,28 @@ final class DiceButton extends Button {
         hoverMotion.playFromStart();
     }
 
+    /**
+     * Defines one step of the graphical dice animation.
+     *
+     * @param die node to animate
+     * @param ms keyframe time in milliseconds
+     * @param x horizontal displacement in pixels
+     * @param y vertical displacement in pixels
+     * @param angle rotation in degrees
+     * @return keyframe defining translation and rotation
+     */
     private static KeyFrame pose(StackPane die, int ms, int x, int y, int angle) {
         return new KeyFrame(Duration.millis(ms), new KeyValue(die.translateXProperty(), x),
                 new KeyValue(die.translateYProperty(), y), new KeyValue(die.rotateProperty(), angle));
     }
 
-    /** Repeat the prototype's five intervals, reversing the special die's keyframe order. */
+    /**
+     * Repeat the prototype's five intervals, reversing the special die's keyframe order.
+     *
+     * @param die node to animate
+     * @param cycleMs length of one animation cycle in milliseconds
+     * @param reverse whether to play the motion in reverse order
+     */
     private void addShake(StackPane die, int cycleMs, boolean reverse) {
         int[][] poses = {{0, 0, 0}, {-4, 2, -14}, {3, -3, 9}, {-2, -1, -6}, {4, 2, 15}};
         for (int ms = 0, frame = 0; ms < ROLL_MS; ms += cycleMs / 5, frame++) {
@@ -97,7 +118,11 @@ final class DiceButton extends Button {
         shake.getKeyFrames().add(pose(die, ROLL_MS, 0, 0, 0));
     }
 
-    /** One presentation clock drives the motion, temporary faces and final reveal. */
+    /**
+     * One presentation clock drives the motion, temporary faces and final reveal.
+     *
+     * @param reveal callback that displays the real roll when animation ends
+     */
     void animateRoll(Runnable reveal) {
         setDisable(true);
         addShake(steps, 140, false);
@@ -121,7 +146,13 @@ final class DiceButton extends Button {
         shake.playFromStart();
     }
 
-    /** Pick a different temporary face without consuming the model's random sequence. */
+    /**
+     * Pick a different temporary face without consuming the model's random sequence.
+     *
+     * @param previous last animation face, or zero for the first frame
+     * @param sides number of possible die faces
+     * @return animation face distinct from the last one when possible
+     */
     private static int nextFace(int previous, int sides) {
         int face = ThreadLocalRandom.current().nextInt(1, previous == 0 ? sides + 1 : sides);
         return previous != 0 && face >= previous ? face + 1 : face;
@@ -136,6 +167,7 @@ final class DiceButton extends Button {
         resetMotion();
     }
 
+    /** Restores the dice to their resting positions and rotations. */
     private void resetMotion() {
         hoverMotion.stop();
         for (StackPane die : new StackPane[] {steps, special}) {
@@ -145,6 +177,13 @@ final class DiceButton extends Button {
         }
     }
 
+    /**
+     * Stacks a die above its caption.
+     *
+     * @param face die surface
+     * @param label caption beneath the die
+     * @return die and its caption in a vertical container
+     */
     private static VBox column(StackPane face, Label label) {
         label.getStyleClass().add("die-label");
         VBox column = new VBox(4, face, label);
@@ -157,7 +196,12 @@ final class DiceButton extends Button {
         displayedType = null;
     }
 
-    /** Clear incompatible faces when a surprise changes the next die, keeping the last roll summary. */
+    /**
+     * Clear incompatible faces when a surprise changes the next die, keeping the last roll summary.
+     *
+     * @param game game whose current state is being processed
+     * @param canRoll whether the current player can roll now
+     */
     void prepare(Game game, boolean canRoll) {
         setDisable(!canRoll);
         DiceType next = typeFor(game, game.isSurpriseRollDue());
@@ -169,19 +213,36 @@ final class DiceButton extends Button {
         }
     }
 
-    /** Use the completed roll's type even if the turn has already advanced. */
+    /**
+     * Use the completed roll's type even if the turn has already advanced.
+     *
+     * @param game game whose current state is being processed
+     * @param roll dice results for this action
+     */
     void showResult(Game game, DiceRoll roll) {
         configure(typeFor(game, roll.getRollType() == RollType.SURPRISE_EXTRA));
         draw(steps, roll.getStepsResult());
         draw(special, roll.getSpecialResult());
     }
 
+    /**
+     * Selects the displayed die for normal or bonus rolls.
+     *
+     * @param game game whose current state is being processed
+     * @param bonus whether the next roll comes from a surprise
+     * @return die type used for the current game and roll
+     */
     private static DiceType typeFor(Game game, boolean bonus) {
         DifficultyConfig config = DifficultyConfig.forDifficulty(game.getDifficulty());
         if (bonus || config.usesDie(DiceType.ULTRABOOST)) return DiceType.ULTRABOOST;
         return config.usesDie(DiceType.BOOST) ? DiceType.BOOST : DiceType.STEPS;
     }
 
+    /**
+     * Adapts the second die and captions to the current roll type.
+     *
+     * @param type die type required by the roll
+     */
     private void configure(DiceType type) {
         displayedType = type;
         specialColumn.setVisible(type != DiceType.STEPS);
@@ -189,7 +250,12 @@ final class DiceButton extends Button {
         specialLabel.setText(type == DiceType.BOOST ? "Boost N (1–3)" : "UltraBoost N (1–6)");
     }
 
-    /** Keep every grid cell at 9px even when empty so opposite corners stay aligned. */
+    /**
+     * Keep every grid cell at 9px even when empty so opposite corners stay aligned.
+     *
+     * @param face die surface
+     * @param value number of pips, or null before a roll
+     */
     private static void draw(StackPane face, Integer value) {
         if (value == null) {
             face.getChildren().setAll(new Label("–"));

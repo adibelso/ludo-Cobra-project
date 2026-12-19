@@ -15,6 +15,8 @@ final class HardDiceRollStrategy implements DiceRollStrategy {
     private final Dice ultraBoostDie;
 
     /**
+     * Configures the regular and UltraBoost dice.
+     *
      * @param random random source of both dice (a seeded one makes rolls reproducible in tests)
      * @throws IllegalArgumentException if random is null
      */
@@ -23,6 +25,12 @@ final class HardDiceRollStrategy implements DiceRollStrategy {
         this.ultraBoostDie = new Dice(DiceType.ULTRABOOST, GameRulesConfig.ULTRABOOST_DIE_SIDES, random);
     }
 
+    /**
+     * Generates one roll without moving a piece.
+     *
+     * @param rollType normal or surprise roll
+     * @return values of the dice required for this roll
+     */
     @Override
     public DiceRoll roll(RollType rollType) {
         int steps = stepsDie.roll();

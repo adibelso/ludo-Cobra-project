@@ -120,22 +120,67 @@ public class GameManager {
         this.questionRandom = new Random();
     }
 
-    /**
-     * @return the running game, or null if no game was started
-     */
+    /** {@return the running game, or null if no game was started} */
     public Game getActiveGame() {
         return activeGame;
     }
 
     /**
-     * @return the question the landing piece’s owner must answer (SRS FR-QST-01), or null if the turn is
-     *         not waiting for an answer
+     * {@return the question the landing piece’s owner must answer (SRS FR-QST-01), or null if the turn is
+     *         not waiting for an answer}
      */
-    public Question getPendingQuestion() {
+    Question getPendingQuestion() {
         if (activeGame == null || activeGame.getTurnStatus() != TurnStatus.AWAITING_ANSWER) {
             return null;
         }
         return pendingQuestion;
+    }
+
+    /** A public preview of the current prompt without an answer key.
+     *
+     * @param text question shown to all players
+     * @param level difficulty of the occupied question square
+     */
+    public record QuestionPrompt(String text, Difficulty level) { }
+
+    /**
+     * Exposes the prompt without the stored answer or its index.
+     *
+     * @return the prompt for the current landing
+     * @throws IllegalStateException if the game is not waiting for an answer
+     */
+    public QuestionPrompt getQuestionPrompt() {
+        Question pending = getPendingQuestion();
+        if (pending == null) {
+            throw new IllegalStateException("There is no question to answer.");
+        }
+        return new QuestionPrompt(pending.getText(), pending.getLevel());
+    }
+
+    /**
+     * Feedback for a submitted choice, including the answer that can now be shown.
+     *
+     * @param correct whether the selected option matched the answer key
+     * @param answer correct option from the original question
+     */
+    public record AnswerResult(boolean correct, String answer) { }
+
+    /**
+     * Grades a confirmed choice before revealing the answer to the controller.
+     * Captures the original question because a move can trigger another one.
+     *
+     * @param answerIndex zero-based choice in the displayed order
+     * @return the verdict and correct option for the question just resolved
+     * @throws IllegalArgumentException if the index is outside the displayed choices
+     * @throws IllegalStateException if no question is pending
+     */
+    public AnswerResult confirmAnswer(int answerIndex) {
+        Question pending = getPendingQuestion();
+        if (pending == null) {
+            throw new IllegalStateException("There is no question to answer.");
+        }
+        boolean correct = answerQuestion(answerIndex);
+        return new AnswerResult(correct, pending.getCorrectAnswer());
     }
 
     /**
@@ -160,14 +205,16 @@ public class GameManager {
         return List.copyOf(surpriseTargets);
     }
 
-    /**
-     * @return the surprise drawn during the last roll or move, or null if none was drawn
-     */
+    /** {@return the surprise drawn during the last roll or move, or null if none was drawn} */
     public SurpriseType getLastSurprise() {
         return lastSurprise;
     }
 
-    /** Returns the next surprise to present in activation order, or null if none remain. */
+    /**
+     * Returns the next surprise to present in activation order, or null if none remain.
+     *
+     * @return next queued effect, or null if the queue is empty
+     */
     public SurpriseType pollSurprise() {
         return pendingSurprises.pollFirst();
     }
@@ -302,6 +349,9 @@ public class GameManager {
     }
 
     /**
+     * Rejects any choice outside the current display order.
+     *
+     * @param answerIndex index in the shuffled list of answers
      * @throws IllegalArgumentException if answerIndex is not one of the displayed answers
      */
     void checkAnswerIndex(int answerIndex) {
@@ -314,6 +364,8 @@ public class GameManager {
      * Answer step of {@link AwaitingAnswerState}: moves the piece by the question level's steps and
      * continues with the square it reaches.
      *
+     * @param game current game session
+     * @param answerIndex index in the shuffled list of answers
      * @return true if the answer was correct
      */
     boolean resolveAnswer(Game game, int answerIndex) {
@@ -338,7 +390,14 @@ public class GameManager {
         return correct;
     }
 
-    /** Describe the actual route distance before a chained landing can move the piece again. */
+    /**
+     * Describe the actual route distance before a chained landing can move the piece again.
+     *
+     * @param before path index before the special move
+     * @param piece piece affected by the action
+     * @param forward whether the effect requested forward movement
+     * @return message describing the distance actually travelled
+     */
     private static String movementOutcome(int before, Piece piece, boolean forward) {
         int distance = Math.abs(piece.getPathIndex() - before);
         String direction = forward ? "forward" : "back";
@@ -382,6 +441,9 @@ public class GameManager {
     }
 
     /**
+     * Rejects pieces that cannot receive the pending setback.
+     *
+     * @param target opponent piece selected for setback
      * @throws IllegalArgumentException if target is not one of the offered pieces
      */
     void checkSurpriseTarget(Piece target) {
@@ -393,6 +455,9 @@ public class GameManager {
     /**
      * Setback step of {@link AwaitingTargetState}: rolls the steps die, moves the chosen piece back
      * and resolves its landing if it moved.
+     *
+     * @param game current game session
+     * @param target opponent piece selected for setback
      */
     void resolveSurpriseTarget(Game game, Piece target) {
         Player owner = game.getOwner(target);
@@ -474,6 +539,12 @@ public class GameManager {
         notices.clear();
     }
 
+    /**
+     * Checks that the session still accepts gameplay actions.
+     *
+     * @return currently active game
+     * @throws IllegalStateException when no game is active
+     */
     private Game requireActiveGame() {
         if (activeGame == null || activeGame.getStatus() != GameStatus.ACTIVE) {
             throw new IllegalStateException("No active game");
@@ -484,6 +555,9 @@ public class GameManager {
     /**
      * Roll step of {@link AwaitingRollState}: rolls the game's dice, or the steps and UltraBoost
      * dice if a surprise extra roll is due (SRS FR-SUR-03).
+     *
+     * @param game current game session
+     * @return dice result for the current phase
      */
     DiceRoll drawRoll(Game game) {
         lastSurprise = null;
@@ -496,6 +570,9 @@ public class GameManager {
     /**
      * Move step of {@link AwaitingMoveState}: applies the move on the board and then the square
      * the piece reached.
+     *
+     * @param game current game session
+     * @param move legal move chosen for this roll
      */
     void resolveMove(Game game, Move move) {
         lastSurprise = null;
@@ -504,9 +581,7 @@ public class GameManager {
         handleLanding(move.getPiece());
     }
 
-    /**
-     * @return the dice strategy of the running game, or null before the first game (used by tests)
-     */
+    /** {@return the dice strategy of the running game, or null before the first game (used by tests)} */
     DiceRollStrategy getDiceStrategy() {
         return diceStrategy;
     }
@@ -515,6 +590,9 @@ public class GameManager {
      * Chooses the concrete dice strategy for a difficulty (SRS FR-TRN-02). The dice are read from
      * the configuration through {@link DifficultyConfig#usesDie(DiceType)}, so the dice of a level
      * are defined in one place (NFR-MNT-01).
+     *
+     * @param config configuration of the selected difficulty
+     * @return dice strategy for the selected difficulty
      */
     private DiceRollStrategy selectDiceStrategy(DifficultyConfig config) {
         if (config.usesDie(DiceType.ULTRABOOST)) {
@@ -530,6 +608,8 @@ public class GameManager {
      * Applies the square a piece of the current player has just reached (SRS FR-QST-01,
      * FR-SUR-01, FR-CAP-08): capture has already happened on the board. A question square asks a
      * question, a surprise square applies a random surprise; any other square completes the step.
+     *
+     * @param piece piece affected by the action
      */
     private void handleLanding(Piece piece) {
         Game game = activeGame;
@@ -551,6 +631,8 @@ public class GameManager {
      * the answer ({@link #answerQuestion(int)}). If the level has no questions, a notice is added and
      * the turn step continues without a question.
      *
+     * @param piece piece affected by the action
+     * @param square question square reached by the piece
      * @return true if the turn now waits for an answer
      */
     private boolean startQuestion(Piece piece, QuestionSquare square) {
@@ -578,6 +660,9 @@ public class GameManager {
      * Applies one surprise effect to the piece that landed on the surprise square (Table 4,
      * SRS FR-SUR-01 to FR-SUR-04), then completes the turn step, or waits for the player to
      * choose a setback target.
+     *
+     * @param type surprise drawn for this landing
+     * @param piece piece affected by the action
      */
     private void applySurprise(SurpriseType type, Piece piece) {
         Game game = activeGame;
@@ -624,6 +709,9 @@ public class GameManager {
     /**
      * Opponent setback (SRS FR-SUR-02): waits for the player to choose one of the opponent pieces
      * that can move back; if there is none the effect is cancelled with a notice.
+     *
+     * @param piece piece affected by the action
+     * @param player player whose piece triggered the effect
      */
     private void startOpponentSetback(Piece piece, Player player) {
         Game game = activeGame;
@@ -670,6 +758,8 @@ public class GameManager {
      * Ranks the moved piece's owner if all their pieces are home (FR-END-01, FR-END-02).
      * When an opponent finishes during a chain, the original player keeps any extra roll
      * unless the game has ended (FR-TRN-05).
+     *
+     * @param piece piece affected by the action
      */
     private void completeMoveStep(Piece piece) {
         Game game = activeGame;
@@ -697,7 +787,13 @@ public class GameManager {
         pendingSurprises.clear();
     }
 
-    /** Number (1 to 4) of a piece within its player, as shown on the board. */
+    /**
+     * Number (1 to 4) of a piece within its player, as shown on the board.
+     *
+     * @param player owner of the piece
+     * @param piece piece affected by the action
+     * @return one-based position of the piece among its owner's pieces
+     */
     private static int pieceNumber(Player player, Piece piece) {
         return player.getPieces().indexOf(piece) + 1;
     }

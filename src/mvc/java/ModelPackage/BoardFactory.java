@@ -10,14 +10,26 @@ import java.util.Random;
 public class BoardFactory {
     private final Random random;
 
+    /** Uses a fresh random source for board layouts. */
     public BoardFactory() {
         this(new Random());
     }
 
+    /**
+     * Uses the supplied random source for reproducible layouts.
+     *
+     * @param random random source used for board generation
+     */
     public BoardFactory(Random random) {
         this.random = Objects.requireNonNull(random, "random");
     }
 
+    /**
+     * Selects the generator for this difficulty and builds the playable layout.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @return fully populated board for the requested level
+     */
     public Board createBoard(DifficultyConfig config) {
         Objects.requireNonNull(config, "config");
         BoardGenerator generator = switch (config.getDifficulty()) {

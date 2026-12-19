@@ -31,6 +31,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Supplier;
 
 /**
@@ -51,6 +53,12 @@ public final class AppNavigator {
     private GameTimer gameTimer;
     private QuestionManagementView questionManagement;
 
+    /**
+     * Creates the shared scene and routes native close requests through exit confirmation.
+     *
+     * @param stage primary application window
+     * @param manager coordinator for the game session
+     */
     public AppNavigator(Stage stage, GameManager manager) {
         this.stage = Objects.requireNonNull(stage);
         this.manager = Objects.requireNonNull(manager);
@@ -84,7 +92,7 @@ public final class AppNavigator {
             records = data.loadHistory();
         } catch (IllegalStateException exception) {
             // NFR-REL-01: the reason is shown and the application keeps running.
-            Dialogs.notice(stage, "Game History", "Saved games could not be loaded. " + exception.getMessage());
+            Dialogs.notice(stage, "Game History", exception.getMessage());
             return;
         }
         show(new GameHistoryView(records, this::showMainMenu).getRoot());
@@ -104,7 +112,11 @@ public final class AppNavigator {
         show(login[0].getRoot());
     }
 
-    /** FR-ADM-02 / FR-UI-09: opens the wizard only after the password was verified. */
+    /**
+     * FR-ADM-02 / FR-UI-09: opens the wizard only after the password was verified.
+     *
+     * @param login form containing the entered password
+     */
     private void attemptLogin(AdminLoginView login) {
         String password = login.getPassword();
         if (password.isEmpty()) {
@@ -131,7 +143,7 @@ public final class AppNavigator {
     private void showQuestionManagement() {
         SysData data = SysData.getInstance();
         try {
-            data.loadQuestions();
+            data.initializeQuestionBank();
         } catch (IllegalStateException exception) {
             data.logoutAdmin();
             Dialogs.notice(stage, "Question Management", exception.getMessage());
@@ -143,16 +155,22 @@ public final class AppNavigator {
                 question -> saveQuestionChange(() -> data.addQuestion(question), "Question added."),
                 question -> saveQuestionChange(() -> data.updateQuestion(question), "Question updated."),
                 this::deleteQuestion);
-        questionManagement.showQuestions(data.getQuestions(), "");
+        questionManagement.showQuestions(data.getQuestionsForAdmin(), "");
         show(questionManagement.getRoot());
     }
 
-    /** Applies a wizard action and returns errors for display by the editor. */
+    /**
+     * Applies a wizard action and returns errors for display by the editor.
+     *
+     * @param change operation that returns validation errors
+     * @param message success notice after a saved change
+     * @return validation errors, or an empty list after a successful save
+     */
     private List<String> saveQuestionChange(Supplier<List<String>> change, String message) {
         try {
             List<String> errors = change.get();
             if (errors.isEmpty()) {
-                questionManagement.showQuestions(SysData.getInstance().getQuestions(), message);
+                questionManagement.showQuestions(SysData.getInstance().getQuestionsForAdmin(), message);
             }
             return errors;
         } catch (IllegalStateException exception) {
@@ -160,7 +178,11 @@ public final class AppNavigator {
         }
     }
 
-    /** Requests confirmation before removing the selected question. */
+    /**
+     * Requests confirmation before removing the selected question.
+     *
+     * @param question question to validate or persist
+     */
     private void deleteQuestion(Question question) {
         if (!Dialogs.confirm(stage, "Delete Question", "Delete question " + question.getId() + "?",
                 "Delete", "Cancel")) {
@@ -179,6 +201,7 @@ public final class AppNavigator {
         showMainMenu();
     }
 
+    /** Clears the administrator session and discards the editor when leaving management. */
     private void endQuestionManagementSession() {
         if (questionManagement != null) {
             SysData.getInstance().logoutAdmin();
@@ -187,15 +210,20 @@ public final class AppNavigator {
     }
 
     /**
-     * FR-SI-03: loads the encrypted question bank at startup. A missing, damaged or invalid bank
+     * FR-SI-03: waits for startup loading before accepting player input. A missing, damaged or invalid bank
      * is reported and the application keeps running (NFR-REL-01); the Easy board needs no questions.
      * Call after the stage is shown so the notice has an owner window.
+     *
+     * @param loading background operation that installs and reads the local question bank
      */
-    public void loadQuestionBank() {
+    public void finishQuestionBankLoad(CompletableFuture<Void> loading) {
         SysData data = SysData.getInstance();
         try {
-            data.loadQuestions();
-        } catch (IllegalStateException exception) {
+            loading.join();
+        } catch (CompletionException failure) {
+            if (!(failure.getCause() instanceof IllegalStateException exception)) {
+                throw failure;
+            }
             Dialogs.notice(stage, "Question bank not loaded",
                     exception.getMessage() + "\n\nQuestion squares will be skipped until the bank is fixed.");
             return;
@@ -217,6 +245,7 @@ public final class AppNavigator {
         }
     }
 
+    /** Opens a new setup form wired to the start and return actions. */
     public void showGameSetup() {
         GameSetupView[] setup = new GameSetupView[1];
         setup[0] = new GameSetupView(this::showMainMenu, () -> startGame(setup[0]));
@@ -259,7 +288,11 @@ public final class AppNavigator {
         }
     }
 
-    /** Starts play from setup and connects the board to its game controller. */
+    /**
+     * Starts play from setup and connects the board to its game controller.
+     *
+     * @param setup form containing player and difficulty selections
+     */
     private void startGame(GameSetupView setup) {
         Map<Integer, String> errors = nameErrors(setup);
         GameSetting settings = new GameSetting(
@@ -299,6 +332,8 @@ public final class AppNavigator {
      * Called by GameController once the game is finished (FR-END-03 / FR-END-04): stops the timer,
      * disables gameplay, saves the game to history and then shows the results. If saving fails,
      * the results still appear, followed by an error message.
+     *
+     * @param game game whose current state is being processed
      */
     private void showResults(Game game) {
         stopTimer();
@@ -322,12 +357,14 @@ public final class AppNavigator {
         }
     }
 
+    /** {@return true while the current game is active} */
     private boolean isGameInProgress() {
         return gameController != null
                 && gameController.getGame() != null
                 && gameController.getGame().getStatus() == GameStatus.ACTIVE;
     }
 
+    /** Stops play and discards the unfinished game without saving a result. */
     private void abandonGame() {
         stopTimer();
         if (gameController != null) {
@@ -337,6 +374,7 @@ public final class AppNavigator {
         manager.abandonGame();
     }
 
+    /** Stops the active game clock before leaving the board. */
     private void stopTimer() {
         if (gameTimer != null) {
             gameTimer.stop();
@@ -344,11 +382,21 @@ public final class AppNavigator {
         }
     }
 
+    /**
+     * Replaces the screen while keeping the window and stylesheet.
+     *
+     * @param root screen to display
+     */
     private void show(Parent root) {
         scene.setRoot(root);
     }
 
-    /** Row messages for the setup form; mirrors the rules in GameSetting.validate(). */
+    /**
+     * Row messages for the setup form; mirrors the rules in GameSetting.validate().
+     *
+     * @param setup form containing player and difficulty selections
+     * @return errors indexed by zero-based player row
+     */
     private static Map<Integer, String> nameErrors(GameSetupView setup) {
         List<String> names = new ArrayList<>(setup.getPlayerNamesByColor().values());
         Map<Integer, String> errors = new HashMap<>();

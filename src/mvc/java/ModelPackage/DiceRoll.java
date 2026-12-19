@@ -28,29 +28,23 @@ public class DiceRoll {
         this.rollType = rollType;
     }
 
-    /**
-     * @return true if the steps die shows the extra-roll face (S = 6, SRS FR-TRN-05)
-     */
+    /** {@return true if the steps die shows the extra-roll face (S = 6, SRS FR-TRN-05)} */
     public boolean isSix() {
         return stepsResult == GameRulesConfig.EXTRA_ROLL_FACE;
     }
 
-    /**
-     * @return result S of the steps die (home-path pieces move by S, SRS FR-MOV-03)
-     */
+    /** {@return result S of the steps die (home-path pieces move by S, SRS FR-MOV-03)} */
     public int getStepsResult() {
         return stepsResult;
     }
 
-    /**
-     * @return result N of the Boost / UltraBoost die, or null in Easy (SRS FR-TRN-02, FR-TRN-03)
-     */
+    /** {@return result N of the Boost / UltraBoost die, or null in Easy (SRS FR-TRN-02, FR-TRN-03)} */
     public Integer getSpecialResult() {
         return specialResult;
     }
 
     /**
-     * @return {@link RollType#NORMAL}, or {@link RollType#SURPRISE_EXTRA} for the extra roll of a surprise
+     * {@return {@link RollType#NORMAL}, or {@link RollType#SURPRISE_EXTRA} for the extra roll of a surprise}
      */
     public RollType getRollType() {
         return rollType;
@@ -69,9 +63,7 @@ public class DiceRoll {
         return stepsResult * (specialResult - 1);
     }
 
-    /**
-     * @return true if a Boost / UltraBoost die was rolled (Medium and Hard)
-     */
+    /** {@return true if a Boost / UltraBoost die was rolled (Medium and Hard)} */
     public boolean isSpecialRoll() {
         return specialResult != null;
     }

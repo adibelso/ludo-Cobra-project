@@ -30,6 +30,7 @@ import java.util.Locale;
  */
 public final class QuestionDialog {
 
+    /** This utility exposes only static operations. */
     private QuestionDialog() {
     }
 
@@ -132,7 +133,14 @@ public final class QuestionDialog {
         dialog.showAndWait();
     }
 
-    /** Creates an owned dialog for a step in the question flow. */
+    /**
+     * Creates an owned dialog for a step in the question flow.
+     *
+     * @param owner window that owns the dialog
+     * @param header dialog heading
+     * @param <T> type of result returned by the dialog
+     * @return modal dialog with the supplied heading
+     */
     private static <T> Dialog<T> create(Window owner, String header) {
         Dialog<T> dialog = new Dialog<>();
         if (owner != null) {
@@ -147,6 +155,12 @@ public final class QuestionDialog {
         return dialog;
     }
 
+    /**
+     * Converts an internal name to a readable caption.
+     *
+     * @param level question difficulty
+     * @return display label with initial capital
+     */
     private static String title(Difficulty level) {
         String name = level.name().toLowerCase(Locale.ROOT);
         return Character.toUpperCase(name.charAt(0)) + name.substring(1);

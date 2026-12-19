@@ -65,8 +65,16 @@ public final class BoardView extends Region {
     private final Scale scale = new Scale(1, 1, 0, 0);
     private Consumer<Move> onMoveSelected = move -> { };
 
+    /**
+     * Identifies a piece in a square or castle.
+     *
+     * @param player owner of the piece
+     * @param piece token being drawn
+     * @param number one-based number within the owner’s set
+     */
     private record PieceDisplay(Player player, Piece piece, int number) { }
 
+    /** Prepares the scalable board drawing and interaction layer. */
     public BoardView() {
         halos.setMouseTransparent(true);
         pulse.setFromValue(.55);
@@ -88,11 +96,21 @@ public final class BoardView extends Region {
         setAccessibleText("Ludo game board");
     }
 
+    /**
+     * Registers the action for a legal piece choice.
+     *
+     * @param handler callback receiving the selected move
+     */
     public void setOnMoveSelected(Consumer<Move> handler) {
         onMoveSelected = Objects.requireNonNull(handler);
     }
 
-    /** Redraws the game and enables selection only for pieces with legal moves. */
+    /**
+     * Redraws the game and enables selection only for pieces with legal moves.
+     *
+     * @param game game whose current state is being processed
+     * @param legalMoves choices available for this roll
+     */
     public void render(Game game, List<Move> legalMoves) {
         Objects.requireNonNull(game);
         Objects.requireNonNull(legalMoves);
@@ -157,7 +175,12 @@ public final class BoardView extends Region {
 
 
 
-    /** Draws the colour's starting area with fixed slots for returning pieces. */
+    /**
+     * Draws the colour's starting area with fixed slots for returning pieces.
+     *
+     * @param color player colour identifying the route or castle
+     * @param owner player occupying this castle, or null for an unused colour
+     */
     private void drawCastle(PlayerColor color, Player owner) {
         double x = castleX(color);
         double y = castleY(color);
@@ -187,6 +210,16 @@ public final class BoardView extends Region {
         drawing.getChildren().add(castle);
     }
 
+    /**
+     * Centres the finish label and limits its width.
+     *
+     * @param value value to display
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     * @param fontSize text size in pixels
+     * @param maxWidth maximum caption width in pixels
+     * @return centred caption fitted to the available width
+     */
     private static Text caption(String value, double x, double y, double fontSize, double maxWidth) {
         Text label = new Text(value);
         label.setFont(Font.font("Fredoka", FontWeight.BOLD, fontSize));
@@ -198,6 +231,7 @@ public final class BoardView extends Region {
         return label;
     }
 
+    /** Draws the four coloured wedges and central finish marker. */
     private void drawCenter() {
         double center = gridSize * CELL / 2;
         double low = center - 1.5 * CELL;
@@ -215,6 +249,12 @@ public final class BoardView extends Region {
         drawing.getChildren().addAll(badge, caption("FINISH", center, center, 9, 31));
     }
 
+    /**
+     * Adds one coloured wedge to the centre of the board.
+     *
+     * @param color player colour identifying the route or castle
+     * @param points alternating x and y coordinates of the vertices
+     */
     private void triangle(PlayerColor color, double... points) {
         Polygon shape = new Polygon(points);
         shape.setFill(Color.web(hex(color), .7));
@@ -222,7 +262,12 @@ public final class BoardView extends Region {
         drawing.getChildren().add(shape);
     }
 
-    /** Renders a board cell with its type and direction or difficulty marker. */
+    /**
+     * Renders a board cell with its type and direction or difficulty marker.
+     *
+     * @param square landing square
+     * @param tracks shared ring lengths
+     */
     private void drawSquare(Square square, List<Integer> tracks) {
         double x = square.getColumn() * CELL;
         double y = square.getRow() * CELL;
@@ -277,6 +322,13 @@ public final class BoardView extends Region {
         }
     }
 
+    /**
+     * Positions one piece in its castle and connects any legal exit.
+     *
+     * @param item piece and owner to render
+     * @param game game whose current state is being processed
+     * @param moves legal choices available to the displayed pieces
+     */
     private void drawCastlePiece(PieceDisplay item, Game game, List<Move> moves) {
         int slot = item.number() - 1;
         double x = castleX(item.player().getColor()) + (slot % 2 == 0 ? 2 : 4) * CELL;
@@ -284,7 +336,14 @@ public final class BoardView extends Region {
         drawPiece(item, x, y, 17, game, moves);
     }
 
-    /** Arranges the pieces sharing a square within its available space. */
+    /**
+     * Arranges the pieces sharing a square within its available space.
+     *
+     * @param square landing square
+     * @param items occupants of this square
+     * @param game game whose current state is being processed
+     * @param moves legal choices available to the displayed pieces
+     */
     private void drawOccupants(Square square, List<PieceDisplay> items,
                                Game game, List<Move> moves) {
         double x = square.getColumn() * CELL;
@@ -317,7 +376,16 @@ public final class BoardView extends Region {
         }
     }
 
-    /** Draws a numbered piece and connects its legal move when selectable. */
+    /**
+     * Draws a numbered piece and connects its legal move when selectable.
+     *
+     * @param item piece and owner to render
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     * @param radius piece radius in pixels
+     * @param game game whose current state is being processed
+     * @param moves legal choices available to the displayed pieces
+     */
     private void drawPiece(PieceDisplay item, double x, double y, double radius,
                            Game game, List<Move> moves) {
         Move selectedMove = moves.stream()
@@ -367,10 +435,22 @@ public final class BoardView extends Region {
         drawing.getChildren().add(token);
     }
 
+    /**
+     * Resolves the last square reached by a legal move.
+     *
+     * @param move move being resolved or displayed
+     * @return last square visited by the move
+     */
     private static Square destination(Move move) {
         return move.getPath().get(move.getPath().size() - 1);
     }
 
+    /**
+     * Marks a possible landing with a dashed border.
+     *
+     * @param target square to outline
+     * @return dashed outline for a legal destination
+     */
     private static Rectangle destinationOutline(Square target) {
         Rectangle outline = rectangle(target.getColumn() * CELL + 3, target.getRow() * CELL + 3,
                 CELL - 6, CELL - 6, "transparent");
@@ -383,7 +463,15 @@ public final class BoardView extends Region {
         return outline;
     }
 
-    /** Emphasize the matching piece and destination while the move card is active. */
+    /**
+     * Emphasize the matching piece and destination while the move card is active.
+     *
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     * @param radius piece radius in pixels
+     * @param move move being resolved or displayed
+     * @return overlay connecting a selectable piece to its destination
+     */
     private static Group movePreview(double x, double y, double radius, Move move) {
         Circle ring = new Circle(x, y, radius + 2, Color.TRANSPARENT);
         ring.setStroke(PINK);
@@ -397,7 +485,11 @@ public final class BoardView extends Region {
         return overlay;
     }
 
-    /** Show only a move belonging to the current rendering. */
+    /**
+     * Show only a move belonging to the current rendering.
+     *
+     * @param move move being resolved or displayed
+     */
     void preview(Move move) {
         Group overlay = previews.get(move);
         if (overlay == null || overlay == visiblePreview) return;
@@ -406,7 +498,11 @@ public final class BoardView extends Region {
         drawing.getChildren().add(overlay);
     }
 
-    /** Ignore late exit events from an earlier card. */
+    /**
+     * Ignore late exit events from an earlier card.
+     *
+     * @param move move being resolved or displayed
+     */
     void clearPreview(Move move) {
         if (visiblePreview != null && visiblePreview == previews.get(move)) {
             drawing.getChildren().remove(visiblePreview);
@@ -414,7 +510,15 @@ public final class BoardView extends Region {
         }
     }
 
-    /** Creates a centred glyph whose requested colour takes precedence over label styles. */
+    /**
+     * Creates a centred glyph whose requested colour takes precedence over label styles.
+     *
+     * @param value value to display
+     * @param size side length in pixels
+     * @param fontSize text size in pixels
+     * @param fill interior colour
+     * @return centred symbol in a square container
+     */
     private static StackPane text(String value, double size, double fontSize, String fill) {
         Label label = new Label(value);
         // Inline colour takes precedence over the shared .label rule (FR-BRD-04).
@@ -428,6 +532,16 @@ public final class BoardView extends Region {
         return box;
     }
 
+    /**
+     * Creates a board shape in the unscaled coordinate system.
+     *
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     * @param width width in pixels
+     * @param height available height in pixels
+     * @param fill interior colour
+     * @return filled rectangle at the given position
+     */
     private static Rectangle rectangle(double x, double y, double width,
                                        double height, String fill) {
         Rectangle shape = new Rectangle(x, y, width, height);
@@ -435,6 +549,12 @@ public final class BoardView extends Region {
         return shape;
     }
 
+    /**
+     * Maps a player colour to the board palette shared by the screens.
+     *
+     * @param color player colour identifying the route or castle
+     * @return hexadecimal display colour for this player
+     */
     public static String hex(PlayerColor color) {
         return switch (color) {
             case RED -> "#EC4D5A";
@@ -444,21 +564,40 @@ public final class BoardView extends Region {
         };
     }
 
+    /**
+     * Locates the castle horizontally within the current board.
+     *
+     * @param color player colour identifying the route or castle
+     * @return left edge of the castle in board coordinates
+     */
     private double castleX(PlayerColor color) {
         return castleInset() + ((color == PlayerColor.GREEN || color == PlayerColor.YELLOW)
                 ? 9 * CELL : 0);
     }
 
+    /**
+     * Locates the castle vertically within the current board.
+     *
+     * @param color player colour identifying the route or castle
+     * @return upper edge of the castle in board coordinates
+     */
     private double castleY(PlayerColor color) {
         return castleInset() + ((color == PlayerColor.BLUE || color == PlayerColor.YELLOW)
                 ? 9 * CELL : 0);
     }
 
+    /** {@return extra margin around the inner board in pixels} */
     private double castleInset() {
         return (gridSize - GRID_SIZE) * CELL / 2;
     }
 
-    /** Shared square IDs run consecutively from the inner track to the outer track. */
+    /**
+     * Shared square IDs run consecutively from the inner track to the outer track.
+     *
+     * @param id square identifier
+     * @param tracks shared ring lengths
+     * @return background colour of the ring containing this square
+     */
     private static String routeColor(int id, List<Integer> tracks) {
         for (int length : tracks) {
             if (id < length) {
@@ -473,7 +612,13 @@ public final class BoardView extends Region {
         return "#2C2042";
     }
 
-    /** Rotate the same filled arrow around the centre of its model square. */
+    /**
+     * Rotate the same filled arrow around the centre of its model square.
+     *
+     * @param owner colour that uses this arrow to move inward
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     */
     private void drawArrow(PlayerColor owner, double x, double y) {
         Polygon arrow = new Polygon(-14, -4, 0, -4, 0, -12, 14, 0, 0, 12, 0, 4, -14, 4);
         arrow.setFill(Color.web(hex(owner)));

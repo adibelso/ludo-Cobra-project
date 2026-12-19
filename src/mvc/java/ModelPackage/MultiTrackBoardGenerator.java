@@ -17,10 +17,21 @@ final class MultiTrackBoardGenerator extends BoardGenerator {
     // IDs are contiguous by track, from the innermost to the outermost.
     // The route index, not the square ID, represents a piece's progress.
 
+    /**
+     * Builds nested shared rings around the inner cross.
+     *
+     * @param random random source used for board generation
+     */
     MultiTrackBoardGenerator(Random random) {
         super(random);
     }
 
+    /**
+     * Builds the fixed geometry before random selection of special squares.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @return board geometry keyed by square ID before random placement
+     */
     @Override
     protected Map<Integer, Square> createFixedSquares(DifficultyConfig config) {
         int outerCount = config.getTrackCount() - 1;
@@ -78,6 +89,13 @@ final class MultiTrackBoardGenerator extends BoardGenerator {
         return squares;
     }
 
+    /**
+     * Traces the path from each start to its own final home square.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @param squares fixed cells indexed by square ID
+     * @return ordered square IDs for each player colour
+     */
     @Override
     protected Map<PlayerColor, List<Integer>> createRoutes(
             DifficultyConfig config, Map<Integer, Square> squares) {
@@ -127,6 +145,16 @@ final class MultiTrackBoardGenerator extends BoardGenerator {
         return routes;
     }
 
+    /**
+     * Searches only the specified ring for the inward transition.
+     *
+     * @param squares fixed cells indexed by square ID
+     * @param color player colour identifying the route or castle
+     * @param offset first square ID of this ring
+     * @param length number of cells in the ring
+     * @return ID of the player's inward arrow on this ring
+     * @throws IllegalStateException if the ring is missing its arrow
+     */
     private int findArrow(Map<Integer, Square> squares, PlayerColor color, int offset, int length) {
         for (int i = offset; i < offset + length; i++) {
             if (squares.get(i) instanceof ArrowSquare a && a.getOwnerColor() == color) return i;
@@ -134,7 +162,13 @@ final class MultiTrackBoardGenerator extends BoardGenerator {
         throw new IllegalStateException("Missing arrow for " + color);
     }
 
-    /** Clockwise square perimeter, beginning at its top-left corner. */
+    /**
+     * Clockwise square perimeter, beginning at its top-left corner.
+     *
+     * @param inset distance from the grid edge in cells
+     * @param size number of cells on a side
+     * @return clockwise coordinates beginning in the top left corner
+     */
     private List<int[]> perimeter(int inset, int size) {
         List<int[]> cells = new ArrayList<>();
         int end = inset + size - 1;

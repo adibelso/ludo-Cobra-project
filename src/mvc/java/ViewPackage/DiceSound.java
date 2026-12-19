@@ -58,6 +58,7 @@ final class DiceSound implements AutoCloseable {
         worker.execute(this::silence);
     }
 
+    /** Stops playback of the current dice effect. */
     private void silence() {
         if (clip != null && clip.isOpen()) {
             clip.stop();
@@ -65,6 +66,7 @@ final class DiceSound implements AutoCloseable {
         }
     }
 
+    /** Releases the audio clip held by this screen. */
     private void release() {
         if (clip != null) {
             silence();

@@ -58,6 +58,12 @@ public final class GameSetupView {
     private VBox page;
     private Boolean compactLayout;
 
+    /**
+     * Builds the player and difficulty form with validation callbacks.
+     *
+     * @param onBack returns to the main menu
+     * @param onStart requests validation and game creation
+     */
     public GameSetupView(Runnable onBack, Runnable onStart) {
         counts.getStyleClass().add("seg");
         for (int count = 2; count <= 4; count++) {
@@ -116,9 +122,21 @@ public final class GameSetupView {
             color.setMaxWidth(Double.MAX_VALUE);
             color.setAccessibleText("Player " + (index + 1) + " color");
             color.setConverter(new StringConverter<>() {
+                /**
+                 * Formats the selected colour for the dropdown.
+                 *
+                 * @param value selected colour
+                 * @return readable colour name, or an empty label for no selection
+                 */
                 @Override public String toString(PlayerColor value) {
                     return value == null ? "" : title(value.name());
                 }
+                /**
+                 * Parses a colour name independently of the system locale.
+                 *
+                 * @param text colour name to parse
+                 * @return player colour matching the supplied caption
+                 */
                 @Override public PlayerColor fromString(String text) {
                     return PlayerColor.valueOf(text.toUpperCase(Locale.ROOT));
                 }
@@ -162,12 +180,15 @@ public final class GameSetupView {
         applyDensity(false);
     }
 
+    /** {@return root node of this screen} */
     public Parent getRoot() { return root; }
 
     /**
      * FR-UI-11: below {@link #COMPACT_HEIGHT} the form puts the player count beside its
      * heading, shortens the difficulty cards, hides the Name/Color captions and tightens
      * spacing, so four players and Start game fit a 1280x680 or 1024x600 window.
+     *
+     * @param compact whether to use tighter vertical spacing
      */
     private void applyDensity(boolean compact) {
         if (compactLayout != null && compactLayout == compact) return;
@@ -207,13 +228,19 @@ public final class GameSetupView {
         }
     }
 
+    /** {@return number of participating players} */
     public int getPlayerCount() { return playerCount; }
 
+    /** {@return selected game difficulty} */
     public Difficulty getSelectedDifficulty() {
         return (Difficulty) difficultyGroup.getSelectedToggle().getUserData();
     }
 
-    /** Returns a new map in Player 1, Player 2, ... order. */
+    /**
+     * Returns a new map in Player 1, Player 2, ... order.
+     *
+     * @return names keyed by colour in turn order
+     */
     public Map<PlayerColor, String> getPlayerNamesByColor() {
         Map<PlayerColor, String> selections = new LinkedHashMap<>();
         for (int index = 0; index < playerCount; index++) {
@@ -222,7 +249,11 @@ public final class GameSetupView {
         return selections;
     }
 
-    /** The controller supplies error messages keyed by zero-based player row. */
+    /**
+     * The controller supplies error messages keyed by zero-based player row.
+     *
+     * @param messages validation messages keyed by player row
+     */
     public void showErrors(Map<Integer, String> messages) {
         clearErrors();
         int firstInvalid = -1;
@@ -244,6 +275,7 @@ public final class GameSetupView {
         }
     }
 
+    /** Removes validation messages from every player row. */
     public void clearErrors() {
         for (int index = 0; index < errors.size(); index++) {
             errors.get(index).setText("");
@@ -291,6 +323,12 @@ public final class GameSetupView {
         refreshColorChoices();
     }
 
+    /**
+     * Tracks the colour selected for a setup row.
+     *
+     * @param selector colour selector to observe
+     * @return marker bound to the current player colour
+     */
     private static StackPane colorIndicator(ComboBox<PlayerColor> selector) {
         Circle rim = new Circle(11.5, Color.web("#170F26"));
         rim.setStroke(Color.web("#645573"));
@@ -358,10 +396,22 @@ public final class GameSetupView {
         }
     }
 
+    /**
+     * Converts an internal name to a readable caption.
+     *
+     * @param value difficulty or colour name
+     * @return display label with initial capital
+     */
     private static String title(String value) {
         return value.substring(0, 1) + value.substring(1).toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Summarises the routes, dice and special squares for a level.
+     *
+     * @param difficulty selected game level
+     * @return summary of the selected level's board and dice
+     */
     private static String description(Difficulty difficulty) {
         return switch (difficulty) {
             case EASY -> "52-square route. No questions or surprises. Regular die only.";

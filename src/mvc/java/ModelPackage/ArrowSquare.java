@@ -22,6 +22,7 @@ public class ArrowSquare extends Square {
         this.ownerColor = ownerColor;
     }
 
+    /** {@return colour owning the square} */
     public PlayerColor getOwnerColor() {
     return ownerColor;
     }

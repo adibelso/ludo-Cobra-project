@@ -16,7 +16,6 @@ import ModelPackage.HomeSquare;
 import ModelPackage.Move;
 import ModelPackage.Piece;
 import ModelPackage.Player;
-import ModelPackage.Question;
 import ModelPackage.SurpriseType;
 import ModelPackage.TurnStatus;
 import ViewPackage.GameView;
@@ -48,6 +47,15 @@ public final class GameController implements GameListener {
     private final List<String> outcome = new ArrayList<>();
     private Feedback tone = Feedback.NORMAL;
 
+    /**
+     * Connects board actions and game events for one play session.
+     *
+     * @param manager coordinator for the game session
+     * @param view play screen for this session
+     * @param onRules opens the rules dialog
+     * @param onLeaveRequested asks for confirmation before leaving
+     * @param onFinished opens the results screen for the completed game
+     */
     public GameController(
             GameManager manager,
             GameView view,
@@ -68,10 +76,12 @@ public final class GameController implements GameListener {
         view.setOnLeaveGame(onLeaveRequested);
     }
 
+    /** {@return board screen managed by this controller} */
     public GameView getView() {
         return view;
     }
 
+    /** {@return game associated with this controller} */
     public Game getGame() {
         return game;
     }
@@ -79,6 +89,8 @@ public final class GameController implements GameListener {
     /**
      * Uses Model validation and board creation. Unsupported difficulties remain
      * unsupported: the caller should present a suitable message before navigation.
+     *
+     * @param settings validated selections for the new game
      */
     public void startGame(GameSetting settings) {
         if (game != null) {
@@ -125,6 +137,9 @@ public final class GameController implements GameListener {
     /**
      * Called only after a resolved roll. The model clears the roll on turn pass,
      * even when skipped opponents bring the same player back. Extra rolls retain it.
+     *
+     * @param game game whose current state is being processed
+     * @return true when play must wait for a Next Player acknowledgement
      */
     static boolean requiresConfirmation(Game game) {
         return game.getTurnStatus() == TurnStatus.AWAITING_ROLL && game.getCurrentRoll() == null;
@@ -139,7 +154,14 @@ public final class GameController implements GameListener {
         view.showMessage(game.getCurrentPlayer().getName() + " can roll now.");
     }
 
-    /** Describe the actual dice and the resolved outcome, including a cancelled third six. */
+    /**
+     * Describe the actual dice and the resolved outcome, including a cancelled third six.
+     *
+     * @param game game whose current state is being processed
+     * @param roller player who made the roll
+     * @param roll dice results for this action
+     * @return summary of the roll and available action
+     */
     static String rollMessage(Game game, Player roller, DiceRoll roll) {
         String result = roller.getName() + " rolled S = " + roll.getStepsResult()
                 + (roll.isSpecialRoll() ? ", N = " + roll.getSpecialResult() : "") + ". ";
@@ -155,7 +177,14 @@ public final class GameController implements GameListener {
         return message + (roll.isSix() ? " The 6 earns another roll." : " An extra roll is still due.");
     }
 
-    /** Explain a rejected roll only after the model has ruled out all legal moves. */
+    /**
+     * Explain a rejected roll only after the model has ruled out all legal moves.
+     *
+     * @param game game whose current state is being processed
+     * @param roller player who made the roll
+     * @param roll dice results for this action
+     * @return explanation of the movement restriction
+     */
     private static String noMoveReason(Game game, Player roller, DiceRoll roll) {
         var board = game.getBoard();
         var color = roller.getColor();
@@ -182,7 +211,11 @@ public final class GameController implements GameListener {
         return String.join(" ", reasons);
     }
 
-    /** Rechecks the requested move against the active turn before resolving its effects. */
+    /**
+     * Rechecks the requested move against the active turn before resolving its effects.
+     *
+     * @param requestedMove move selected on the board or in the sidebar
+     */
     public void selectMove(Move requestedMove) {
         if (!canAct(TurnStatus.AWAITING_MOVE) || handlingAction) {
             return;
@@ -236,7 +269,14 @@ public final class GameController implements GameListener {
         }
     }
 
-    /** Use the original dice path even if a subsequent square effect has already moved the piece. */
+    /**
+     * Use the original dice path even if a subsequent square effect has already moved the piece.
+     *
+     * @param playerName display name of the player who rolled
+     * @param pieceNumber one-based piece number shown on the board
+     * @param move move being resolved or displayed
+     * @return description of the selected piece and its actual move
+     */
     static String diceMoveMessage(String playerName, int pieceNumber, Move move) {
         String message = playerName + "'s piece " + pieceNumber + " moved";
         if (move.isCastleExit()) {
@@ -269,7 +309,11 @@ public final class GameController implements GameListener {
         }
     }
 
-    /** Present queued effects, including any triggered by choosing a setback target. */
+    /**
+     * Present queued effects, including any triggered by choosing a setback target.
+     *
+     * @param owner window that owns the dialog
+     */
     private void showPendingSurprises(Window owner) {
         SurpriseType surprise;
         while ((surprise = manager.pollSurprise()) != null) {
@@ -301,16 +345,19 @@ public final class GameController implements GameListener {
     /**
      * FR-UI-04 / FR-QST-02 / FR-QST-03: shows the pending question, passes the confirmed answer to
      * the Model, then shows whether it was correct. The Model moves the piece.
+     *
+     * @param owner window that owns the dialog
      */
     private void askQuestion(Window owner) {
-        Question question = manager.getPendingQuestion();
+        GameManager.QuestionPrompt question = manager.getQuestionPrompt();
         List<String> answers = manager.getDisplayedAnswers();
         int chosen = QuestionDialog.ask(owner, manager.getQuestionPlayer().getName(),
-                question.getLevel(), question.getText(), answers);
-        boolean correct = manager.answerQuestion(chosen);
+                question.level(), question.text(), answers);
+        GameManager.AnswerResult result = manager.confirmAnswer(chosen);
+        boolean correct = result.correct();
         if (!correct) tone = Feedback.PENALTY;
         else if (tone == Feedback.NORMAL) tone = Feedback.SUCCESS;
-        QuestionDialog.showResult(owner, correct, answers.get(chosen), question.getCorrectAnswer());
+        QuestionDialog.showResult(owner, correct, answers.get(chosen), result.answer());
     }
 
     /**
@@ -360,7 +407,11 @@ public final class GameController implements GameListener {
         }
     }
 
-    /** Forward actual timer updates here; this Controller does not own a timer. */
+    /**
+     * Forward actual timer updates here; this Controller does not own a timer.
+     *
+     * @param elapsedTime formatted game clock text
+     */
     public void updateElapsedTime(String elapsedTime) {
         if (acceptingActions && game != null && !game.isFinished()) {
             view.updateTimer(Objects.requireNonNull(elapsedTime));
@@ -384,6 +435,12 @@ public final class GameController implements GameListener {
         view.setOnLeaveGame(() -> { });
     }
 
+    /**
+     * Guards against stale screens and out-of-turn input.
+     *
+     * @param expected required turn phase
+     * @return true if the active screen can accept this action
+     */
     private boolean canAct(TurnStatus expected) {
         return acceptingActions && !rolling && pendingRoller == null && game != null
                 && manager.getActiveGame() == game
@@ -391,7 +448,12 @@ public final class GameController implements GameListener {
                 && game.getTurnStatus() == expected;
     }
 
-    /** Returns the matching legal move or null if the request is stale. */
+    /**
+     * Returns the matching legal move or null if the request is stale.
+     *
+     * @param requested choice received from the interface
+     * @return corresponding current legal move, or null if unavailable
+     */
     private Move findCurrentMove(Move requested) {
         if (requested == null) {
             return null;
@@ -404,6 +466,7 @@ public final class GameController implements GameListener {
                 .findFirst().orElse(null);
     }
 
+    /** Reports a rejected action and restores the controls for the current state. */
     private void reportActionFailure() {
         // No attempt to repair or invent Model state after a rejected action.
         view.showMessage("The action could not be completed. Please check the current game state.", Feedback.PENALTY);

@@ -22,6 +22,7 @@ public class QuestionSquare extends Square {
         this.questionLevel = questionLevel;
     }
 
+    /** {@return difficulty of the question drawn here} */
     public Difficulty getQuestionLevel() {
         return questionLevel;
     }
