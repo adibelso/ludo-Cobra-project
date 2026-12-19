@@ -249,17 +249,13 @@ public final class BoardView extends Region {
             border = hex(home.getOwnerColor());
             symbol = home.isFinalSquare() ? "◆" : "";
             textColor = border;
-        } else if (square instanceof QuestionSquare question) {
-            fill = switch (question.getQuestionLevel()) {
-                case EASY -> hex(PlayerColor.GREEN);
-                case MEDIUM -> hex(PlayerColor.YELLOW);
-                case HARD -> hex(PlayerColor.RED);
-            };
-            symbol = "?";
-            textColor = "#170F26";
-        } else if (square instanceof SurpriseSquare) {
-            fill = "#583581";
-            symbol = "🎁";
+        } else if (square instanceof QuestionSquare || square instanceof SurpriseSquare) {
+            Group tile = square instanceof QuestionSquare question
+                    ? SpecialSquareIcon.question(question.getQuestionLevel(), CELL - 2)
+                    : SpecialSquareIcon.surprise(CELL - 2);
+            tile.relocate(x + 1, y + 1);
+            drawing.getChildren().add(tile);
+            return;
         } else {
             fill = routeColor(square.getId(), tracks);
         }

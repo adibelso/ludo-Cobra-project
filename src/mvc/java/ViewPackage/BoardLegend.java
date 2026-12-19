@@ -1,6 +1,5 @@
 package ViewPackage;
 
-import java.util.Arrays;
 import java.util.Locale;
 
 import ModelPackage.Difficulty;
@@ -8,6 +7,7 @@ import ModelPackage.DifficultyConfig;
 import ModelPackage.Game;
 import ModelPackage.StartSquare;
 import javafx.geometry.Pos;
+import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.TitledPane;
@@ -47,10 +47,15 @@ final class BoardLegend extends TitledPane {
         add(symbol("★", "safe"), "Safe · " + config.getSafeSquareCount());
         add(symbol("→", "arrow"), "Arrow · " + config.getArrowSquareCount());
         add(symbol("", "lane"), "Home lane · " + config.getHomePathLength());
-        int questions = Arrays.stream(Difficulty.values()).mapToInt(config::getQuestionCount).sum();
-        if (questions > 0) add(symbol("?", "question"), "Question · " + questions);
+        for (Difficulty difficulty : Difficulty.values()) {
+            int count = config.getQuestionCount(difficulty);
+            if (count == 0) continue;
+            String name = difficulty.name().toLowerCase(Locale.ROOT);
+            add(new Group(SpecialSquareIcon.question(difficulty, 20)),
+                    Character.toUpperCase(name.charAt(0)) + name.substring(1) + " question · " + count);
+        }
         if (config.getSurpriseSquareCount() > 0) {
-            add(symbol("🎁", "surprise"), "Surprise · " + config.getSurpriseSquareCount());
+            add(new Group(SpecialSquareIcon.surprise(20)), "Surprise · " + config.getSurpriseSquareCount());
         }
         add(symbol("◆", "finish"), "Finish");
         add(symbol("1", "movable"), "Movable piece");

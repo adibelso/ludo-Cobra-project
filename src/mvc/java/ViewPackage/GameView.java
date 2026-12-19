@@ -14,6 +14,7 @@ import ModelPackage.GameStatus;
 import ModelPackage.HomeSquare;
 import ModelPackage.Move;
 import ModelPackage.Player;
+import ModelPackage.PlayerColor;
 import ModelPackage.Square;
 import ModelPackage.StartSquare;
 import ModelPackage.TurnStatus;
@@ -31,7 +32,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.FlowPane;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -72,8 +73,7 @@ public final class GameView {
     private final DiceSound diceSound = new DiceSound();
     private final ToggleButton soundToggle = new ToggleButton();
     private final DiceButton rollButton = new DiceButton();
-    private final FlowPane toolbar = new FlowPane(12, 8);
-    private final Label turnHeading = Ui.label("CURRENT TURN", "eyebrow");
+    private final HBox toolbar = new HBox(10);
     private final Label diceHeading = Ui.label("DICE", "eyebrow");
     private final Label diceHint =
             Ui.label("A 6 earns another roll. The third consecutive normal 6 is cancelled.", "muted");
@@ -103,12 +103,25 @@ public final class GameView {
 
     /** Builds the game screen with the current application's sound preference. */
     public GameView(BooleanProperty soundEnabled) {
-        root.setPadding(new Insets(12, 16, 16, 16));
+        root.setPadding(new Insets(0, 16, 16, 16));
         root.setMinSize(0, 0);
 
         toolbar.setAlignment(Pos.CENTER_LEFT);
-        toolbar.setPadding(new Insets(0, 0, 12, 0));
-        toolbar.getChildren().addAll(rulesButton, leaveButton);
+        toolbar.getStyleClass().add("game-header");
+        Label cobra = Ui.label("COBRA", "brand");
+        Label ludo = Ui.label("Ludo", "brand");
+        ludo.getStyleClass().add("game-title");
+        // Keep the source pixels available for HiDPI output.
+        ImageView mascot = Ui.logo("/images/cobra-mark.png", 44);
+        mascot.setSmooth(true);
+        HBox brand = new HBox(5, mascot, cobra, ludo);
+        HBox.setMargin(mascot, new Insets(0, 4, 0, 0));
+        brand.setAlignment(Pos.CENTER_LEFT);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        rulesButton.getStyleClass().add("game-rules");
+        toolbar.getChildren().addAll(brand, spacer, rulesButton, leaveButton);
+        BorderPane.setMargin(toolbar, new Insets(0, 0, 6, 0));
         timer.setAccessibleText("Elapsed game time");
         root.setTop(toolbar);
 
@@ -138,14 +151,18 @@ public final class GameView {
         playerColor.setMinWidth(Region.USE_PREF_SIZE);
         HBox identity = new HBox(6, currentPlayer, playerColor);
         identity.setAlignment(Pos.BASELINE_LEFT);
-        VBox details = new VBox(1, turnHeading, identity);
+        // JavaFX 17 has no CSS letter spacing. Keep the spoken title unspaced.
+        Label heading = Ui.label(String.join("\u200A", "CURRENT TURN".split("")), "turn-heading");
+        heading.setAccessibleText("Current turn");
+        VBox details = new VBox(5, heading, identity);
         HBox.setHgrow(details, Priority.ALWAYS);
         HBox header = new HBox(12, badge, details);
         header.setAlignment(Pos.CENTER_LEFT);
         turnCard.getStyleClass().add("turn-card");
         turnCard.getChildren().addAll(header, prompt);
-        moveButtons.setHgap(8);
-        moveButtons.setVgap(8);
+        moveButtons.setPadding(new Insets(0, 3, 0, 3));
+        moveButtons.setHgap(10);
+        moveButtons.setVgap(10);
         for (int i = 0; i < 2; i++) {
             ColumnConstraints column = new ColumnConstraints();
             column.setPercentWidth(50);
@@ -255,7 +272,6 @@ public final class GameView {
         nextPlayer.setVisible(pending);
         nextPlayer.setDisable(!pending);
         positionMoveControls();
-        turnHeading.setText(pending ? "LAST ROLL" : "CURRENT TURN");
         boolean active = game.getStatus() == GameStatus.ACTIVE;
         boolean choosingMove = !pending && active && game.getTurnStatus() == TurnStatus.AWAITING_MOVE;
         // Moves from an earlier roll must never remain selectable.
@@ -269,10 +285,9 @@ public final class GameView {
         playerColor.setText("(" + title(color) + ")");
         turnCard.setStyle("-turn-accent: " + BoardView.hex(player.getColor()) + ";");
         rollButton.prepare(game, !pending && active && game.getTurnStatus() == TurnStatus.AWAITING_ROLL);
-        prompt.setText(pending ? "Active player: " + game.getCurrentPlayer().getName() + " · Confirm below"
+        prompt.setText(pending ? "No move possible. Press Next player"
                 : game.isFinished() ? "Game finished" : switch (game.getTurnStatus()) {
-            case AWAITING_ROLL -> game.isSurpriseRollDue()
-                    ? "Bonus roll: tap the dice (UltraBoost)" : "Tap the dice to roll";
+            case AWAITING_ROLL -> "Tap the dice to roll";
             case AWAITING_MOVE -> displayedMoves.isEmpty() ? "No legal move" : "Choose a highlighted piece";
             case AWAITING_ANSWER -> "Answer the question";
             case AWAITING_TARGET -> "Choose an opponent";
@@ -373,7 +388,10 @@ public final class GameView {
                     : location(game, move.getPiece().getPathIndex());
             String target = location(game, move.getDestinationIndex());
             Button card = Ui.button(origin + " → " + target, "move-button", () -> onMoveSelected.accept(move));
-            card.setGraphic(colorBadge(player, id));
+            Label pieceBadge = colorBadge(player, id);
+            if (player.getColor() == PlayerColor.YELLOW) pieceBadge.getStyleClass().add("yellow");
+            card.setGraphic(pieceBadge);
+            card.setMaxHeight(Double.MAX_VALUE);
             card.setAccessibleText(id + " from " + origin + " to " + target);
             card.setAlignment(Pos.CENTER_LEFT);
             card.setWrapText(true);
@@ -464,12 +482,10 @@ public final class GameView {
         }
         if (compact) {
             root.getStyleClass().add("game-compact");
-            root.setPadding(new Insets(8, 12, 10, 12));
-            toolbar.setPadding(new Insets(0, 0, 8, 0));
+            root.setPadding(new Insets(0, 12, 10, 12));
         } else {
             root.getStyleClass().remove("game-compact");
-            root.setPadding(new Insets(12, 16, 16, 16));
-            toolbar.setPadding(new Insets(0, 0, 12, 0));
+            root.setPadding(new Insets(0, 16, 16, 16));
         }
     }
 
@@ -484,7 +500,7 @@ public final class GameView {
         if (narrow) {
             // Keep the handoff within reach without scrolling past the dice on short screens.
             sidePanel.getChildren().remove(gameInfo);
-            toolbar.getChildren().add(gameInfo);
+            toolbar.getChildren().add(toolbar.getChildren().indexOf(rulesButton), gameInfo);
             diceRow.getChildren().remove(rollSummary);
             diceCard.getChildren().add(2, rollSummary);
             // Keep Roll visible beside the turn card even at the minimum window height.
@@ -498,7 +514,7 @@ public final class GameView {
             sideScroll.prefHeightProperty().bind(Bindings.min(240, root.heightProperty().subtract(270)));
             sideScroll.setMinHeight(120);
             sideScroll.setMaxWidth(Double.MAX_VALUE);
-            BorderPane.setMargin(sideScroll, new Insets(16, 0, 0, 0));
+            BorderPane.setMargin(sideScroll, new Insets(8, 0, 0, 0));
             body.setBottom(sideScroll);
         } else {
             if (toolbar.getChildren().remove(gameInfo)) {

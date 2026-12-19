@@ -95,6 +95,14 @@
     -fx-border-width: 2px 2px 2px 6px;
     -fx-padding: 12px 14px;
 }
+.turn-card .turn-heading, .turn-card .turn-badge, .turn-card .turn-instruction {
+    -fx-font-family: "Arial";
+    -fx-font-weight: bold;
+}
+.turn-card .turn-heading {
+    -fx-font-size: 12px;
+    -fx-text-fill: #B3A3C8;
+}
 .turn-card .turn-badge {
     -fx-min-width: 38px;
     -fx-min-height: 38px;
@@ -113,15 +121,20 @@
     -fx-font-weight: 600;
     -fx-text-fill: white;
 }
-.turn-card .turn-color { -fx-text-fill: #B3A3C8; }
+.turn-card .turn-color {
+    -fx-font-family: "Fredoka";
+    -fx-font-size: 15px;
+    -fx-text-fill: #B3A3C8;
+}
 .turn-card .turn-instruction {
     -fx-background-color: #3E1D3D;
     -fx-text-fill: #FFB8E4;
     -fx-background-radius: 8px;
-    -fx-padding: 6px 10px;
-    -fx-font-weight: bold;
+    -fx-padding: 7px 10px;
+    -fx-font-size: 16px;
 }
 
+.narrow-controls .turn-card .turn-instruction { -fx-font-size: 14px; }
 /* One roll action shared by the regular die and the optional special die. */
 .dice-card {
     -fx-background-color: #1E1430;
@@ -229,16 +242,35 @@
 .game-feedback.penalty { -fx-background-color: #3F1725; -fx-border-color: #FF7A92; }
 
 .button.move-button, .game-compact .button.move-button {
-    -fx-background-color: #3E1D3D;
+    -fx-background-color: #3D203E;
     -fx-border-color: #F08BCB;
     -fx-border-width: 2px;
-    -fx-padding: 7px 9px;
-    -fx-font-size: 13.5px;
-    -fx-graphic-text-gap: 8px;
+    -fx-border-radius: 12px;
+    -fx-background-radius: 12px;
+    -fx-min-height: 48px;
+    -fx-padding: 10px 14px;
+    -fx-font-family: "System";
+    -fx-font-weight: normal;
+    -fx-font-size: 15px;
+    -fx-text-fill: #F5F0FC;
+    -fx-graphic-text-gap: 10px;
 }
 .button.move-button:hover, .button.move-button:focused {
-    -fx-background-color: #532548;
+    -fx-background-color: #502746;
     -fx-border-color: #FFB8E4;
+}
+.move-button .player-badge {
+    -fx-min-width: 24px;
+    -fx-min-height: 24px;
+    -fx-max-width: 24px;
+    -fx-max-height: 24px;
+    -fx-font-family: "System";
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+    -fx-text-fill: white;
+}
+.move-button .player-badge.yellow .text {
+    -fx-effect: dropshadow(gaussian, rgba(100, 53, 0, .8), 2, .25, 0, 1);
 }
 .player-badge {
     -fx-min-width: 26px;
@@ -313,8 +345,6 @@
 .legend-symbol.safe { -fx-background-color: #2D2149; -fx-text-fill: #BC92F7; }
 .legend-symbol.arrow { -fx-text-fill: #EC4D5A; }
 .legend-symbol.lane, .legend-symbol.finish { -fx-background-color: #4A82F0; -fx-text-fill: #170F26; }
-.legend-symbol.question { -fx-background-color: #2FB36A; -fx-text-fill: #170F26; }
-.legend-symbol.surprise { -fx-background-color: #583581; }
 .legend-symbol.movable {
     -fx-background-color: #EC4D5A;
     -fx-background-radius: 11px;
@@ -328,7 +358,8 @@
 .board-legend .legend-entries { -fx-vgap: 8px; }
 .board-legend .track-icon { -fx-min-width: 22px; -fx-min-height: 22px; }
 .board-legend:narrow > .content { -fx-padding: 4px 0 0 0; }
-.board-legend:narrow .legend-entries { -fx-vgap: 3px; }
+.board-legend:narrow { -fx-padding: 5px 14px; }
+.board-legend:narrow .legend-entries { -fx-vgap: 2px; }
 .board-legend:narrow .track-icon, .board-legend:narrow .legend-symbol {
     -fx-min-width: 18px;
     -fx-min-height: 18px;
@@ -346,3 +377,18 @@
     -fx-padding: 10px;
     -fx-effect: innershadow(gaussian, rgba(188, 146, 247, 0.18), 12, 0.08, 0, 0);
 }
+
+.game-header {
+    -fx-pref-height: 56px;
+    -fx-border-color: transparent transparent #47305D transparent;
+}
+.game-header .brand { -fx-padding: 0; -fx-text-fill: white; -fx-font-size: 22px; }
+.game-header .game-title { -fx-text-fill: #F08BCB; }
+.game-header .button {
+    -fx-background-color: #291B40;
+    -fx-padding: 6px 13px;
+    -fx-min-height: 36px;
+    -fx-pref-height: 36px;
+}
+.game-header .game-rules { -fx-background-color: transparent; -fx-border-color: #A88BD1; }
+.game-header .button:hover { -fx-background-color: #392651; -fx-border-color: #CFB4FF; }
