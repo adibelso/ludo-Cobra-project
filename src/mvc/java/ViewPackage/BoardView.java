@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 
 import ModelPackage.ArrowSquare;
 import ModelPackage.Board;
+import ModelPackage.DifficultyConfig;
 import ModelPackage.Game;
 import ModelPackage.GameStatus;
 import ModelPackage.HomeSquare;
@@ -34,12 +35,13 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.StrokeType;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.transform.Scale;
 
 /**
- * Iteration 1 board presentation: Easy's 15 x 15 grid.
+ * Scalable board presentation for all three difficulties.
  * Draws model coordinates and offers only the moves supplied by the controller.
  * Does not calculate legal moves, roll dice, or mutate the Model.
  */
@@ -49,6 +51,7 @@ public final class BoardView extends Region {
     private static final double SIZE = GRID_SIZE * CELL;
     private int gridSize = GRID_SIZE;
 
+    private final Region frame = new Region();
     private final Group drawing = new Group();
     private final Map<Move, Group> previews = new LinkedHashMap<>();
     private Group visiblePreview;
@@ -62,7 +65,10 @@ public final class BoardView extends Region {
         setPrefSize(SIZE, SIZE);
         drawing.setManaged(false);
         drawing.getTransforms().add(scale);
-        getChildren().add(drawing);
+        frame.setManaged(false);
+        frame.setMouseTransparent(true);
+        frame.getStyleClass().add("board-frame");
+        getChildren().addAll(frame, drawing);
         setAccessibleText("Ludo game board");
     }
 
@@ -87,8 +93,8 @@ public final class BoardView extends Region {
 
         Rectangle background = rectangle(
                 0, 0, gridSize * CELL, gridSize * CELL, "#170F26");
-        background.setArcWidth(18);
-        background.setArcHeight(18);
+        background.setArcWidth(32);
+        background.setArcHeight(32);
         drawing.getChildren().add(background);
 
         for (PlayerColor color : PlayerColor.values()) {
@@ -98,8 +104,9 @@ public final class BoardView extends Region {
         }
         drawCenter();
 
+        List<Integer> tracks = DifficultyConfig.forDifficulty(game.getDifficulty()).getTrackLengths();
         for (Square square : squares) {
-            drawSquare(square);
+            drawSquare(square, tracks);
         }
 
         Map<Integer, List<PieceDisplay>> occupants = new LinkedHashMap<>();
@@ -172,10 +179,11 @@ public final class BoardView extends Region {
     }
 
     /** Renders a board cell with its type and direction or difficulty marker. */
-    private void drawSquare(Square square) {
+    private void drawSquare(Square square, List<Integer> tracks) {
         double x = square.getColumn() * CELL;
         double y = square.getRow() * CELL;
-        String fill = "#2C2042";
+        String fill;
+        String border = "#4A3864";
         String symbol = "";
         String textColor = "#F4ECFB";
 
@@ -187,13 +195,16 @@ public final class BoardView extends Region {
             fill = "#2D2149";
             symbol = "★";
             textColor = "#BC92F7";
-        } else if (square instanceof ArrowSquare arrow) {
-            symbol = arrowSymbol(arrow.getOwnerColor());
-            textColor = hex(arrow.getOwnerColor());
         } else if (square instanceof HomeSquare home) {
-            fill = hex(home.getOwnerColor());
+            fill = switch (home.getOwnerColor()) {
+                case RED -> "#4D1D28";
+                case GREEN -> "#163D2A";
+                case BLUE -> "#1B2C55";
+                case YELLOW -> "#4A3812";
+            };
+            border = hex(home.getOwnerColor());
             symbol = home.isFinalSquare() ? "◆" : "";
-            textColor = "#170F26";
+            textColor = border;
         } else if (square instanceof QuestionSquare question) {
             fill = switch (question.getQuestionLevel()) {
                 case EASY -> hex(PlayerColor.GREEN);
@@ -205,14 +216,20 @@ public final class BoardView extends Region {
         } else if (square instanceof SurpriseSquare) {
             fill = "#583581";
             symbol = "🎁";
+        } else {
+            fill = routeColor(square.getId(), tracks);
         }
 
         Rectangle tile = rectangle(x + 1, y + 1, CELL - 2, CELL - 2, fill);
         tile.setArcWidth(10);
         tile.setArcHeight(10);
-        tile.setStroke(Color.web("#4A3864"));
+        tile.setStroke(Color.web(border));
+        tile.setStrokeType(StrokeType.INSIDE);
+        tile.setStrokeWidth(square instanceof HomeSquare ? 1.5 : 1);
         drawing.getChildren().add(tile);
-        if (!symbol.isEmpty()) {
+        if (square instanceof ArrowSquare arrow) {
+            drawArrow(arrow.getOwnerColor(), x + CELL / 2, y + CELL / 2);
+        } else if (!symbol.isEmpty()) {
             StackPane glyph = text(symbol, CELL, 23, textColor);
             glyph.relocate(x, y);
             glyph.setMouseTransparent(true);
@@ -392,24 +409,52 @@ public final class BoardView extends Region {
         return (gridSize - GRID_SIZE) * CELL / 2;
     }
 
-    private static String arrowSymbol(PlayerColor color) {
-        return switch (color) {
-            case RED -> "→";
-            case GREEN -> "↓";
-            case YELLOW -> "←";
-            case BLUE -> "↑";
-        };
+    /** Shared square IDs run consecutively from the inner track to the outer track. */
+    private static String routeColor(int id, List<Integer> tracks) {
+        for (int length : tracks) {
+            if (id < length) {
+                return switch (length) {
+                    case 64 -> "#352552";
+                    case 72 -> "#432245";
+                    default -> "#2C2042";
+                };
+            }
+            id -= length;
+        }
+        return "#2C2042";
     }
 
-    @Override protected void layoutChildren() {
-    double availableWidth = Math.max(0, getWidth() - snappedLeftInset() - snappedRightInset());
-    double availableHeight = Math.max(0, getHeight() - snappedTopInset() - snappedBottomInset());
-    double side = Math.min(availableWidth, availableHeight);
-    double factor = side / (gridSize * CELL);
+    /** Rotate the same filled arrow around the centre of its model square. */
+    private void drawArrow(PlayerColor owner, double x, double y) {
+        Polygon arrow = new Polygon(-14, -4, 0, -4, 0, -12, 14, 0, 0, 12, 0, 4, -14, 4);
+        arrow.setFill(Color.web(hex(owner)));
+        arrow.setLayoutX(x);
+        arrow.setLayoutY(y);
+        arrow.setRotate(switch (owner) {
+            case RED -> 0;
+            case GREEN -> 90;
+            case YELLOW -> 180;
+            case BLUE -> -90;
+        });
+        arrow.setMouseTransparent(true);
+        drawing.getChildren().add(arrow);
+    }
 
-    scale.setX(factor);
-    scale.setY(factor);
-    drawing.setLayoutX(snappedLeftInset() + (availableWidth - side) / 2);
-    drawing.setLayoutY(snappedTopInset() + (availableHeight - side) / 2);
-  }
+    /** Fit the frame to the shorter dimension and scale all model coordinates together. */
+    @Override
+    protected void layoutChildren() {
+        double width = Math.max(0, getWidth() - snappedLeftInset() - snappedRightInset());
+        double height = Math.max(0, getHeight() - snappedTopInset() - snappedBottomInset());
+        double side = Math.min(width, height);
+        double x = snappedLeftInset() + (width - side) / 2;
+        double y = snappedTopInset() + (height - side) / 2;
+        frame.resizeRelocate(x, y, side, side);
+        Insets insets = frame.getInsets();
+        double inner = Math.max(0, side - insets.getLeft() - insets.getRight());
+        double factor = inner / (gridSize * CELL);
+        scale.setX(factor);
+        scale.setY(factor);
+        drawing.setLayoutX(x + insets.getLeft());
+        drawing.setLayoutY(y + insets.getTop());
+    }
 }

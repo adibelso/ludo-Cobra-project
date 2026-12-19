@@ -336,3 +336,13 @@
     -fx-max-height: 18px;
     -fx-font-size: 12px;
 }
+
+.board-frame {
+    -fx-background-color: #0E0818;
+    -fx-border-color: #382851;
+    -fx-border-width: 1px;
+    -fx-background-radius: 20px;
+    -fx-border-radius: 20px;
+    -fx-padding: 10px;
+    -fx-effect: innershadow(gaussian, rgba(188, 146, 247, 0.18), 12, 0.08, 0, 0);
+}
