@@ -146,6 +146,11 @@ public class DifficultyConfig {
         return surpriseSquareCount;
     }
 
+    /** Returns the immutable shared-track lengths from innermost to outermost. */
+    public List<Integer> getTrackLengths() {
+        return trackLengths;
+    }
+
     /**
      * @return number of shared tracks on the board
      */

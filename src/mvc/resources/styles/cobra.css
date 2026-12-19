@@ -272,3 +272,67 @@
     -fx-font-size: 11.5px;
     -fx-font-weight: bold;
 }
+
+.board-legend {
+    -fx-background-color: #1E1430;
+    -fx-border-color: #382851;
+    -fx-border-width: 1px;
+    -fx-background-radius: 14px;
+    -fx-border-radius: 14px;
+    -fx-padding: 10px 14px;
+    -fx-text-fill: #F4ECFB;
+    -fx-font-weight: bold;
+}
+.board-legend > .title {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+.board-legend > .title > .arrow-button > .arrow { -fx-background-color: #BC92F7; }
+.board-legend:focused { -fx-border-color: #BC92F7; }
+.board-legend > .content {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 12px 0 0 0;
+    -fx-font-size: 13px;
+    -fx-font-weight: normal;
+}
+.board-legend .legend-symbol {
+    -fx-alignment: center;
+    -fx-min-width: 22px;
+    -fx-min-height: 22px;
+    -fx-max-width: 22px;
+    -fx-max-height: 22px;
+    -fx-background-radius: 5px;
+    -fx-border-radius: 5px;
+    -fx-background-color: #2C2042;
+    -fx-font-weight: bold;
+    -fx-font-size: 15px;
+}
+.legend-symbol.start { -fx-background-color: #EC4D5A; -fx-text-fill: #170F26; }
+.legend-symbol.safe { -fx-background-color: #2D2149; -fx-text-fill: #BC92F7; }
+.legend-symbol.arrow { -fx-text-fill: #EC4D5A; }
+.legend-symbol.lane, .legend-symbol.finish { -fx-background-color: #4A82F0; -fx-text-fill: #170F26; }
+.legend-symbol.question { -fx-background-color: #2FB36A; -fx-text-fill: #170F26; }
+.legend-symbol.surprise { -fx-background-color: #583581; }
+.legend-symbol.movable {
+    -fx-background-color: #EC4D5A;
+    -fx-background-radius: 11px;
+    -fx-border-color: #FFB8E4;
+    -fx-border-width: 2px;
+    -fx-border-radius: 11px;
+    -fx-font-size: 11px;
+}
+.legend-symbol.destination { -fx-border-color: #F08BCB; -fx-border-width: 2px; -fx-border-style: dashed; }
+.legend-symbol.block { -fx-border-color: #F4B526; -fx-border-width: 2px; }
+.board-legend .legend-entries { -fx-vgap: 8px; }
+.board-legend .track-icon { -fx-min-width: 22px; -fx-min-height: 22px; }
+.board-legend:narrow > .content { -fx-padding: 4px 0 0 0; }
+.board-legend:narrow .legend-entries { -fx-vgap: 3px; }
+.board-legend:narrow .track-icon, .board-legend:narrow .legend-symbol {
+    -fx-min-width: 18px;
+    -fx-min-height: 18px;
+    -fx-max-width: 18px;
+    -fx-max-height: 18px;
+    -fx-font-size: 12px;
+}

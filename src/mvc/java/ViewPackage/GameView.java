@@ -17,6 +17,7 @@ import ModelPackage.Player;
 import ModelPackage.Square;
 import ModelPackage.StartSquare;
 import ModelPackage.TurnStatus;
+import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -64,6 +65,7 @@ public final class GameView {
     private final Button nextPlayer = new Button("Next Player");
     private final GridPane moveButtons = new GridPane();
     private final VBox playerRows = new VBox(6);
+    private final BoardLegend legend = new BoardLegend();
     private final VBox sidePanel = new VBox(12);
     private final ScrollPane sideScroll;
     private static final PseudoClass ROLLING = PseudoClass.getPseudoClass("rolling");
@@ -161,17 +163,18 @@ public final class GameView {
         sideScroll.setPadding(Insets.EMPTY);
         HBox.setHgrow(turnCard, Priority.ALWAYS);
         HBox.setHgrow(diceCard, Priority.ALWAYS);
-        sidePanel.getChildren().addAll(gameInfo, movesCard, feedback, playersCard);
+        sidePanel.getChildren().addAll(gameInfo, movesCard, feedback, playersCard, legend);
+        legend.expandedProperty().addListener((obs, old, expanded) -> {
+            // Wait for the new content height before scrolling to the expanded entries.
+            Platform.runLater(() -> {
+                if (legend.isExpanded() != expanded) return;
+                root.layout();
+                sideScroll.setVvalue(expanded ? sideScroll.getVmax() : sideScroll.getVmin());
+            });
+        });
         sidePanel.setMinHeight(Region.USE_PREF_SIZE);
 
-        VBox legend = new VBox(5,
-                Ui.label("# Start    ★ Safe    → Arrow    ◆ Finish", "muted"),
-                Ui.label("Highlighted pieces can move. A colored border marks a double block.", "muted"));
-        legend.setPadding(new Insets(10, 0, 0, 0));
-        BorderPane boardArea = new BorderPane(boardView);
-        boardArea.setMinSize(0, 0);
-        boardArea.setBottom(legend);
-        body.setCenter(boardArea);
+        body.setCenter(boardView);
         body.setMinSize(0, 0);
         root.setCenter(body);
 
@@ -243,7 +246,10 @@ public final class GameView {
         Objects.requireNonNull(legalMoves);
         boolean initial = lastGame != game;
         lastGame = game;
-        if (initial) clearRoll();
+        if (initial) {
+            clearRoll();
+            legend.showBoard(game);
+        }
         boolean pending = pendingRoller != null;
         if (pending != nextPlayer.isVisible()) sideScroll.setVvalue(0);
         nextPlayer.setVisible(pending);
@@ -278,6 +284,7 @@ public final class GameView {
 
     /** Keep the last board state visible while the dice move, without exposing new moves. */
     public void animateRoll(Runnable reveal) {
+        sideScroll.setVvalue(sideScroll.getVmin());
         prompt.setText("Rolling...");
         // Reserve the space for the result without showing stale values or instructions.
         feedback.setVisible(false);
@@ -470,6 +477,7 @@ public final class GameView {
     private void arrangePanels(boolean narrow) {
         if (narrowLayout != null && narrowLayout == narrow) return;
         narrowLayout = narrow;
+        legend.pseudoClassStateChanged(PseudoClass.getPseudoClass("narrow"), narrow);
         positionMoveControls();
         body.setRight(null);
         body.setBottom(null);
@@ -486,8 +494,8 @@ public final class GameView {
             narrowControls.getChildren().setAll(turnCard, diceCard);
             sidePanel.getChildren().add(0, narrowControls);
             sideScroll.setPrefWidth(-1);
-            // Reserve space for the toolbar, board minimum and legend on short windows.
-            sideScroll.prefHeightProperty().bind(Bindings.min(240, root.heightProperty().subtract(326)));
+            // Keep the toolbar and minimum board height visible on short windows.
+            sideScroll.prefHeightProperty().bind(Bindings.min(240, root.heightProperty().subtract(270)));
             sideScroll.setMinHeight(120);
             sideScroll.setMaxWidth(Double.MAX_VALUE);
             BorderPane.setMargin(sideScroll, new Insets(16, 0, 0, 0));
