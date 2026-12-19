@@ -50,9 +50,7 @@
 .game-compact .card { -fx-padding: 10px 12px; -fx-spacing: 4px; }
 .game-compact .h1 { -fx-font-size: 22px; }
 .game-compact .body, .game-compact .muted { -fx-font-size: 13px; -fx-line-spacing: 1px; }
-.game-compact .move-button { -fx-min-height: 30px; -fx-padding: 4px 10px; -fx-font-size: 13px; }
 .game-compact .button { -fx-min-height: 34px; -fx-padding: 6px 12px; }
-.game-compact .card-list { -fx-spacing: 4px; }
 
 /* FR-UI-11: compact Main Menu for window heights below 800 */
 .menu-compact .home-wrap { -fx-padding: 12px 24px 12px; }
@@ -229,3 +227,48 @@
 .game-feedback.warning { -fx-background-color: #3A2B12; -fx-border-color: #6A4E1C; }
 .game-feedback.success { -fx-background-color: #163427; -fx-border-color: #2A5E43; }
 .game-feedback.penalty { -fx-background-color: #3F1725; -fx-border-color: #FF7A92; }
+
+.button.move-button, .game-compact .button.move-button {
+    -fx-background-color: #3E1D3D;
+    -fx-border-color: #F08BCB;
+    -fx-border-width: 2px;
+    -fx-padding: 7px 9px;
+    -fx-font-size: 13.5px;
+    -fx-graphic-text-gap: 8px;
+}
+.button.move-button:hover, .button.move-button:focused {
+    -fx-background-color: #532548;
+    -fx-border-color: #FFB8E4;
+}
+.player-badge {
+    -fx-min-width: 26px;
+    -fx-min-height: 26px;
+    -fx-max-width: 26px;
+    -fx-max-height: 26px;
+    -fx-background-radius: 13px;
+    -fx-alignment: center;
+    -fx-text-fill: #0E0818;
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+}
+.player-row {
+    -fx-background-color: #1E1430;
+    -fx-border-color: #382851;
+    -fx-border-width: 1px;
+    -fx-background-radius: 10px;
+    -fx-border-radius: 10px;
+    -fx-padding: 7px 10px;
+    -fx-font-size: 13px;
+}
+.player-row.active-player {
+    -fx-border-color: #F08BCB;
+    -fx-effect: dropshadow(gaussian, #3E1D3D, 6, 0.4, 0, 0);
+}
+.player-name { -fx-font-family: "Fredoka"; -fx-font-size: 15px; }
+.home-chip {
+    -fx-background-color: #281B3E;
+    -fx-background-radius: 20px;
+    -fx-padding: 4px 9px;
+    -fx-font-size: 11.5px;
+    -fx-font-weight: bold;
+}

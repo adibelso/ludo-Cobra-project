@@ -50,6 +50,8 @@ public final class BoardView extends Region {
     private int gridSize = GRID_SIZE;
 
     private final Group drawing = new Group();
+    private final Map<Move, Group> previews = new LinkedHashMap<>();
+    private Group visiblePreview;
     private final Scale scale = new Scale(1, 1, 0, 0);
     private Consumer<Move> onMoveSelected = move -> { };
 
@@ -79,6 +81,8 @@ public final class BoardView extends Region {
                 .mapToInt(square -> Math.max(square.getRow(), square.getColumn()) + 1)
                 .max().orElse(GRID_SIZE);
 
+        visiblePreview = null;
+        previews.clear();
         drawing.getChildren().clear();
 
         Rectangle background = rectangle(
@@ -294,6 +298,7 @@ public final class BoardView extends Region {
         token.setFocusTraversable(selectable);
         token.setCursor(selectable ? Cursor.HAND : Cursor.DEFAULT);
         if (selectable) {
+            previews.put(selectedMove, movePreview(x, y, radius, selectedMove));
             token.setOnMouseClicked(event -> onMoveSelected.accept(selectedMove));
             token.setOnKeyPressed(event -> {
                 if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
@@ -304,6 +309,43 @@ public final class BoardView extends Region {
         }
         token.setPadding(Insets.EMPTY);
         drawing.getChildren().add(token);
+    }
+
+    /** Outline the piece and actual final path square without changing click targets. */
+    private static Group movePreview(double x, double y, double radius, Move move) {
+        Square target = move.getPath().get(move.getPath().size() - 1);
+        Color pink = Color.web("#F08BCB");
+        Circle ring = new Circle(x, y, radius + 3, Color.TRANSPARENT);
+        ring.setStroke(pink);
+        ring.setStrokeWidth(4);
+        Rectangle outline = new Rectangle(target.getColumn() * CELL + 2, target.getRow() * CELL + 2,
+                CELL - 4, CELL - 4);
+        outline.setFill(Color.TRANSPARENT);
+        outline.setStroke(pink);
+        outline.setStrokeWidth(3);
+        outline.getStrokeDashArray().setAll(6.0, 4.0);
+        outline.setArcWidth(10);
+        outline.setArcHeight(10);
+        Group overlay = new Group(ring, outline);
+        overlay.setMouseTransparent(true);
+        return overlay;
+    }
+
+    /** Show only a move belonging to the current rendering. */
+    void preview(Move move) {
+        Group overlay = previews.get(move);
+        if (overlay == null || overlay == visiblePreview) return;
+        if (visiblePreview != null) drawing.getChildren().remove(visiblePreview);
+        visiblePreview = overlay;
+        drawing.getChildren().add(overlay);
+    }
+
+    /** Ignore late exit events from an earlier card. */
+    void clearPreview(Move move) {
+        if (visiblePreview != null && visiblePreview == previews.get(move)) {
+            drawing.getChildren().remove(visiblePreview);
+            visiblePreview = null;
+        }
     }
 
     /** Creates a centred glyph whose requested colour takes precedence over label styles. */

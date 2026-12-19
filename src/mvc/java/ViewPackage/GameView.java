@@ -1,6 +1,5 @@
 package ViewPackage;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -10,11 +9,13 @@ import ModelPackage.Board;
 import ModelPackage.DiceRoll;
 import ModelPackage.Game;
 import ModelPackage.Difficulty;
+import ModelPackage.DifficultyConfig;
 import ModelPackage.GameStatus;
 import ModelPackage.HomeSquare;
 import ModelPackage.Move;
 import ModelPackage.Player;
 import ModelPackage.Square;
+import ModelPackage.StartSquare;
 import ModelPackage.TurnStatus;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
@@ -30,12 +31,12 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.scene.shape.Circle;
 import javafx.scene.shape.SVGPath;
 
 /**
@@ -61,8 +62,8 @@ public final class GameView {
     private final VBox rollSummary = new VBox(6, formula, movementHint);
     private final Label feedback = Ui.label("", "game-feedback");
     private final Button nextPlayer = new Button("Next Player");
-    private final VBox moveButtons = new VBox(8);
-    private final VBox playerRows = new VBox(8);
+    private final GridPane moveButtons = new GridPane();
+    private final VBox playerRows = new VBox(6);
     private final VBox sidePanel = new VBox(12);
     private final ScrollPane sideScroll;
     private static final PseudoClass ROLLING = PseudoClass.getPseudoClass("rolling");
@@ -141,18 +142,26 @@ public final class GameView {
         header.setAlignment(Pos.CENTER_LEFT);
         turnCard.getStyleClass().add("turn-card");
         turnCard.getChildren().addAll(header, prompt);
-        for (VBox list : List.of(moveButtons, playerRows)) {
-            list.getStyleClass().add("card-list");
+        moveButtons.setHgap(8);
+        moveButtons.setVgap(8);
+        for (int i = 0; i < 2; i++) {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setPercentWidth(50);
+            moveButtons.getColumnConstraints().add(column);
         }
-        movesCard = Ui.card(Ui.label("AVAILABLE MOVES", "eyebrow"), moveButtons);
-        playersCard = Ui.card(Ui.label("PLAYERS", "eyebrow"), playerRows);
+        moveButtons.managedProperty().bind(moveButtons.visibleProperty());
+        Label movesHeading = Ui.label("AVAILABLE MOVES", "eyebrow");
+        movesHeading.visibleProperty().bind(moveButtons.visibleProperty());
+        movesHeading.managedProperty().bind(movesHeading.visibleProperty());
+        movesCard = new VBox(8, movesHeading, moveButtons, nextPlayer);
+        playersCard = new VBox(8, Ui.label("PLAYERS", "eyebrow"), playerRows);
         movesCard.managedProperty().bind(movesCard.visibleProperty());
         sideScroll = Ui.scroll(sidePanel);
         sideScroll.setMinWidth(0);
         sideScroll.setPadding(Insets.EMPTY);
         HBox.setHgrow(turnCard, Priority.ALWAYS);
         HBox.setHgrow(diceCard, Priority.ALWAYS);
-        sidePanel.getChildren().addAll(gameInfo, movesCard, feedback, nextPlayer, playersCard);
+        sidePanel.getChildren().addAll(gameInfo, movesCard, feedback, playersCard);
         sidePanel.setMinHeight(Region.USE_PREF_SIZE);
 
         VBox legend = new VBox(5,
@@ -239,10 +248,10 @@ public final class GameView {
         if (pending != nextPlayer.isVisible()) sideScroll.setVvalue(0);
         nextPlayer.setVisible(pending);
         nextPlayer.setDisable(!pending);
-        movesCard.setVisible(!pending);
+        positionMoveControls();
         turnHeading.setText(pending ? "LAST ROLL" : "CURRENT TURN");
         boolean active = game.getStatus() == GameStatus.ACTIVE;
-        boolean choosingMove = active && game.getTurnStatus() == TurnStatus.AWAITING_MOVE;
+        boolean choosingMove = !pending && active && game.getTurnStatus() == TurnStatus.AWAITING_MOVE;
         // Moves from an earlier roll must never remain selectable.
         List<Move> displayedMoves = choosingMove ? List.copyOf(legalMoves) : List.of();
         boardView.render(game, displayedMoves);
@@ -273,14 +282,12 @@ public final class GameView {
         // Reserve the space for the result without showing stale values or instructions.
         feedback.setVisible(false);
         rollSummary.setVisible(false);
-        moveButtons.setVisible(false);
         diceCard.pseudoClassStateChanged(ROLLING, true);
         if (soundToggle.isSelected()) diceSound.play();
         rollButton.animateRoll(() -> {
             diceCard.pseudoClassStateChanged(ROLLING, false);
             feedback.setVisible(true);
             rollSummary.setVisible(true);
-            moveButtons.setVisible(true);
             reveal.run();
         });
     }
@@ -345,72 +352,98 @@ public final class GameView {
         feedback.getStyleClass().setAll("label", "game-feedback", tone.name().toLowerCase(Locale.ROOT));
     }
 
-    /** Rebuilds move controls for the current turn and available choices. */
+    /** Present only the controller's choices. Even a sole move waits for an explicit action. */
     private void refreshMoves(Game game, List<Move> legalMoves) {
         moveButtons.getChildren().clear();
+        moveButtons.setVisible(!legalMoves.isEmpty());
+        movesCard.setVisible(nextPlayer.isVisible() || !legalMoves.isEmpty());
         Player player = game.getCurrentPlayer();
-        Board board = game.getBoard();
-        for (Move move : legalMoves) {
+        for (int index = 0; index < legalMoves.size(); index++) {
+            Move move = legalMoves.get(index);
             int number = player.getPieces().indexOf(move.getPiece()) + 1;
-            Square destination = board.getSquareAt(player.getColor(), move.getDestinationIndex());
-            String target = destination instanceof HomeSquare
-                    ? (move.getPiece().isFinished(board, player.getColor())
-                        || move.getDestinationIndex() == board.getRoute(player.getColor()).size() - 1
-                            ? "Finish" : "Home lane")
-                    : "Square " + (destination.getId() + 1);
-            String source = move.getPiece().isInCastle() ? "Castle" : "Board";
-            String caption = player.getColor().name().substring(0, 1) + number
-                    + "  " + source + " → " + target;
-            Button button = Ui.button(caption, "secondary", () -> onMoveSelected.accept(move));
-            button.setWrapText(true);
-            button.setMaxWidth(Double.MAX_VALUE);
-            button.setAlignment(Pos.CENTER_LEFT);
-            button.getStyleClass().add("move-button");
-            moveButtons.getChildren().add(button);
-        }
-        if (legalMoves.isEmpty()) {
-            moveButtons.getChildren().add(Ui.label(
-                    game.isFinished() ? "Game complete." : "Roll the dice to see available moves.", "muted"));
+            String id = player.getColor().name().substring(0, 1) + number;
+            String origin = move.isCastleExit() ? "Castle"
+                    : location(game, move.getPiece().getPathIndex());
+            String target = location(game, move.getDestinationIndex());
+            Button card = Ui.button(origin + " → " + target, "move-button", () -> onMoveSelected.accept(move));
+            card.setGraphic(colorBadge(player, id));
+            card.setAccessibleText(id + " from " + origin + " to " + target);
+            card.setAlignment(Pos.CENTER_LEFT);
+            card.setWrapText(true);
+            card.setMaxWidth(Double.MAX_VALUE);
+            card.setOnMouseEntered(event -> boardView.preview(move));
+            card.setOnMouseExited(event -> boardView.clearPreview(move));
+            moveButtons.add(card, index % 2, index / 2);
         }
     }
 
-    /** Updates player progress and identifies the active player. */
+    /** Distinguish each endpoint, including individual home lane squares. */
+    private static String location(Game game, int index) {
+        Board board = game.getBoard();
+        var color = game.getCurrentPlayer().getColor();
+        Square square = board.getSquareAt(color, index);
+        if (square instanceof HomeSquare home) {
+            if (home.isFinalSquare()) return "Finish";
+            int length = DifficultyConfig.forDifficulty(game.getDifficulty()).getHomePathLength();
+            int first = board.getRoute(color).size() - length;
+            return "Home " + (index - first + 1);
+        }
+        if (index == 0) return "Start";
+        return (square instanceof StartSquare ? "Start #" : "#") + (square.getId() + 1);
+    }
+
+    private static Label colorBadge(Player player, String text) {
+        Label badge = new Label(text);
+        badge.getStyleClass().add("player-badge");
+        badge.setStyle("-fx-background-color: " + BoardView.hex(player.getColor()) + ";");
+        return badge;
+    }
+
+    /** Keep every player's progress visible alongside rank or a pending skipped turn. */
     private void refreshPlayers(Game game) {
         playerRows.getChildren().clear();
-        List<HBox> rows = new ArrayList<>();
         for (Player player : game.getPlayers()) {
-            Circle marker = new Circle(6, Color.web(BoardView.hex(player.getColor())));
-            Label name = Ui.label(player.getName(), "body");
-            long finishedPieces = player.getPieces().stream()
+            String color = title(player.getColor().name());
+            Label name = Ui.label(player.getName(), "player-name");
+            name.setMinWidth(0);
+            long finished = player.getPieces().stream()
                     .filter(piece -> piece.isFinished(game.getBoard(), player.getColor())).count();
-            int rankIndex = game.getFinishingOrder().indexOf(player);
-            String status = rankIndex >= 0 ? "Rank " + (rankIndex + 1)
-                    : finishedPieces + "/" + player.getPieces().size() + " home";
-            Label progress = Ui.label(status, "muted");
-            HBox row = new HBox(8, marker, name, progress);
+            Label progress = new Label("Home " + finished + "/" + player.getPieces().size());
+            progress.getStyleClass().add("home-chip");
+            progress.setMinWidth(Region.USE_PREF_SIZE);
+            Label colorText = new Label(color);
+            colorText.getStyleClass().add("muted");
+            colorText.setMinWidth(Region.USE_PREF_SIZE);
+            HBox row = new HBox(8, colorBadge(player, color.substring(0, 1)), name, colorText);
+            row.getStyleClass().add("player-row");
             row.setAlignment(Pos.CENTER_LEFT);
-            HBox.setHgrow(name, Priority.ALWAYS);
-            name.setMaxWidth(Double.MAX_VALUE);
+            Region spacer = new Region();
+            HBox.setHgrow(spacer, Priority.ALWAYS);
+            row.getChildren().add(spacer);
+            int rank = game.getFinishingOrder().indexOf(player);
+            if (rank >= 0 || player.isSkippingNextTurn()) {
+                Label status = new Label(rank >= 0 ? "Rank " + (rank + 1) : "Skip next");
+                status.setMinWidth(Region.USE_PREF_SIZE);
+                row.getChildren().add(status);
+            }
+            row.getChildren().add(progress);
             if (!game.isFinished() && player == game.getCurrentPlayer()) {
-                name.setStyle("-fx-text-fill: " + BoardView.hex(player.getColor())
-                        + "; -fx-font-weight: bold;");
+                row.getStyleClass().add("active-player");
             }
-            rows.add(row);
+            playerRows.getChildren().add(row);
         }
-        if (compactLayout == Boolean.TRUE) {
-            // Compact: two players per line, each taking half the width.
-            for (int index = 0; index < rows.size(); index += 2) {
-                HBox pair = new HBox(10);
-                for (HBox row : rows.subList(index, Math.min(index + 2, rows.size()))) {
-                    row.setPrefWidth(0);
-                    row.setMaxWidth(Double.MAX_VALUE);
-                    HBox.setHgrow(row, Priority.ALWAYS);
-                    pair.getChildren().add(row);
-                }
-                playerRows.getChildren().add(pair);
-            }
+    }
+
+    /** Keep the same handoff action beside the dice on short windows. */
+    private void positionMoveControls() {
+        VBox container = Boolean.TRUE.equals(narrowLayout) && nextPlayer.isVisible() ? turnCard : sidePanel;
+        if (movesCard.getParent() == container) return;
+        if (container == turnCard) {
+            sidePanel.getChildren().remove(movesCard);
+            turnCard.getChildren().add(movesCard);
         } else {
-            playerRows.getChildren().addAll(rows);
+            turnCard.getChildren().remove(movesCard);
+            sidePanel.getChildren().add(sidePanel.getChildren().indexOf(feedback), movesCard);
         }
     }
 
@@ -431,22 +464,19 @@ public final class GameView {
             root.setPadding(new Insets(12, 16, 16, 16));
             toolbar.setPadding(new Insets(0, 0, 12, 0));
         }
-        if (lastGame != null) {
-            refreshPlayers(lastGame);
-        }
     }
 
     /** Places the controls below the board in narrow windows and beside it otherwise. */
     private void arrangePanels(boolean narrow) {
         if (narrowLayout != null && narrowLayout == narrow) return;
         narrowLayout = narrow;
+        positionMoveControls();
         body.setRight(null);
         body.setBottom(null);
         if (narrow) {
             // Keep the handoff within reach without scrolling past the dice on short screens.
-            sidePanel.getChildren().removeAll(gameInfo, nextPlayer);
+            sidePanel.getChildren().remove(gameInfo);
             toolbar.getChildren().add(gameInfo);
-            turnCard.getChildren().add(nextPlayer);
             diceRow.getChildren().remove(rollSummary);
             diceCard.getChildren().add(2, rollSummary);
             // Keep Roll visible beside the turn card even at the minimum window height.
@@ -465,8 +495,6 @@ public final class GameView {
         } else {
             if (toolbar.getChildren().remove(gameInfo)) {
                 sidePanel.getChildren().add(0, gameInfo);
-                turnCard.getChildren().remove(nextPlayer);
-                sidePanel.getChildren().add(sidePanel.getChildren().indexOf(feedback) + 1, nextPlayer);
             }
             diceCard.getChildren().remove(rollSummary);
             diceRow.getChildren().add(rollSummary);
