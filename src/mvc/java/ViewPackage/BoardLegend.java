@@ -14,9 +14,8 @@ import javafx.scene.control.TitledPane;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.Circle;
 
 /** A keyboard-accessible key for the current board, kept intact across turn refreshes. */
 final class BoardLegend extends TitledPane {
@@ -44,9 +43,14 @@ final class BoardLegend extends TitledPane {
         entries.getChildren().clear();
         long starts = game.getBoard().getAllSquares().stream().filter(StartSquare.class::isInstance).count();
         add(symbol("#", "start"), "Start · " + starts);
-        add(symbol("★", "safe"), "Safe · " + config.getSafeSquareCount());
+        add(symbol("◆", "finish"), "Finish");
         add(symbol("→", "arrow"), "Arrow · " + config.getArrowSquareCount());
-        add(symbol("", "lane"), "Home lane · " + config.getHomePathLength());
+        add(symbol("★", "safe"), "Safe · " + config.getSafeSquareCount());
+        add(symbol("", "movable"), "Movable piece");
+        add(symbol("", "destination"), "Possible landing");
+        Label block = symbol("", "block");
+        block.setGraphic(new Group(new Circle(-3.5, 0, 2.5, Color.WHITE), new Circle(3.5, 0, 2.5, Color.WHITE)));
+        add(block, "Double block");
         for (Difficulty difficulty : Difficulty.values()) {
             int count = config.getQuestionCount(difficulty);
             if (count == 0) continue;
@@ -57,12 +61,11 @@ final class BoardLegend extends TitledPane {
         if (config.getSurpriseSquareCount() > 0) {
             add(new Group(SpecialSquareIcon.surprise(20)), "Surprise · " + config.getSurpriseSquareCount());
         }
-        add(symbol("◆", "finish"), "Finish");
-        add(symbol("1", "movable"), "Movable piece");
-        add(symbol("", "destination"), "Possible landing");
-        add(symbol("", "block"), "Double block");
-        for (int i = 0; i < config.getTrackCount(); i++) {
-            add(trackIcon(i, config.getTrackCount()), "Route " + config.getTrackLengths().get(i));
+        add(symbol("", "lane"), "Home lane · " + config.getHomePathLength());
+        // Fill down each column to keep the three question levels together.
+        int rows = (entries.getChildren().size() + 1) / 2;
+        for (int index = 0; index < entries.getChildren().size(); index++) {
+            GridPane.setConstraints(entries.getChildren().get(index), index / rows, index % rows);
         }
     }
 
@@ -71,29 +74,12 @@ final class BoardLegend extends TitledPane {
         caption.setWrapText(true);
         HBox item = new HBox(8, icon, caption);
         item.setAlignment(Pos.CENTER_LEFT);
-        int index = entries.getChildren().size();
-        entries.add(item, index % 2, index / 2);
+        entries.getChildren().add(item);
     }
 
     private static Label symbol(String glyph, String style) {
         Label icon = new Label(glyph);
         icon.getStyleClass().addAll("legend-symbol", style);
-        return icon;
-    }
-
-    /** Highlight the relative position of this track among the configured concentric tracks. */
-    private static StackPane trackIcon(int selected, int count) {
-        StackPane icon = new StackPane();
-        icon.getStyleClass().add("track-icon");
-        for (int i = 0; i < count; i++) {
-            int size = 16 - 5 * (count - i - 1);
-            Rectangle ring = new Rectangle(size, size, Color.TRANSPARENT);
-            ring.setArcWidth(4);
-            ring.setArcHeight(4);
-            ring.setStroke(Color.web(i == selected ? "#BC92F7" : "#4C3A6A"));
-            ring.setStrokeWidth(i == selected ? 2 : 1);
-            icon.getChildren().add(ring);
-        }
         return icon;
     }
 }
