@@ -10,14 +10,23 @@ package ModelPackage;
 final class AwaitingRollState extends TurnState {
     static final AwaitingRollState INSTANCE = new AwaitingRollState();
 
+    /** Only the shared state instance is needed. */
     private AwaitingRollState() {
     }
 
+    /** {@return turn phase represented by this state} */
     @Override
     public TurnStatus getStatus() {
         return TurnStatus.AWAITING_ROLL;
     }
 
+    /**
+     * Resolves a roll while input is allowed in the roll phase.
+     *
+     * @param manager coordinator for the game session
+     * @param game game whose current state is being processed
+     * @return dice values generated for this turn
+     */
     @Override
     DiceRoll rollDice(GameManager manager, Game game) {
         DiceRoll roll = manager.drawRoll(game);

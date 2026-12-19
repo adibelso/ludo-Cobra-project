@@ -70,7 +70,7 @@ public final class ResultsView {
 
         Button historyButton = Ui.button("View History", "secondary", onViewHistory);
         newGameButton = Ui.button("New Game", "primary", onNewGame);
-        mainMenuButton = Ui.button("Main Menu", "secondary", onMainMenu);
+        mainMenuButton = Ui.button("Back to Menu", "secondary", onMainMenu);
 
         FlowPane actions = new FlowPane(10, 10);
         actions.setAlignment(Pos.CENTER_LEFT);
@@ -88,7 +88,11 @@ public final class ResultsView {
         applyDensity(false);
     }
 
-    /** FR-UI-11: hides the logo mark and tightens spacing so four ranked players fit a 1024x600 window. */
+    /**
+     * FR-UI-11: hides the logo mark and tightens spacing so four ranked players fit a 1024x600 window.
+     *
+     * @param compact whether to use tighter vertical spacing
+     */
     private void applyDensity(boolean compact) {
         if (compactLayout != null && compactLayout == compact) return;
         compactLayout = compact;
@@ -105,11 +109,17 @@ public final class ResultsView {
         ranking.setSpacing(compact ? 6 : 10);
     }
 
+    /** {@return root node of this screen} */
     public Parent getRoot() {
         return root;
     }
 
-    /** Pass the real timer value, or null while the timer integration is pending. */
+    /**
+     * Pass the real timer value, or null while the timer integration is pending.
+     *
+     * @param game game whose current state is being processed
+     * @param elapsedTime formatted game clock text
+     */
     public void showResults(Game game, String elapsedTime) {
         Objects.requireNonNull(game);
         if (!game.isFinished()) {
@@ -151,14 +161,31 @@ public final class ResultsView {
         }
     }
 
+    /**
+     * Displays the final duration or a placeholder when unavailable.
+     *
+     * @param elapsedTime formatted game clock text
+     */
     public void updateElapsedTime(String elapsedTime) {
         elapsed.setText(elapsedTime == null || elapsedTime.isBlank() ? "—" : elapsedTime);
     }
 
+    /**
+     * Converts an internal name to a readable caption.
+     *
+     * @param value value to display
+     * @return display label with initial capital
+     */
     private static String title(String value) {
         return value.substring(0, 1) + value.substring(1).toLowerCase(Locale.ROOT);
     }
 
+    /**
+     * Attaches an English suffix to a finishing place.
+     *
+     * @param rank one-based finishing position
+     * @return ranking label with its English ordinal suffix
+     */
     private static String ordinal(int rank) {
         return switch (rank) {
             case 1 -> "1st";

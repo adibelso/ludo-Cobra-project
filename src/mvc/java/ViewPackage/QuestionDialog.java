@@ -10,9 +10,13 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.StageStyle;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +30,7 @@ import java.util.Locale;
  */
 public final class QuestionDialog {
 
+    /** This utility exposes only static operations. */
     private QuestionDialog() {
     }
 
@@ -43,6 +48,13 @@ public final class QuestionDialog {
     public static int ask(Window owner, String playerName, Difficulty level, String question,
                           List<String> answers) {
         Dialog<Integer> dialog = create(owner, title(level) + " question for " + playerName);
+        dialog.initStyle(StageStyle.UNDECORATED);
+        // Consume native close requests before JavaFX can hide the window without a result.
+        dialog.setOnShown(event -> dialog.getDialogPane().getScene().getWindow()
+                .addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, request -> request.consume()));
+        dialog.getDialogPane().addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE) event.consume();
+        });
 
         Label text = Ui.label(question, "h3");
         text.setWrapText(true);
@@ -121,7 +133,14 @@ public final class QuestionDialog {
         dialog.showAndWait();
     }
 
-    /** Creates an owned dialog for a step in the question flow. */
+    /**
+     * Creates an owned dialog for a step in the question flow.
+     *
+     * @param owner window that owns the dialog
+     * @param header dialog heading
+     * @param <T> type of result returned by the dialog
+     * @return modal dialog with the supplied heading
+     */
     private static <T> Dialog<T> create(Window owner, String header) {
         Dialog<T> dialog = new Dialog<>();
         if (owner != null) {
@@ -136,6 +155,12 @@ public final class QuestionDialog {
         return dialog;
     }
 
+    /**
+     * Converts an internal name to a readable caption.
+     *
+     * @param level question difficulty
+     * @return display label with initial capital
+     */
     private static String title(Difficulty level) {
         String name = level.name().toLowerCase(Locale.ROOT);
         return Character.toUpperCase(name.charAt(0)) + name.substring(1);

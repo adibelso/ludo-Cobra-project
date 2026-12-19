@@ -110,6 +110,7 @@ class SysDataAdminTest {
         IllegalStateException error = assertThrows(IllegalStateException.class,
                 () -> data.loginAdmin(TEST_PASSWORD));
         assertTrue(error.getMessage().contains("damaged"));
+        assertFalse(error.getMessage().contains(folder.toString()));
         assertFalse(data.isAdminAuthenticated());
     }
 }

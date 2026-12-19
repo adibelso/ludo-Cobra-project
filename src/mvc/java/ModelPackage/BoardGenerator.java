@@ -16,10 +16,21 @@ import java.util.Set;
 abstract class BoardGenerator {
     private final Random random;
 
+    /**
+     * Provides the random source for placing special squares.
+     *
+     * @param random random source used for board generation
+     */
     BoardGenerator(Random random) {
         this.random = random;
     }
 
+    /**
+     * Places random squares after the fixed routes are built and checks the resulting board.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @return board with validated routes and special squares
+     */
     final Board generate(DifficultyConfig config) {
         Map<Integer, Square> squares = createFixedSquares(config);
         Board board = new Board(config, squares, createRoutes(config, squares));
@@ -28,12 +39,30 @@ abstract class BoardGenerator {
         return board;
     }
 
+    /**
+     * Builds the fixed geometry before random selection of special squares.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @return board geometry keyed by square ID before random placement
+     */
     protected abstract Map<Integer, Square> createFixedSquares(DifficultyConfig config);
 
+    /**
+     * Traces the path from each start to its own final home square.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @param squares fixed cells indexed by square ID
+     * @return ordered square IDs for each player colour
+     */
     protected abstract Map<PlayerColor, List<Integer>> createRoutes(
             DifficultyConfig config, Map<Integer, Square> squares);
 
-    /** FR-BRD-03: sample without replacement from regular shared-track squares. */
+    /**
+     * FR-BRD-03: sample without replacement from regular shared-track squares.
+     *
+     * @param board generated board to populate or verify
+     * @param config dimensions and rules for the selected difficulty
+     */
     private void placeRandomSquares(Board board, DifficultyConfig config) {
         List<Square> candidates = new ArrayList<>();
         for (Square square : board.getAllSquares()) {
@@ -66,7 +95,12 @@ abstract class BoardGenerator {
         }
     }
 
-    /** Check exact counts, unique coordinates, and structurally valid routes. */
+    /**
+     * Check exact counts, unique coordinates, and structurally valid routes.
+     *
+     * @param board generated board to populate or verify
+     * @param config dimensions and rules for the selected difficulty
+     */
     private void validateBoard(Board board, DifficultyConfig config) {
         int start = 0, arrow = 0, safe = 0, home = 0, surprise = 0, track = 0;
         Map<Difficulty, Integer> questions = new EnumMap<>(Difficulty.class);

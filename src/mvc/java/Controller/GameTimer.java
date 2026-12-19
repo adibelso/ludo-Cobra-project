@@ -18,7 +18,11 @@ import java.util.Objects;
 public final class GameTimer {
     private final Timeline timeline;
 
-    /** @param onSecond called every second while the timer runs */
+    /**
+     * Creates a clock driven by one-second JavaFX ticks.
+     *
+     * @param onSecond called every second while the timer runs
+     */
     public GameTimer(Runnable onSecond) {
         Objects.requireNonNull(onSecond);
         timeline = new Timeline(new KeyFrame(Duration.seconds(1), event -> onSecond.run()));
@@ -35,6 +39,7 @@ public final class GameTimer {
         timeline.stop();
     }
 
+    /** {@return true while the clock is ticking} */
     public boolean isRunning() {
         return timeline.getStatus() == Animation.Status.RUNNING;
     }

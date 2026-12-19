@@ -64,6 +64,9 @@ public class Board {
     
     /**
      * Returns a square by its unique ID.
+     *
+     * @param id square identifier
+     * @return square with this ID, or null if absent
      */
     public Square getSquare(int id) {
         return squaresById.get(id);
@@ -71,6 +74,8 @@ public class Board {
 
     /**
      * Returns all squares on the board.
+     *
+     * @return immutable snapshot of the board cells
      */
     public List<Square> getAllSquares() {
         return List.copyOf(squaresById.values());
@@ -78,6 +83,9 @@ public class Board {
 
     /**
      * Returns the ordered route for a player colour.
+     *
+     * @param color player colour identifying the route or castle
+     * @return ordered square IDs ending in the player's home lane
      */
     public List<Integer> getRoute(PlayerColor color) {
         List<Integer> route = routes.get(color);
@@ -92,6 +100,10 @@ public class Board {
 
     /**
      * Returns the square at a specific position on a player's route.
+     *
+     * @param color player colour identifying the route or castle
+     * @param index zero-based route position
+     * @return square at the route position, or null outside the route
      */
     public Square getSquareAt(PlayerColor color, int index) {
         List<Integer> route = getRoute(color);
@@ -123,6 +135,8 @@ public class Board {
     }
 
     /**
+     * Tests whether a route position belongs to the private home lane.
+     *
      * @param color colour whose route is checked
      * @param index route index
      * @return true if the index lies in that colour's home column (SRS FR-MOV-03)
@@ -255,7 +269,15 @@ public class Board {
         return specialTarget(game, piece, color, steps) != piece.getPathIndex();
     }
 
-    /** Route index a special movement would reach (the current index if the piece stays). */
+    /**
+     * Route index a special movement would reach (the current index if the piece stays).
+     *
+     * @param game game whose current state is being processed
+     * @param piece piece affected by the action
+     * @param color player colour identifying the route or castle
+     * @param steps requested movement in route cells
+     * @return destination index after special movement limits
+     */
     private int specialTarget(Game game, Piece piece, PlayerColor color, int steps) {
         int fromIndex = piece.getPathIndex();
         return steps > 0
@@ -299,6 +321,13 @@ public class Board {
     /**
      * Forward target of a special movement (SRS FR-MOV-05, FR-CAP-07): the piece stays if the
      * movement would overshoot home, and stops before the first opponent block on the way.
+     *
+     * @param game game whose current state is being processed
+     * @param piece piece affected by the action
+     * @param color player colour identifying the route or castle
+     * @param fromIndex starting index along the owner's route
+     * @param steps requested movement in route cells
+     * @return reachable forward index, possibly the original position
      */
     private int specialForwardTarget(Game game, Piece piece, PlayerColor color, int fromIndex, int steps) {
         int targetIndex = fromIndex + steps;
@@ -317,6 +346,13 @@ public class Board {
      * Backward target of a special movement (SRS FR-MOV-07, FR-CAP-07): a piece in the home column
      * stays; otherwise it walks back, stops on its start square at the latest, and stops before
      * the first opponent block behind it.
+     *
+     * @param game game whose current state is being processed
+     * @param piece piece affected by the action
+     * @param color player colour identifying the route or castle
+     * @param fromIndex starting index along the owner's route
+     * @param steps requested movement in route cells
+     * @return reachable reverse index, possibly the original position
      */
     private int specialBackwardTarget(Game game, Piece piece, PlayerColor color, int fromIndex, int steps) {
         if (isHomePath(color, fromIndex)) {
@@ -332,7 +368,15 @@ public class Board {
     }
 
     
-    /** Checks the mover's route index for a blockade belonging to another colour. */
+    /**
+     * Checks the mover's route index for a blockade belonging to another colour.
+     *
+     * @param game game whose current state is being processed
+     * @param mover piece whose path is being checked
+     * @param color player colour identifying the route or castle
+     * @param index zero-based route position
+     * @return true if an opposing block prevents entry
+     */
     private boolean isBlocked(
             Game game, Piece mover, PlayerColor color, int index) {
 
@@ -373,7 +417,13 @@ public class Board {
     }
 
 
-    /** Captures a single opponent piece on the mover's square unless the square is protected (FR-CAP-01/02). */
+    /**
+     * Captures a single opponent piece on the mover's square unless the square is protected (FR-CAP-01/02).
+     *
+     * @param game game whose current state is being processed
+     * @param mover piece whose path is being checked
+     * @param color player colour identifying the route or castle
+     */
     private void captureOpponents(Game game, Piece mover, PlayerColor color) {
         Square square = mover.getCurrentSquare(this, color);
         if (square == null || square.isProtected()) {
@@ -398,7 +448,15 @@ public class Board {
         }
     }
 
-    /** Candidate move of one piece for this roll, or null if the piece cannot move (FR-MOV-03/04). */
+    /**
+     * Candidate move of one piece for this roll, or null if the piece cannot move (FR-MOV-03/04).
+     *
+     * @param game game whose current state is being processed
+     * @param piece piece affected by the action
+     * @param color player colour identifying the route or castle
+     * @param roll dice results for this action
+     * @return candidate before full-move priority, or null if illegal
+     */
     private Move buildCandidateMove(Game game, Piece piece, PlayerColor color, DiceRoll roll) {
         if (piece.isInCastle()) {
             return castleExitMove(game, piece, color, roll);
@@ -423,7 +481,14 @@ public class Board {
                 false, reachedIndex < targetIndex);
     }
 
-    /** Squares walked from fromIndex (exclusive) to toIndex (inclusive) along the colour's route. */
+    /**
+     * Squares walked from fromIndex (exclusive) to toIndex (inclusive) along the colour's route.
+     *
+     * @param color player colour identifying the route or castle
+     * @param fromIndex starting index along the owner's route
+     * @param toIndex inclusive destination index
+     * @return traversed squares excluding the origin and including the destination
+     */
     private List<Square> buildPath(PlayerColor color, int fromIndex, int toIndex) {
         List<Square> path = new ArrayList<>();
         for (int index = fromIndex; index < toIndex; index++) {
@@ -432,12 +497,26 @@ public class Board {
         return path;
     }
 
-    /** Board square id at a route index of a colour. */
+    /**
+     * Board square id at a route index of a colour.
+     *
+     * @param color player colour identifying the route or castle
+     * @param index zero-based route position
+     * @return board ID corresponding to the route position
+     */
     private int squareIdAt(PlayerColor color, int index) {
         return getRoute(color).get(index);
     }
 
-    /** Move that takes a piece out of its castle, or null if not allowed. */
+    /**
+     * Move that takes a piece out of its castle, or null if not allowed.
+     *
+     * @param game game whose current state is being processed
+     * @param piece piece affected by the action
+     * @param color player colour identifying the route or castle
+     * @param roll dice results for this action
+     * @return move to start, or null if the piece cannot exit
+     */
     private Move castleExitMove(
             Game game, Piece piece, PlayerColor color, DiceRoll roll) {
 
@@ -470,7 +549,13 @@ public class Board {
     }
 
 
-    /** True if the piece is finished and must not be offered a move. */
+    /**
+     * True if the piece is finished and must not be offered a move.
+     *
+     * @param piece piece affected by the action
+     * @param color player colour identifying the route or castle
+     * @return true if the piece has already reached home
+     */
     private boolean isExcludedAsFinished(
             Piece piece, PlayerColor color) {
 
@@ -478,7 +563,14 @@ public class Board {
     }
 
 
-    /** Called when the target passes the final home square: returns the allowed target index, or null if no move. */
+    /**
+     * Called when the target passes the final home square: returns the allowed target index, or null if no move.
+     *
+     * @param color player colour identifying the route or castle
+     * @param fromIndex starting index along the owner's route
+     * @param targetIndex proposed destination along the route
+     * @return target index, or null when the move overshoots home
+     */
     private Integer resolveHomeEntry(
             PlayerColor color,
             int fromIndex,
@@ -499,6 +591,13 @@ public class Board {
      * Returns the full destination if the path is clear,
      * the square before the block if partial movement is possible,
      * or null if the block is immediately adjacent.
+     *
+     * @param game game whose current state is being processed
+     * @param piece piece affected by the action
+     * @param color player colour identifying the route or castle
+     * @param fromIndex starting index along the owner's route
+     * @param targetIndex proposed destination along the route
+     * @return reachable index, or null if no progress is possible
      */
     private Integer resolveBlocks(
             Game game, Piece piece, PlayerColor color,

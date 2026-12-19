@@ -33,30 +33,22 @@ public class Player {
         this.skipNextTurn = false;
     }
 
-    /**
-     * @return the player name
-     */
+    /** {@return the player name} */
     public String getName() {
         return name;
     }
 
-    /**
-     * @return the player colour
-     */
+    /** {@return the player colour} */
     public PlayerColor getColor() {
         return color;
     }
 
-    /**
-     * @return read-only list of the player's pieces
-     */
+    /** {@return read-only list of the player's pieces} */
     public List<Piece> getPieces() {
         return pieces;
     }
 
-    /**
-     * @return the pieces that are currently in the castle
-     */
+    /** {@return the pieces that are currently in the castle} */
     public List<Piece> getPiecesInCastle() {
         List<Piece> inCastle = new ArrayList<>();
         for (Piece piece : pieces) {
@@ -100,9 +92,7 @@ public class Player {
         return skipped;
     }
 
-    /**
-     * @return true if this player will lose their next turn (shown to the players, SRS FR-SUR-04)
-     */
+    /** {@return true if this player will lose their next turn (shown to the players, SRS FR-SUR-04)} */
     public boolean isSkippingNextTurn() {
         return skipNextTurn;
     }

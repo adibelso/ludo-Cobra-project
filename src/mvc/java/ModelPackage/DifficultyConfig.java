@@ -34,6 +34,18 @@ public class DifficultyConfig {
     private int surpriseSquareCount;
     private List<DiceType> diceTypes;
 
+    /**
+     * Collects the board dimensions, square counts and dice for one level.
+     *
+     * @param difficulty selected game level
+     * @param trackLengths ring lengths from innermost to outermost
+     * @param homePathLength number of home cells per colour
+     * @param safeSquareCount number of safe squares across all tracks
+     * @param arrowSquareCount total fixed arrows across all rings
+     * @param questionCounts square counts by question difficulty
+     * @param surpriseSquareCount total surprise squares on shared tracks
+     * @param diceTypes dice available at this level
+     */
     private DifficultyConfig(Difficulty difficulty, List<Integer> trackLengths, int homePathLength,
                              int safeSquareCount, int arrowSquareCount,
                              Map<Difficulty, Integer> questionCounts, int surpriseSquareCount,
@@ -111,51 +123,46 @@ public class DifficultyConfig {
     }
 
 
-    /**
-     * @return the difficulty level of this configuration
-     */
+    /** {@return the difficulty level of this configuration} */
     public Difficulty getDifficulty() {
         return difficulty;
     }
 
-    /**
-     * @return number of home-path squares per colour
-     */
+    /** {@return number of home-path squares per colour} */
     public int getHomePathLength() {
         return homePathLength;
     }
 
-    /**
-     * @return number of safe squares on the board
-     */
+    /** {@return number of safe squares on the board} */
     public int getSafeSquareCount() {
         return safeSquareCount;
     }
 
-    /**
-     * @return number of arrow squares on the board
-     */
+    /** {@return number of arrow squares on the board} */
     public int getArrowSquareCount() {
         return arrowSquareCount;
     }
 
-    /**
-     * @return number of surprise squares on the board
-     */
+    /** {@return number of surprise squares on the board} */
     public int getSurpriseSquareCount() {
         return surpriseSquareCount;
     }
 
     /**
-     * @return number of shared tracks on the board
+     * Returns the immutable shared-track lengths from innermost to outermost.
+     *
+     * @return shared ring lengths in configuration order
      */
+    public List<Integer> getTrackLengths() {
+        return trackLengths;
+    }
+
+    /** {@return number of shared tracks on the board} */
     public int getTrackCount() {
         return trackLengths.size();
     }
 
-    /**
-     * @return total number of shared-track squares over all tracks
-     */
+    /** {@return total number of shared-track squares over all tracks} */
     public int getTotalTrackLength() {
         int total = 0;
         for (int length : trackLengths) {
@@ -165,6 +172,8 @@ public class DifficultyConfig {
     }
 
     /**
+     * Looks up how many tiles should draw questions of a given level.
+     *
      * @param level question difficulty
      * @return number of question squares of that difficulty on the board (0 if none)
      */

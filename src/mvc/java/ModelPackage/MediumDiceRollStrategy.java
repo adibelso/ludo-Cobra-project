@@ -14,6 +14,8 @@ final class MediumDiceRollStrategy implements DiceRollStrategy {
     private final Dice boostDie;
 
     /**
+     * Configures the regular and Boost dice.
+     *
      * @param random random source of both dice (a seeded one makes rolls reproducible in tests)
      * @throws IllegalArgumentException if random is null
      */
@@ -22,6 +24,12 @@ final class MediumDiceRollStrategy implements DiceRollStrategy {
         this.boostDie = new Dice(DiceType.BOOST, GameRulesConfig.BOOST_DIE_SIDES, random);
     }
 
+    /**
+     * Generates one roll without moving a piece.
+     *
+     * @param rollType normal or surprise roll
+     * @return values of the dice required for this roll
+     */
     @Override
     public DiceRoll roll(RollType rollType) {
         int steps = stepsDie.roll();

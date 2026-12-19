@@ -23,9 +23,12 @@ or a source build, see the [launch instructions](../README.md#run-the-iteration-
 
 ## Take a turn
 
-1. Check **Current Turn** and click the die. The steps die gives a value **S** from 1 to 6.
-2. Choose a highlighted piece or select its move under **Available Moves**. Use one piece per roll. If there is no legal move, the game advances automatically.
-3. Follow any question or surprise prompts. Read **Game Updates** for the distance actually moved, captures and whose turn comes next.
+1. Check **Current Turn** and click the dice. The regular die gives **S** from 1 to 6. Wait for **Rolling...** to finish. The calculation beside the dice shows how far you can move.
+2. Choose a highlighted piece on the board or its card under **Available Moves**, even if only one piece can move. The dashed pink outlines mark possible destinations. You must use one legal move if available, even if it breaks your own block.
+3. Complete any question or surprise prompts. Read the message in the side panel for the outcome of the move, including captures.
+4. If you have an extra roll, click the dice again. If no move or extra roll is available, the card keeps the rolling player's name and dice visible. Press **Next Player** to hand over the turn. Wait for the next name to appear before rolling.
+
+Use the speaker button to mute or restore the dice sound. Expand **Board legend** to see the symbols for your difficulty. On a small window, scroll the side panel to reach the controls below the dice.
 
 ### How far can I move?
 
@@ -54,7 +57,7 @@ you can stop just before a block if you can advance at least one square.
 ## Questions and surprises
 
 The owner of the piece that lands on a question answers, even if another player
-moved it. Choose one of four answers and press **Confirm**. There is no time limit.
+moved it. Choose one of four answers and press **Confirm**. There is no time limit. The question and opponent selection dialogs require confirmation.
 The result shows the correct answer. Press **Continue** to resume. A capture on
 the question square happens first and stays in effect even after a wrong answer.
 
@@ -72,14 +75,14 @@ the castle, move it back three squares, or trigger one of these effects.
 - **Lose next turn.** Any pending bonus from a 6 is cancelled and your next turn is skipped.
 
 Special movement stops before an opponent's block. Direct Home ignores blocks.
-Backward moves stop at the start square. Landing on another question or surprise
+Backward moves stop at the start square. Pieces in a home lane cannot move backward. Landing on another question or surprise
 activates it immediately. Staying in place does not trigger the square again.
 
 ## Finish, leave or review a game
 
 - Open **Rules** during play or **Game Rules** from the Main Menu.
 - To leave early, choose **Back to Menu**, then **Leave game**. This discards the unfinished game. Choose **Keep playing** to resume.
-- When all but one player have finished, the results show the final ranking and duration. Choose **New Game**, **Main Menu** or **View History**.
+- When all but one player have finished, the results show the final ranking and duration. Choose **New Game**, **Back to Menu** or **View History**.
 - Open **Game History** from the Main Menu to see saved dates, difficulties, rankings and durations. If **Game not saved** appears, the results are still visible. Record them before leaving the screen.
 - To close the application, choose **Exit** and confirm.
 

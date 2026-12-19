@@ -54,30 +54,22 @@ public class Game {
         this.finishingOrder = new ArrayList<>();
     }
 
-    /**
-     * @return the player whose turn it is
-     */
+    /** {@return the player whose turn it is} */
     public Player getCurrentPlayer() {
         return players.get(currentPlayerIndex);
     }
 
-    /**
-     * @return the last roll of the current turn, or null if nothing was rolled yet
-     */
+    /** {@return the last roll of the current turn, or null if nothing was rolled yet} */
     public DiceRoll getCurrentRoll() {
         return currentRoll;
     }
 
-    /**
-     * @return the board of this game
-     */
+    /** {@return the board of this game} */
     public Board getBoard() {
         return board;
     }
 
-    /**
-     * @return read-only list of players in turn order
-     */
+    /** {@return read-only list of players in turn order} */
     public List<Player> getPlayers() {
         return players;
     }
@@ -177,8 +169,8 @@ public class Game {
     }
 
     /**
-     * @return true if the current player's next roll is the surprise extra roll (steps + UltraBoost,
-     *         SRS FR-SUR-03), so the screen can say so
+     * {@return true if the current player's next roll is the surprise extra roll (steps + UltraBoost,
+     *         SRS FR-SUR-03), so the screen can say so}
      */
     public boolean isSurpriseRollDue() {
         return pendingSurpriseRoll;
@@ -192,6 +184,8 @@ public class Game {
     }
 
     /**
+     * Identifies the player responsible for this piece, including during a setback.
+     *
      * @param piece a piece of this game
      * @return the player who owns the piece, or null if no player of this game owns it
      */
@@ -204,14 +198,14 @@ public class Game {
         return null;
     }
 
-    /**
-     * @return the questions of this game (SRS FR-QST-05), or null if none were set
-     */
-    public QuestionDeck getQuestionDeck() {
+    /** {@return the questions of this game (SRS FR-QST-05), or null if none were set} */
+    QuestionDeck getQuestionDeck() {
         return questionDeck;
     }
 
     /**
+     * Installs the game-wide question snapshot shared by all players.
+     *
      * @param questionDeck the questions of this game, taken from the bank when the game starts
      */
     void setQuestionDeck(QuestionDeck questionDeck) {
@@ -219,15 +213,15 @@ public class Game {
     }
 
     /**
+     * Changes the phase that determines which action is allowed next.
+     *
      * @param turnState the new step of the current turn
      */
     void setTurnState(TurnState turnState) {
         this.turnState = turnState;
     }
 
-    /**
-     * @return the state object of the current step, which decides the allowed player action
-     */
+    /** {@return the state object of the current step, which decides the allowed player action} */
     TurnState getTurnState() {
         return turnState;
     }
@@ -254,21 +248,21 @@ public class Game {
         }
     }
 
-    /**
-     * @return true if the game ended because only one unfinished player remained (SRS FR-END-02)
-     */
+    /** {@return true if the game ended because only one unfinished player remained (SRS FR-END-02)} */
     public boolean isFinished() {
         return status == GameStatus.FINISHED;
     }
 
-    /**
-     * @return read-only finishing order; index 0 is rank 1 (SRS FR-END-01, FR-END-02)
-     */
+    /** {@return read-only finishing order; index 0 is rank 1 (SRS FR-END-01, FR-END-02)} */
     public List<Player> getFinishingOrder() {
         return List.copyOf(finishingOrder);
     }
 
-    /** Players who have not finished yet, in turn order. */
+    /**
+     * Players who have not finished yet, in turn order.
+     *
+     * @return players still competing in turn order
+     */
     private List<Player> getUnfinishedPlayers() {
         List<Player> unfinished = new ArrayList<>();
         for (Player player : players) {
@@ -279,33 +273,35 @@ public class Game {
         return unfinished;
     }
 
-    /** The existing ID used when creating a history record. */
+    /**
+     * The existing ID used when creating a history record.
+     *
+     * @return unique identifier of this game
+     */
     String getGameId() {
         return gameId;
     }
 
-    /** The timer value in seconds, frozen when the game is over. */
+    /**
+     * The timer value in seconds, frozen when the game is over.
+     *
+     * @return number of seconds on the game clock
+     */
     long getElapsedSeconds() {
         return elapsedSeconds;
     }
 
-    /**
-     * @return the difficulty of this game
-     */
+    /** {@return the difficulty of this game} */
     public Difficulty getDifficulty() {
         return config.getDifficulty();
     }
 
-    /**
-     * @return the current step of the turn
-     */
+    /** {@return the current step of the turn} */
     public TurnStatus getTurnStatus() {
         return turnState.getStatus();
     }
 
-    /**
-     * @return the lifecycle status of the game
-     */
+    /** {@return the lifecycle status of the game} */
     public GameStatus getStatus() {
         return status;
     }
@@ -320,9 +316,7 @@ public class Game {
         }
     }
 
-    /**
-     * @return elapsed game time as mm:ss; minutes keep counting past 59 (SRS FR-BRD-05)
-     */
+    /** {@return elapsed game time as mm:ss; minutes keep counting past 59 (SRS FR-BRD-05)} */
     public String getElapsedTime() {
         return String.format("%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60);
     }

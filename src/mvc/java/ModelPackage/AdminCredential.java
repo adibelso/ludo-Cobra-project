@@ -29,6 +29,8 @@ public class AdminCredential {
     private final byte[] passwordHash;
 
     /**
+     * Copies a stored salt and derived hash into an immutable credential.
+     *
      * @param salt         the random salt used for the hash
      * @param passwordHash the PBKDF2 hash of the password with this salt
      * @throws IllegalArgumentException if the salt or the hash is missing or empty
@@ -71,9 +73,7 @@ public class AdminCredential {
         return MessageDigest.isEqual(passwordHash, hash(password, salt));
     }
 
-    /**
-     * @return the line stored in {@code admin.dat}: Base64 salt, a colon, Base64 hash
-     */
+    /** {@return the line stored in {@code admin.dat}: Base64 salt, a colon, Base64 hash} */
     public String toFileText() {
         Base64.Encoder encoder = Base64.getEncoder();
         return encoder.encodeToString(salt) + ":" + encoder.encodeToString(passwordHash);
@@ -98,16 +98,23 @@ public class AdminCredential {
         return new AdminCredential(decoder.decode(parts[0]), decoder.decode(parts[1]));
     }
 
-    /** @return the salt length in bytes (for tests) */
+    /** {@return the salt length in bytes (for tests)} */
     int getSaltLength() {
         return salt.length;
     }
 
-    /** @return the hash length in bytes (for tests) */
+    /** {@return the hash length in bytes (for tests)} */
     int getHashLength() {
         return passwordHash.length;
     }
 
+    /**
+     * Derives the stored credential using the supplied salt.
+     *
+     * @param password candidate administrator password
+     * @param salt random bytes associated with this credential
+     * @return derived password hash bytes
+     */
     private static byte[] hash(String password, byte[] salt) {
         PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, ITERATIONS, HASH_BITS);
         try {
@@ -119,12 +126,19 @@ public class AdminCredential {
         }
     }
 
+    /** {@return safe description without the stored credential values} */
     @Override
     public String toString() {
         // Never print the salt or the hash, e.g. in a log.
         return "AdminCredential[salt=" + salt.length + " bytes, hash=" + passwordHash.length + " bytes]";
     }
 
+    /**
+     * Compares the salt and password hash of two credentials.
+     *
+     * @param other object to compare with this credential
+     * @return true for an equivalent credential
+     */
     @Override
     public boolean equals(Object other) {
         return other instanceof AdminCredential credential
@@ -132,6 +146,7 @@ public class AdminCredential {
                 && Arrays.equals(passwordHash, credential.passwordHash);
     }
 
+    /** {@return hash code consistent with credential equality} */
     @Override
     public int hashCode() {
         return 31 * Arrays.hashCode(salt) + Arrays.hashCode(passwordHash);

@@ -24,6 +24,8 @@ public class QuestionDeck {
     private final Random random;
 
     /**
+     * Groups valid questions by difficulty and shuffles the initial draw cycles.
+     *
      * @param questions the question bank at game start
      * @param random    random source for the draw order (allows deterministic tests)
      * @throws IllegalArgumentException if an argument is null
@@ -53,6 +55,7 @@ public class QuestionDeck {
      * FR-QST-05: draws a random question of the given level. Once every question of the level
      * was drawn, the level is reshuffled.
      *
+     * @param level question difficulty
      * @return the question, or null if the level has no questions (FR-QST-06)
      */
     public Question drawQuestion(Difficulty level) {
@@ -68,6 +71,8 @@ public class QuestionDeck {
 
     /**
      * Puts every question of the level back and shuffles them.
+     *
+     * @param level question difficulty
      */
     public void reshuffle(Difficulty level) {
         List<Integer> remaining = remainingIndices.get(level);
@@ -79,6 +84,9 @@ public class QuestionDeck {
     }
 
     /**
+     * Checks whether a difficulty has any valid questions in this game.
+     *
+     * @param level question difficulty
      * @return true if the bank had at least one question of the level when the game started
      */
     public boolean hasQuestions(Difficulty level) {

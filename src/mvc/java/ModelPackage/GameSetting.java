@@ -19,6 +19,9 @@ public class GameSetting {
 
     /**
      * Creates game settings while preserving player entry order.
+     *
+     * @param difficulty selected game level
+     * @param playerNamesByColor names keyed by selected colour in turn order
      */
     public GameSetting(
             Difficulty difficulty,
@@ -31,20 +34,25 @@ public class GameSetting {
                 : new LinkedHashMap<>(playerNamesByColor);
     }
 
+    /** {@return difficulty chosen at game setup} */
     public Difficulty getDifficulty() {
         return difficulty;
     }
 
+    /** {@return names keyed by colour in turn order} */
     public Map<PlayerColor, String> getPlayerNamesByColor() {
         return Collections.unmodifiableMap(playerNamesByColor);
     }
 
+    /** {@return number of participating players} */
     public int getPlayerCount() {
         return playerNamesByColor.size();
     }
 
     /**
      * Returns true if the settings satisfy FR-SET-01 to FR-SET-03.
+     *
+     * @return true when all setup choices satisfy the game rules
      */
     public boolean validate() {
 

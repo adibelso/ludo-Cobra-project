@@ -42,6 +42,8 @@ public class GameRecord {
     /**
      * Captures the final state of a completed game at the time the record is created.
      *
+     * @param game game whose current state is being processed
+     * @return completed game snapshot for history
      * @throws IllegalArgumentException if the game is missing, unfinished or has invalid rankings
      */
     public static GameRecord fromGame(Game game) {
@@ -56,27 +58,47 @@ public class GameRecord {
                 LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS), names, game.getElapsedSeconds());
     }
 
-    /** Returns the recorded difficulty. */
+    /**
+     * Returns the recorded difficulty.
+     *
+     * @return difficulty chosen at game setup
+     */
     public Difficulty getDifficulty() {
         return difficulty;
     }
 
-    /** Returns the local time when the record was created. */
+    /**
+     * Returns the local time when the record was created.
+     *
+     * @return recorded local finish time
+     */
     public LocalDateTime getTimestamp() {
         return timestamp;
     }
 
-    /** Returns the immutable list of player names in finishing order. */
+    /**
+     * Returns the immutable list of player names in finishing order.
+     *
+     * @return names from first to last place
+     */
     public List<String> getRankedPlayerNames() {
         return rankedPlayerNames;
     }
 
-    /** Returns the final game duration in seconds. */
+    /**
+     * Returns the final game duration in seconds.
+     *
+     * @return recorded game duration in seconds
+     */
     public long getDurationSeconds() {
         return durationSeconds;
     }
 
-    /** Returns a single CSV line suitable for appending through SysData. */
+    /**
+     * Returns a single CSV line suitable for appending through SysData.
+     *
+     * @return single history row without a line terminator
+     */
     public String toCsvRow() {
         if (rankedPlayerNames == null) {
             throw new IllegalStateException("Create a history record with fromGame or fromCsvRow.");
@@ -100,6 +122,8 @@ public class GameRecord {
     /**
      * Parses one history data row, preserving rank order and player names.
      *
+     * @param row one history row without a line terminator
+     * @return validated game record from the supplied row
      * @throws IllegalArgumentException if the row is malformed or contains invalid record values
      */
     public static GameRecord fromCsvRow(String row) {
@@ -125,7 +149,16 @@ public class GameRecord {
         }
     }
 
-    /** Validates the record and copies the rankings for both completed games and imported rows. */
+    /**
+     * Validates the record and copies the rankings for both completed games and imported rows.
+     *
+     * @param id unique game identifier
+     * @param difficulty difficulty of the completed game
+     * @param timestamp local completion date and time
+     * @param names player names in finishing order
+     * @param durationSeconds total elapsed game time in seconds
+     * @return validated history record
+     */
     private static GameRecord create(String id, Difficulty difficulty, LocalDateTime timestamp,
                                      List<String> names, long durationSeconds) {
         if (id.isBlank() || hasLineBreak(id) || difficulty == null || durationSeconds < 0) {
@@ -151,7 +184,12 @@ public class GameRecord {
         return record;
     }
 
-    /** Converts a CSV duration to seconds, rejecting malformed values and overflow. */
+    /**
+     * Converts a CSV duration to seconds, rejecting malformed values and overflow.
+     *
+     * @param value duration in hours, minutes and seconds
+     * @return elapsed seconds represented by the duration
+     */
     private static long parseDuration(String value) {
         Matcher duration = DURATION_FORMAT.matcher(value);
         if (!duration.matches()) {
@@ -166,10 +204,22 @@ public class GameRecord {
         }
     }
 
+    /**
+     * Checks whether a name would span multiple CSV records.
+     *
+     * @param text candidate single-line field
+     * @return true if the text contains a carriage return or line feed
+     */
     private static boolean hasLineBreak(String text) {
         return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
     }
 
+    /**
+     * Protects CSV delimiters and embedded quotes when writing history.
+     *
+     * @param field history value before quoting
+     * @return CSV-safe field with quoting when needed
+     */
     private static String escape(String field) {
         if (field.indexOf(',') >= 0 || field.indexOf('"') >= 0) {
             return '"' + field.replace("\"", "\"\"") + '"';
@@ -177,7 +227,12 @@ public class GameRecord {
         return field;
     }
 
-    /** Splits one history row while preserving empty places and quoted names. */
+    /**
+     * Splits one history row while preserving empty places and quoted names.
+     *
+     * @param row one history row without a line terminator
+     * @return decoded field values in input order
+     */
     private static List<String> parseFields(String row) {
         if (row == null || hasLineBreak(row)) {
             throw new IllegalArgumentException("History requires a single CSV line.");
@@ -211,7 +266,14 @@ public class GameRecord {
         return fields;
     }
 
-    /** Appends the unescaped field to value and returns the index after its closing quote. */
+    /**
+     * Appends the unescaped field to value and returns the index after its closing quote.
+     *
+     * @param row one history row without a line terminator
+     * @param start offset of the opening quote
+     * @param value buffer receiving the unescaped field
+     * @return position immediately after the closing quote
+     */
     private static int readQuotedField(String row, int start, StringBuilder value) {
         for (int index = start; index < row.length(); index++) {
             char character = row.charAt(index);

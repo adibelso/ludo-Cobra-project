@@ -43,33 +43,34 @@ public class Question {
         this.correctAnswerIndex = correctAnswerIndex;
     }
 
+    /** {@return unique question identifier} */
     public int getId() {
         return id;
     }
 
+    /** {@return question prompt without the answer choices} */
     public String getText() {
         return text;
     }
 
+    /** {@return difficulty of this question} */
     public Difficulty getLevel() {
         return level;
     }
 
-    /**
-     * @return the answers in their stored order (unmodifiable)
-     */
+    /** {@return the answers in their stored order (unmodifiable)} */
     public List<String> getAnswers() {
         return answers;
     }
 
-    /**
-     * @return index (0–3) of the correct answer in {@link #getAnswers()}
-     */
+    /** {@return index (0–3) of the correct answer in {@link #getAnswers()}} */
     public int getCorrectAnswerIndex() {
         return correctAnswerIndex;
     }
 
     /**
+     * Checks an answer using the original option order.
+     *
      * @param answerIndex index of the chosen answer in {@link #getAnswers()}
      * @return true if it is the correct answer
      */
@@ -77,9 +78,7 @@ public class Question {
         return answerIndex == correctAnswerIndex;
     }
 
-    /**
-     * @return the text of the correct answer (FR-UI-04: shown after the player answers)
-     */
+    /** {@return the text of the correct answer (FR-UI-04: shown after the player answers)} */
     public String getCorrectAnswer() {
         return answers.get(correctAnswerIndex);
     }
@@ -120,6 +119,7 @@ public class Question {
         return errors;
     }
 
+    /** {@return question ID, level and prompt without the answer key} */
     @Override
     public String toString() {
         return "Question " + id + " (" + level + "): " + text;

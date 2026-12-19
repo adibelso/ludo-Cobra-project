@@ -9,14 +9,23 @@ package ModelPackage;
 final class AwaitingMoveState extends TurnState {
     static final AwaitingMoveState INSTANCE = new AwaitingMoveState();
 
+    /** Only the shared state instance is needed. */
     private AwaitingMoveState() {
     }
 
+    /** {@return turn phase represented by this state} */
     @Override
     public TurnStatus getStatus() {
         return TurnStatus.AWAITING_MOVE;
     }
 
+    /**
+     * Applies the selected legal move and resolves the landing.
+     *
+     * @param manager coordinator for the game session
+     * @param game game whose current state is being processed
+     * @param move move being resolved or displayed
+     */
     @Override
     void executeMove(GameManager manager, Game game, Move move) {
         game.setTurnState(ResolvingState.INSTANCE);

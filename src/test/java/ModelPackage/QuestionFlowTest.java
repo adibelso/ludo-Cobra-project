@@ -31,6 +31,36 @@ class QuestionFlowTest {
 
     // ----- FR-QST-01: landing asks a question of the square's level -----
 
+    /** FR-CAP-08 / FR-QST-04: capture first, then activate the adjacent surprise once. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void captureAndAnswerOntoAdjacentSurpriseReturnsOnlyTheMover(boolean correct) {
+        GameRulesConfig rules = new GameRulesConfig() {
+            @Override public SurpriseType drawSurprise() {
+                return SurpriseType.RETURN_CASTLE;
+            }
+        };
+        Setup s = new Setup(Difficulty.EASY, bank(Difficulty.EASY), rules, 2);
+        Piece victim = s.green.getPieces().get(0);
+        s.placeOnRedIndex(victim, PlayerColor.GREEN, QUESTION);
+        Square next = s.board.getSquareAt(PlayerColor.RED, QUESTION + (correct ? 1 : -1));
+        s.board.replaceSquare(new SurpriseSquare(next.getId(), next.getRow(), next.getColumn()));
+
+        s.rollAndMove();
+        assertTrue(victim.isInCastle());
+        assertEquals(TurnStatus.AWAITING_ANSWER, s.game.getTurnStatus());
+        assertEquals(QUESTION, s.piece.getPathIndex());
+        assertNull(s.manager.pollSurprise());
+
+        assertEquals(correct, s.manager.answerQuestion(s.displayedIndex(correct)));
+        assertEquals(SurpriseType.RETURN_CASTLE, s.manager.pollSurprise());
+        assertNull(s.manager.pollSurprise());
+        assertTrue(s.piece.isInCastle());
+        assertNull(s.manager.getPendingQuestion());
+        assertSame(s.green, s.game.getCurrentPlayer());
+        assertEquals(TurnStatus.AWAITING_ROLL, s.game.getTurnStatus());
+    }
+
     @Test
     void landingOnAQuestionSquareWaitsForAnAnswer() {
         Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
@@ -81,6 +111,30 @@ class QuestionFlowTest {
         assertEquals(QUESTION - 3, s.piece.getPathIndex(), "Hard: 3 squares back");
         assertSame(s.green, s.game.getCurrentPlayer());
         assertTrue(s.manager.pollNotices().stream().anyMatch(n -> n.contains("correct answer was: " + RIGHT)));
+    }
+
+    @Test
+    void confirmationRevealsOnlyTheResolvedQuestionWhenTheNextOneOpens() {
+        Setup s = new Setup(Difficulty.MEDIUM, bank(Difficulty.values()), 2);
+        s.makeQuestion(QUESTION + 2, Difficulty.EASY);
+        s.rollAndMove();
+        assertEquals(Difficulty.MEDIUM, s.manager.getQuestionPrompt().level());
+        assertEquals(s.manager.getPendingQuestion().getText(), s.manager.getQuestionPrompt().text());
+        GameManager.AnswerResult result = s.manager.confirmAnswer(s.displayedIndex(true));
+        assertTrue(result.correct());
+        assertEquals(RIGHT, result.answer());
+        assertEquals(Difficulty.EASY, s.manager.getQuestionPrompt().level());
+    }
+
+    @Test
+    void incorrectConfirmationReturnsFeedbackOnce() {
+        Setup s = new Setup(Difficulty.HARD, bank(Difficulty.values()), 2);
+        s.rollAndMove();
+        GameManager.AnswerResult result = s.manager.confirmAnswer(s.displayedIndex(false));
+        assertFalse(result.correct());
+        assertEquals(RIGHT, result.answer());
+        assertThrows(IllegalStateException.class, s.manager::getQuestionPrompt);
+        assertThrows(IllegalStateException.class, () -> s.manager.confirmAnswer(0));
     }
 
     @Test
@@ -402,7 +456,11 @@ class QuestionFlowTest {
          * @param dice  scripted die values in order (face = value + 1)
          */
         Setup(Difficulty level, List<Question> bank, int... dice) {
-            manager = new GameManager(scripted(dice), new GameRulesConfig(new Random(0)), () -> bank);
+            this(level, bank, new GameRulesConfig(new Random(0)), dice);
+        }
+
+        Setup(Difficulty level, List<Question> bank, GameRulesConfig rules, int... dice) {
+            manager = new GameManager(scripted(dice), rules, () -> bank);
             Map<PlayerColor, String> names = new LinkedHashMap<>();
             names.put(PlayerColor.RED, "red");
             names.put(PlayerColor.GREEN, "green");

@@ -2,6 +2,7 @@ package ViewPackage;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import ModelPackage.Piece;
 import ModelPackage.Player;
@@ -14,6 +15,7 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 /**
  * Displays the effects of landing on a surprise square.
@@ -34,7 +36,12 @@ public final class SurpriseDialog {
         Dialogs.notice(owner, "Surprise!", effectMessage(surprise));
     }
 
-    /** A setback can trigger an effect on another player's piece (FR-UI-05). */
+    /**
+     * A setback can trigger an effect on another player's piece (FR-UI-05).
+     *
+     * @param surprise effect being announced
+     * @return explanation of the resolved surprise
+     */
     static String effectMessage(SurpriseType surprise) {
         return switch (surprise) {
             case DIRECT_HOME -> "The piece goes straight home.";
@@ -52,10 +59,12 @@ public final class SurpriseDialog {
      * @param owner the game window that owns the dialog
      * @param opponents the opponents available for selection
      * @param eligiblePieces the pieces the model allows the player to choose
+     * @param onTargetStep receives true when a piece can be selected for the opponent
      * @return the confirmed piece, or an empty result if no piece is eligible
      */
     public static Optional<Piece> chooseTarget(
-            Window owner, List<Player> opponents, List<Piece> eligiblePieces) {
+            Window owner, List<Player> opponents, List<Piece> eligiblePieces,
+            Consumer<Boolean> onTargetStep) {
         if (eligiblePieces.isEmpty()) {
             return Optional.empty();
         }
@@ -95,6 +104,7 @@ public final class SurpriseDialog {
 
                     boolean hasEligiblePieces = !pieceBox.getItems().isEmpty();
                     pieceBox.setDisable(!hasEligiblePieces);
+                    onTargetStep.accept(hasEligiblePieces);
                     status.setText(hasEligiblePieces
                             ? "Choose a piece to move back."
                             : "No eligible pieces. Choose another opponent.");
@@ -122,6 +132,10 @@ public final class SurpriseDialog {
                     .toList();
             return choices.get(pieceBox.getSelectionModel().getSelectedIndex());
         });
+        // FR-SUR-02: a native close can hide the stage even if the Dialog event
+        // is consumed, leaving the game waiting for a target with no controls.
+        dialog.setOnShown(event -> dialog.getDialogPane().getScene().getWindow()
+                .addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, request -> request.consume()));
         dialog.setOnCloseRequest(event -> {
             if (dialog.getResult() == null) {
                 event.consume();

@@ -43,6 +43,49 @@ class SysDataQuestionManagementTest {
     }
 
     @Test
+    void managementSnapshotRequiresAnActiveSession() {
+        assertEquals(31, data.getQuestionsForAdmin().size());
+        data.logoutAdmin();
+        data.initializeQuestionBank();
+        assertThrows(IllegalStateException.class, data::getQuestionsForAdmin);
+        assertTrue(data.loginAdmin(TEST_PASSWORD));
+        assertEquals(31, data.getQuestionsForAdmin().size());
+    }
+
+    @Test
+    void managementSnapshotRequiresASuccessfulLoad() {
+        SysData fresh = new SysData(directory);
+        assertTrue(fresh.loginAdmin(TEST_PASSWORD));
+        assertThrows(IllegalStateException.class, fresh::getQuestionsForAdmin);
+    }
+
+    @Test
+    void publicGameAccessDoesNotExposeTheBankOrPendingAnswerKey() throws Exception {
+        assertThrows(NoSuchMethodException.class, () -> SysData.class.getMethod("getQuestions"));
+        assertThrows(NoSuchMethodException.class, () -> SysData.class.getMethod("loadQuestions"));
+        assertThrows(NoSuchMethodException.class, () -> Game.class.getMethod("getQuestionDeck"));
+        assertThrows(NoSuchMethodException.class, () -> GameManager.class.getMethod("getPendingQuestion"));
+        assertEquals(void.class, SysData.class.getMethod("initializeQuestionBank").getReturnType());
+    }
+
+    @Test
+    void directSaveAfterLogoutPreservesBank() throws Exception {
+        byte[] before = Files.readAllBytes(bankFile);
+        data.logoutAdmin();
+        assertThrows(IllegalStateException.class, data::saveQuestions);
+        assertArrayEquals(before, Files.readAllBytes(bankFile));
+    }
+
+    @Test
+    void directSaveBeforeLoadingPreservesBankEvenWhenAuthenticated() throws Exception {
+        byte[] before = Files.readAllBytes(bankFile);
+        SysData fresh = new SysData(directory);
+        assertTrue(fresh.loginAdmin(TEST_PASSWORD));
+        assertThrows(IllegalStateException.class, fresh::saveQuestions);
+        assertArrayEquals(before, Files.readAllBytes(bankFile));
+    }
+
+    @Test
     void qm01AddPersistsInTheEncryptedBank() throws Exception {
         Question question = new Question(32, "Comma, \"quote\"\nand newline?", Difficulty.EASY, ANSWERS, 0);
 

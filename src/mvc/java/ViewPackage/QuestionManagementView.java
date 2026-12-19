@@ -35,6 +35,12 @@ public final class QuestionManagementView {
 
     /**
      * Creates the wizard. Write callbacks return validation messages or an empty list on success.
+     *
+     * @param owner window that owns the dialog
+     * @param onBack returns to the main menu
+     * @param onAdd saves a new question and returns any errors
+     * @param onUpdate saves changes to a question and returns any errors
+     * @param onDelete requests deletion of the selected question
      */
     public QuestionManagementView(Window owner, Runnable onBack,
                                   Function<Question, List<String>> onAdd,
@@ -65,18 +71,33 @@ public final class QuestionManagementView {
         root.setPadding(new Insets(24));
     }
 
-    /** Returns the screen root for the navigator. */
+    /**
+     * Returns the screen root for the navigator.
+     *
+     * @return root node of this screen
+     */
     public Parent getRoot() {
         return root;
     }
 
-    /** Displays the latest bank and the result of the last successful operation. */
+    /**
+     * Displays the latest bank and the result of the last successful operation.
+     *
+     * @param questions current questions to display
+     * @param message text shown to the user
+     */
     public void showQuestions(List<Question> questions, String message) {
         table.getItems().setAll(questions);
         status.setText(message);
     }
 
-    /** Adds a question table column using the provided value extractor. */
+    /**
+     * Adds a question table column using the provided value extractor.
+     *
+     * @param title heading shown to the user
+     * @param width width in pixels
+     * @param value extractor for the displayed question field
+     */
     private void addColumn(String title, double width, Function<Question, String> value) {
         TableColumn<Question, String> column = new TableColumn<>(title);
         column.setPrefWidth(width);
@@ -88,6 +109,12 @@ public final class QuestionManagementView {
                 content.maxWidthProperty().bind(widthProperty().subtract(16));
             }
 
+            /**
+             * Refreshes a reused cell and clears content when the row is empty.
+             *
+             * @param text value displayed in the table cell
+             * @param empty whether this table cell has no row
+             */
             @Override
             protected void updateItem(String text, boolean empty) {
                 super.updateItem(text, empty);
@@ -98,7 +125,13 @@ public final class QuestionManagementView {
         table.getColumns().add(column);
     }
 
-    /** Edits an existing question or creates a new one and displays errors returned by onSave. */
+    /**
+     * Edits an existing question or creates a new one and displays errors returned by onSave.
+     *
+     * @param owner window that owns the dialog
+     * @param existing question to edit, or null when adding
+     * @param onSave validates and persists the edited question
+     */
     private void showEditor(Window owner, Question existing, Function<Question, List<String>> onSave) {
         Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(owner);
@@ -152,7 +185,8 @@ public final class QuestionManagementView {
         scroll.setPrefViewportHeight(Math.min(480, Math.max(240, owner.getHeight() - 150)));
         dialog.getDialogPane().setContent(scroll);
         ButtonType save = new ButtonType("Save", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
+        dialog.getDialogPane().getButtonTypes().setAll(save,
+                new ButtonType("Cancel", ButtonBar.ButtonData.CANCEL_CLOSE));
         dialog.getDialogPane().lookupButton(save).addEventFilter(ActionEvent.ACTION, event -> {
             int questionId;
             try {

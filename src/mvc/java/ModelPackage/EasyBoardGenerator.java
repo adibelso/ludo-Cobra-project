@@ -12,16 +12,32 @@ final class EasyBoardGenerator extends BoardGenerator {
     private static final int LANES_PER_ARM = 3;
     private static final int ARROW_STEPS_BEFORE_START = 2;
 
+    /**
+     * Builds the single cross-shaped route and its home lanes.
+     *
+     * @param random random source used for board generation
+     */
     EasyBoardGenerator(Random random) {
         super(random);
     }
 
+    /**
+     * Builds the fixed geometry before random selection of special squares.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @return board geometry keyed by square ID before random placement
+     */
     @Override
     protected Map<Integer, Square> createFixedSquares(DifficultyConfig config) {
         return createEasyFixedSquares(config);
     }
 
-    /** Builds the fixed track by rotating the first quarter around the board centre. */
+    /**
+     * Builds the fixed track by rotating the first quarter around the board centre.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @return cells of the inner cross and home lanes keyed by ID
+     */
     static Map<Integer, Square> createEasyFixedSquares(DifficultyConfig config) {
         checkSupportedLayout(config);
         int armLength = config.getHomePathLength();
@@ -49,6 +65,13 @@ final class EasyBoardGenerator extends BoardGenerator {
         return squares;
     }
 
+    /**
+     * Traces the path from each start to its own final home square.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @param squares fixed cells indexed by square ID
+     * @return ordered square IDs for each player colour
+     */
     @Override
     protected Map<PlayerColor, List<Integer>> createRoutes(DifficultyConfig config,
                                                            Map<Integer, Square> squares) {
@@ -70,7 +93,11 @@ final class EasyBoardGenerator extends BoardGenerator {
         return routes;
     }
 
-    /** Easy geometry only: one track that splits into equal quarters, one per colour. */
+    /**
+     * Easy geometry only: one track that splits into equal quarters, one per colour.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     */
     private static void checkSupportedLayout(DifficultyConfig config) {
         if (config.getTrackCount() != 1
                 || config.getTotalTrackLength() != PlayerColor.values().length * quarterLength(config)) {
@@ -78,17 +105,32 @@ final class EasyBoardGenerator extends BoardGenerator {
         }
     }
 
-    /** Shared-track squares from one colour's start square up to the next colour's start square. */
+    /**
+     * Shared-track squares from one colour's start square up to the next colour's start square.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @return track length for one quarter of the cross
+     */
     private static int quarterLength(DifficultyConfig config) {
         return 2 * config.getHomePathLength() + 1;
     }
 
-    /** Side of the square grid: two arms plus the lanes of the centre. */
+    /**
+     * Side of the square grid: two arms plus the lanes of the centre.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @return width of the square grid in cells
+     */
     private static int gridSize(DifficultyConfig config) {
         return 2 * config.getHomePathLength() + LANES_PER_ARM;
     }
 
-    /** Grid cells {row, column} of RED's quarter of the shared track, in walking order. */
+    /**
+     * Grid cells {row, column} of RED's quarter of the shared track, in walking order.
+     *
+     * @param armLength number of cells along a board arm
+     * @return coordinates in movement order for the first quarter
+     */
     private static List<int[]> firstQuarterCells(int armLength) {
         List<int[]> cells = new ArrayList<>();
         for (int column = 1; column < armLength; column++) {
@@ -102,7 +144,14 @@ final class EasyBoardGenerator extends BoardGenerator {
         return cells;
     }
 
-    /** Rotates a grid cell clockwise by a quarter turn, {@code turns} times. */
+    /**
+     * Rotates a grid cell clockwise by a quarter turn, {@code turns} times.
+     *
+     * @param cell unrotated row and column
+     * @param turns number of quarter turns
+     * @param gridSize side length of the grid in cells
+     * @return rotated cell coordinates
+     */
     private static int[] rotate(int[] cell, int turns, int gridSize) {
         int row = cell[0];
         int column = cell[1];
@@ -114,7 +163,16 @@ final class EasyBoardGenerator extends BoardGenerator {
         return new int[]{row, column};
     }
 
-    /** Creates the start, arrow or regular square for a shared-track id. */
+    /**
+     * Creates the start, arrow or regular square for a shared-track id.
+     *
+     * @param id square identifier
+     * @param cell unrotated row and column
+     * @param colors colours in board order
+     * @param trackLength number of shared cells on this track
+     * @param quarterLength number of track squares per colour
+     * @return start, arrow or regular cell at this position
+     */
     private static Square createTrackSquare(int id, int[] cell, PlayerColor[] colors, int trackLength, int quarterLength) {
         for (int colorIndex = 0; colorIndex < colors.length; colorIndex++) {
             int start = colorIndex * quarterLength;
@@ -128,12 +186,25 @@ final class EasyBoardGenerator extends BoardGenerator {
         return new RegularSquare(id, cell[0], cell[1]);
     }
 
-    /** Shared-track id of a colour's start square. */
+    /**
+     * Shared-track id of a colour's start square.
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @param color player colour identifying the route or castle
+     * @return ID of the colour's entry square
+     */
     private static int startSquareId(DifficultyConfig config, PlayerColor color) {
         return color.ordinal() * quarterLength(config);
     }
 
-    /** Id of a colour's home-column square ({@code step} 0 = first, homePathLength-1 = final). */
+    /**
+     * Id of a colour's home-column square ({@code step} 0 = first, homePathLength-1 = final).
+     *
+     * @param config dimensions and rules for the selected difficulty
+     * @param color player colour identifying the route or castle
+     * @param step position in the home lane
+     * @return ID of the requested home cell
+     */
     private static int homeSquareId(DifficultyConfig config, PlayerColor color, int step) {
         return config.getTotalTrackLength() + color.ordinal() * config.getHomePathLength() + step;
     }

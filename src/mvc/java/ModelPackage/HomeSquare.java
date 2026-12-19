@@ -36,10 +36,12 @@ public class HomeSquare extends Square {
     }
 
     
+    /** {@return colour owning the square} */
     public PlayerColor getOwnerColor() {
         return ownerColor;
     }
 
+    /** {@return true for the last cell of the home lane} */
     public boolean isFinalSquare() {
         return finalSquare;
     }

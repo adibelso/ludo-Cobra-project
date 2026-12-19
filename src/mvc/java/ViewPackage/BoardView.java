@@ -9,6 +9,7 @@ import java.util.function.Consumer;
 
 import ModelPackage.ArrowSquare;
 import ModelPackage.Board;
+import ModelPackage.DifficultyConfig;
 import ModelPackage.Game;
 import ModelPackage.GameStatus;
 import ModelPackage.HomeSquare;
@@ -22,7 +23,11 @@ import ModelPackage.Square;
 import ModelPackage.StartSquare;
 import ModelPackage.SurpriseSquare;
 import ModelPackage.TurnStatus;
+import javafx.animation.FadeTransition;
 import javafx.geometry.Insets;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.text.Text;
+import javafx.util.Duration;
 import javafx.scene.Cursor;
 import javafx.scene.Group;
 import javafx.scene.control.Label;
@@ -34,12 +39,13 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Polygon;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.shape.StrokeType;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.transform.Scale;
 
 /**
- * Iteration 1 board presentation: Easy's 15 x 15 grid.
+ * Scalable board presentation for all three difficulties.
  * Draws model coordinates and offers only the moves supplied by the controller.
  * Does not calculate legal moves, roll dice, or mutate the Model.
  */
@@ -49,26 +55,62 @@ public final class BoardView extends Region {
     private static final double SIZE = GRID_SIZE * CELL;
     private int gridSize = GRID_SIZE;
 
+    private final Region frame = new Region();
     private final Group drawing = new Group();
+    private final Map<Move, Group> previews = new LinkedHashMap<>();
+    private Group visiblePreview;
+    private static final Color PINK = Color.web("#F08BCB");
+    private final Group halos = new Group();
+    private final FadeTransition pulse = new FadeTransition(Duration.millis(700), halos);
     private final Scale scale = new Scale(1, 1, 0, 0);
     private Consumer<Move> onMoveSelected = move -> { };
 
+    /**
+     * Identifies a piece in a square or castle.
+     *
+     * @param player owner of the piece
+     * @param piece token being drawn
+     * @param number one-based number within the owner’s set
+     */
     private record PieceDisplay(Player player, Piece piece, int number) { }
 
+    /** Prepares the scalable board drawing and interaction layer. */
     public BoardView() {
+        halos.setMouseTransparent(true);
+        pulse.setFromValue(.55);
+        pulse.setToValue(1);
+        pulse.setAutoReverse(true);
+        pulse.setCycleCount(FadeTransition.INDEFINITE);
+        sceneProperty().addListener((observable, previous, scene) -> {
+            if (scene == null) pulse.stop();
+            else if (!halos.getChildren().isEmpty()) pulse.playFromStart();
+        });
         setMinSize(180, 180);
         setPrefSize(SIZE, SIZE);
         drawing.setManaged(false);
         drawing.getTransforms().add(scale);
-        getChildren().add(drawing);
+        frame.setManaged(false);
+        frame.setMouseTransparent(true);
+        frame.getStyleClass().add("board-frame");
+        getChildren().addAll(frame, drawing);
         setAccessibleText("Ludo game board");
     }
 
+    /**
+     * Registers the action for a legal piece choice.
+     *
+     * @param handler callback receiving the selected move
+     */
     public void setOnMoveSelected(Consumer<Move> handler) {
         onMoveSelected = Objects.requireNonNull(handler);
     }
 
-    /** Redraws the game and enables selection only for pieces with legal moves. */
+    /**
+     * Redraws the game and enables selection only for pieces with legal moves.
+     *
+     * @param game game whose current state is being processed
+     * @param legalMoves choices available for this roll
+     */
     public void render(Game game, List<Move> legalMoves) {
         Objects.requireNonNull(game);
         Objects.requireNonNull(legalMoves);
@@ -79,25 +121,31 @@ public final class BoardView extends Region {
                 .mapToInt(square -> Math.max(square.getRow(), square.getColumn()) + 1)
                 .max().orElse(GRID_SIZE);
 
+        visiblePreview = null;
+        pulse.stop();
+        halos.getChildren().clear();
+        previews.clear();
         drawing.getChildren().clear();
 
         Rectangle background = rectangle(
                 0, 0, gridSize * CELL, gridSize * CELL, "#170F26");
-        background.setArcWidth(18);
-        background.setArcHeight(18);
+        background.setArcWidth(32);
+        background.setArcHeight(32);
         drawing.getChildren().add(background);
 
         for (PlayerColor color : PlayerColor.values()) {
-            boolean active = game.getPlayers().stream()
-                    .anyMatch(player -> player.getColor() == color);
-            drawCastle(color, active);
+            Player owner = game.getPlayers().stream()
+                    .filter(player -> player.getColor() == color).findFirst().orElse(null);
+            drawCastle(color, owner);
         }
         drawCenter();
 
+        List<Integer> tracks = DifficultyConfig.forDifficulty(game.getDifficulty()).getTrackLengths();
         for (Square square : squares) {
-            drawSquare(square);
+            drawSquare(square, tracks);
         }
 
+        drawing.getChildren().add(halos);
         Map<Integer, List<PieceDisplay>> occupants = new LinkedHashMap<>();
         for (Player player : game.getPlayers()) {
             List<Piece> pieces = player.getPieces();
@@ -119,13 +167,21 @@ public final class BoardView extends Region {
         for (var entry : occupants.entrySet()) {
             drawOccupants(board.getSquare(entry.getKey()), entry.getValue(), game, legalMoves);
         }
+        previews.keySet().stream().map(BoardView::destination).distinct()
+                .forEach(target -> drawing.getChildren().add(destinationOutline(target)));
+        if (!halos.getChildren().isEmpty() && getScene() != null) pulse.playFromStart();
         requestLayout();
     }
 
 
 
-    /** Draws the colour's starting area with an indicator for the active player. */
-    private void drawCastle(PlayerColor color, boolean active) {
+    /**
+     * Draws the colour's starting area with fixed slots for returning pieces.
+     *
+     * @param color player colour identifying the route or castle
+     * @param owner player occupying this castle, or null for an unused colour
+     */
+    private void drawCastle(PlayerColor color, Player owner) {
         double x = castleX(color);
         double y = castleY(color);
         Group castle = new Group();
@@ -143,12 +199,39 @@ public final class BoardView extends Region {
                     y + (index < 2 ? 2 : 4) * CELL, 19);
             slot.setFill(Color.web(hex(color), .14));
             slot.setStroke(Color.web(hex(color), .55));
+            if (owner != null && !owner.getPieces().get(index).isInCastle()) {
+                slot.setStroke(Color.web(hex(color)));
+                slot.setStrokeWidth(2);
+                slot.getStrokeDashArray().setAll(5.0, 4.0);
+            }
             castle.getChildren().add(slot);
         }
-        castle.setOpacity(active ? 1 : .35);
+        castle.setOpacity(owner == null ? .35 : 1);
         drawing.getChildren().add(castle);
     }
 
+    /**
+     * Centres the finish label and limits its width.
+     *
+     * @param value value to display
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     * @param fontSize text size in pixels
+     * @param maxWidth maximum caption width in pixels
+     * @return centred caption fitted to the available width
+     */
+    private static Text caption(String value, double x, double y, double fontSize, double maxWidth) {
+        Text label = new Text(value);
+        label.setFont(Font.font("Fredoka", FontWeight.BOLD, fontSize));
+        label.setFill(Color.WHITE);
+        var bounds = label.getLayoutBounds();
+        label.setScaleX(Math.min(1, maxWidth / bounds.getWidth()));
+        label.relocate(x - bounds.getWidth() / 2, y - bounds.getHeight() / 2);
+        label.setMouseTransparent(true);
+        return label;
+    }
+
+    /** Draws the four coloured wedges and central finish marker. */
     private void drawCenter() {
         double center = gridSize * CELL / 2;
         double low = center - 1.5 * CELL;
@@ -158,8 +241,20 @@ public final class BoardView extends Region {
         triangle(PlayerColor.GREEN, low, low, high, low, center, center);
         triangle(PlayerColor.YELLOW, high, low, high, high, center, center);
         triangle(PlayerColor.BLUE, low, high, high, high, center, center);
+
+        // Keep the badge inside the central cell between the four home destinations.
+        Circle badge = new Circle(center, center, CELL / 2 - 2, Color.web("#0E0818"));
+        badge.setStroke(PINK);
+        badge.setStrokeWidth(2);
+        drawing.getChildren().addAll(badge, caption("FINISH", center, center, 9, 31));
     }
 
+    /**
+     * Adds one coloured wedge to the centre of the board.
+     *
+     * @param color player colour identifying the route or castle
+     * @param points alternating x and y coordinates of the vertices
+     */
     private void triangle(PlayerColor color, double... points) {
         Polygon shape = new Polygon(points);
         shape.setFill(Color.web(hex(color), .7));
@@ -167,11 +262,17 @@ public final class BoardView extends Region {
         drawing.getChildren().add(shape);
     }
 
-    /** Renders a board cell with its type and direction or difficulty marker. */
-    private void drawSquare(Square square) {
+    /**
+     * Renders a board cell with its type and direction or difficulty marker.
+     *
+     * @param square landing square
+     * @param tracks shared ring lengths
+     */
+    private void drawSquare(Square square, List<Integer> tracks) {
         double x = square.getColumn() * CELL;
         double y = square.getRow() * CELL;
-        String fill = "#2C2042";
+        String fill;
+        String border = "#4A3864";
         String symbol = "";
         String textColor = "#F4ECFB";
 
@@ -183,32 +284,37 @@ public final class BoardView extends Region {
             fill = "#2D2149";
             symbol = "★";
             textColor = "#BC92F7";
-        } else if (square instanceof ArrowSquare arrow) {
-            symbol = arrowSymbol(arrow.getOwnerColor());
-            textColor = hex(arrow.getOwnerColor());
         } else if (square instanceof HomeSquare home) {
-            fill = hex(home.getOwnerColor());
-            symbol = home.isFinalSquare() ? "◆" : "";
-            textColor = "#170F26";
-        } else if (square instanceof QuestionSquare question) {
-            fill = switch (question.getQuestionLevel()) {
-                case EASY -> hex(PlayerColor.GREEN);
-                case MEDIUM -> hex(PlayerColor.YELLOW);
-                case HARD -> hex(PlayerColor.RED);
+            fill = switch (home.getOwnerColor()) {
+                case RED -> "#4D1D28";
+                case GREEN -> "#163D2A";
+                case BLUE -> "#1B2C55";
+                case YELLOW -> "#4A3812";
             };
-            symbol = "?";
-            textColor = "#170F26";
-        } else if (square instanceof SurpriseSquare) {
-            fill = "#583581";
-            symbol = "🎁";
+            border = hex(home.getOwnerColor());
+            symbol = home.isFinalSquare() ? "◆" : "";
+            textColor = border;
+        } else if (square instanceof QuestionSquare || square instanceof SurpriseSquare) {
+            Group tile = square instanceof QuestionSquare question
+                    ? SpecialSquareIcon.question(question.getQuestionLevel(), CELL - 2)
+                    : SpecialSquareIcon.surprise(CELL - 2);
+            tile.relocate(x + 1, y + 1);
+            drawing.getChildren().add(tile);
+            return;
+        } else {
+            fill = routeColor(square.getId(), tracks);
         }
 
         Rectangle tile = rectangle(x + 1, y + 1, CELL - 2, CELL - 2, fill);
         tile.setArcWidth(10);
         tile.setArcHeight(10);
-        tile.setStroke(Color.web("#4A3864"));
+        tile.setStroke(Color.web(border));
+        tile.setStrokeType(StrokeType.INSIDE);
+        tile.setStrokeWidth(square instanceof HomeSquare ? 1.5 : 1);
         drawing.getChildren().add(tile);
-        if (!symbol.isEmpty()) {
+        if (square instanceof ArrowSquare arrow) {
+            drawArrow(arrow.getOwnerColor(), x + CELL / 2, y + CELL / 2);
+        } else if (!symbol.isEmpty()) {
             StackPane glyph = text(symbol, CELL, 23, textColor);
             glyph.relocate(x, y);
             glyph.setMouseTransparent(true);
@@ -216,6 +322,13 @@ public final class BoardView extends Region {
         }
     }
 
+    /**
+     * Positions one piece in its castle and connects any legal exit.
+     *
+     * @param item piece and owner to render
+     * @param game game whose current state is being processed
+     * @param moves legal choices available to the displayed pieces
+     */
     private void drawCastlePiece(PieceDisplay item, Game game, List<Move> moves) {
         int slot = item.number() - 1;
         double x = castleX(item.player().getColor()) + (slot % 2 == 0 ? 2 : 4) * CELL;
@@ -223,7 +336,14 @@ public final class BoardView extends Region {
         drawPiece(item, x, y, 17, game, moves);
     }
 
-    /** Arranges the pieces sharing a square within its available space. */
+    /**
+     * Arranges the pieces sharing a square within its available space.
+     *
+     * @param square landing square
+     * @param items occupants of this square
+     * @param game game whose current state is being processed
+     * @param moves legal choices available to the displayed pieces
+     */
     private void drawOccupants(Square square, List<PieceDisplay> items,
                                Game game, List<Move> moves) {
         double x = square.getColumn() * CELL;
@@ -256,7 +376,16 @@ public final class BoardView extends Region {
         }
     }
 
-    /** Draws a numbered piece and connects its legal move when selectable. */
+    /**
+     * Draws a numbered piece and connects its legal move when selectable.
+     *
+     * @param item piece and owner to render
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     * @param radius piece radius in pixels
+     * @param game game whose current state is being processed
+     * @param moves legal choices available to the displayed pieces
+     */
     private void drawPiece(PieceDisplay item, double x, double y, double radius,
                            Game game, List<Move> moves) {
         Move selectedMove = moves.stream()
@@ -274,10 +403,9 @@ public final class BoardView extends Region {
         token.resize(size, size);
         token.relocate(x - size / 2, y - size / 2);
         if (selectable) {
-            Circle halo = new Circle(radius + 3, Color.web("#F08BCB", .35));
-            halo.setStroke(Color.web("#FFB8E4"));
-            halo.setStrokeWidth(2);
-            token.getChildren().add(halo);
+            Circle halo = new Circle(x, y, radius * 1.14, PINK);
+            halo.setEffect(new DropShadow(radius * .55, PINK));
+            halos.getChildren().add(halo);
         }
         Circle body = new Circle(radius, Color.web(hex(item.player().getColor())));
         body.setStroke(Color.WHITE);
@@ -294,6 +422,7 @@ public final class BoardView extends Region {
         token.setFocusTraversable(selectable);
         token.setCursor(selectable ? Cursor.HAND : Cursor.DEFAULT);
         if (selectable) {
+            previews.put(selectedMove, movePreview(x, y, radius, selectedMove));
             token.setOnMouseClicked(event -> onMoveSelected.accept(selectedMove));
             token.setOnKeyPressed(event -> {
                 if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
@@ -306,7 +435,90 @@ public final class BoardView extends Region {
         drawing.getChildren().add(token);
     }
 
-    /** Creates a centred glyph whose requested colour takes precedence over label styles. */
+    /**
+     * Resolves the last square reached by a legal move.
+     *
+     * @param move move being resolved or displayed
+     * @return last square visited by the move
+     */
+    private static Square destination(Move move) {
+        return move.getPath().get(move.getPath().size() - 1);
+    }
+
+    /**
+     * Marks a possible landing with a dashed border.
+     *
+     * @param target square to outline
+     * @return dashed outline for a legal destination
+     */
+    private static Rectangle destinationOutline(Square target) {
+        Rectangle outline = rectangle(target.getColumn() * CELL + 3, target.getRow() * CELL + 3,
+                CELL - 6, CELL - 6, "transparent");
+        outline.setStroke(PINK);
+        outline.setStrokeWidth(2);
+        outline.getStrokeDashArray().setAll(6.0, 4.0);
+        outline.setArcWidth(10);
+        outline.setArcHeight(10);
+        outline.setMouseTransparent(true);
+        return outline;
+    }
+
+    /**
+     * Emphasize the matching piece and destination while the move card is active.
+     *
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     * @param radius piece radius in pixels
+     * @param move move being resolved or displayed
+     * @return overlay connecting a selectable piece to its destination
+     */
+    private static Group movePreview(double x, double y, double radius, Move move) {
+        Circle ring = new Circle(x, y, radius + 2, Color.TRANSPARENT);
+        ring.setStroke(PINK);
+        ring.setStrokeWidth(2);
+        Rectangle highlight = destinationOutline(destination(move));
+        highlight.getStrokeDashArray().clear();
+        highlight.setStroke(Color.TRANSPARENT);
+        highlight.setFill(Color.web("#F08BCB", .25));
+        Group overlay = new Group(ring, highlight);
+        overlay.setMouseTransparent(true);
+        return overlay;
+    }
+
+    /**
+     * Show only a move belonging to the current rendering.
+     *
+     * @param move move being resolved or displayed
+     */
+    void preview(Move move) {
+        Group overlay = previews.get(move);
+        if (overlay == null || overlay == visiblePreview) return;
+        if (visiblePreview != null) drawing.getChildren().remove(visiblePreview);
+        visiblePreview = overlay;
+        drawing.getChildren().add(overlay);
+    }
+
+    /**
+     * Ignore late exit events from an earlier card.
+     *
+     * @param move move being resolved or displayed
+     */
+    void clearPreview(Move move) {
+        if (visiblePreview != null && visiblePreview == previews.get(move)) {
+            drawing.getChildren().remove(visiblePreview);
+            visiblePreview = null;
+        }
+    }
+
+    /**
+     * Creates a centred glyph whose requested colour takes precedence over label styles.
+     *
+     * @param value value to display
+     * @param size side length in pixels
+     * @param fontSize text size in pixels
+     * @param fill interior colour
+     * @return centred symbol in a square container
+     */
     private static StackPane text(String value, double size, double fontSize, String fill) {
         Label label = new Label(value);
         // Inline colour takes precedence over the shared .label rule (FR-BRD-04).
@@ -320,6 +532,16 @@ public final class BoardView extends Region {
         return box;
     }
 
+    /**
+     * Creates a board shape in the unscaled coordinate system.
+     *
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     * @param width width in pixels
+     * @param height available height in pixels
+     * @param fill interior colour
+     * @return filled rectangle at the given position
+     */
     private static Rectangle rectangle(double x, double y, double width,
                                        double height, String fill) {
         Rectangle shape = new Rectangle(x, y, width, height);
@@ -327,6 +549,12 @@ public final class BoardView extends Region {
         return shape;
     }
 
+    /**
+     * Maps a player colour to the board palette shared by the screens.
+     *
+     * @param color player colour identifying the route or castle
+     * @return hexadecimal display colour for this player
+     */
     public static String hex(PlayerColor color) {
         return switch (color) {
             case RED -> "#EC4D5A";
@@ -336,38 +564,91 @@ public final class BoardView extends Region {
         };
     }
 
+    /**
+     * Locates the castle horizontally within the current board.
+     *
+     * @param color player colour identifying the route or castle
+     * @return left edge of the castle in board coordinates
+     */
     private double castleX(PlayerColor color) {
         return castleInset() + ((color == PlayerColor.GREEN || color == PlayerColor.YELLOW)
                 ? 9 * CELL : 0);
     }
 
+    /**
+     * Locates the castle vertically within the current board.
+     *
+     * @param color player colour identifying the route or castle
+     * @return upper edge of the castle in board coordinates
+     */
     private double castleY(PlayerColor color) {
         return castleInset() + ((color == PlayerColor.BLUE || color == PlayerColor.YELLOW)
                 ? 9 * CELL : 0);
     }
 
+    /** {@return extra margin around the inner board in pixels} */
     private double castleInset() {
         return (gridSize - GRID_SIZE) * CELL / 2;
     }
 
-    private static String arrowSymbol(PlayerColor color) {
-        return switch (color) {
-            case RED -> "→";
-            case GREEN -> "↓";
-            case YELLOW -> "←";
-            case BLUE -> "↑";
-        };
+    /**
+     * Shared square IDs run consecutively from the inner track to the outer track.
+     *
+     * @param id square identifier
+     * @param tracks shared ring lengths
+     * @return background colour of the ring containing this square
+     */
+    private static String routeColor(int id, List<Integer> tracks) {
+        for (int length : tracks) {
+            if (id < length) {
+                return switch (length) {
+                    case 64 -> "#352552";
+                    case 72 -> "#432245";
+                    default -> "#2C2042";
+                };
+            }
+            id -= length;
+        }
+        return "#2C2042";
     }
 
-    @Override protected void layoutChildren() {
-    double availableWidth = Math.max(0, getWidth() - snappedLeftInset() - snappedRightInset());
-    double availableHeight = Math.max(0, getHeight() - snappedTopInset() - snappedBottomInset());
-    double side = Math.min(availableWidth, availableHeight);
-    double factor = side / (gridSize * CELL);
+    /**
+     * Rotate the same filled arrow around the centre of its model square.
+     *
+     * @param owner colour that uses this arrow to move inward
+     * @param x horizontal coordinate in pixels
+     * @param y vertical coordinate in pixels
+     */
+    private void drawArrow(PlayerColor owner, double x, double y) {
+        Polygon arrow = new Polygon(-14, -4, 0, -4, 0, -12, 14, 0, 0, 12, 0, 4, -14, 4);
+        arrow.setFill(Color.web(hex(owner)));
+        arrow.setLayoutX(x);
+        arrow.setLayoutY(y);
+        arrow.setRotate(switch (owner) {
+            case RED -> 0;
+            case GREEN -> 90;
+            case YELLOW -> 180;
+            case BLUE -> -90;
+        });
+        arrow.setMouseTransparent(true);
+        drawing.getChildren().add(arrow);
+    }
 
-    scale.setX(factor);
-    scale.setY(factor);
-    drawing.setLayoutX(snappedLeftInset() + (availableWidth - side) / 2);
-    drawing.setLayoutY(snappedTopInset() + (availableHeight - side) / 2);
-  }
+    /** Fit the frame to the shorter dimension and scale all model coordinates together. */
+    @Override
+    protected void layoutChildren() {
+        double width = Math.max(0, getWidth() - snappedLeftInset() - snappedRightInset());
+        double height = Math.max(0, getHeight() - snappedTopInset() - snappedBottomInset());
+        double side = Math.min(width, height);
+        double x = snappedLeftInset() + (width - side) / 2;
+        double y = snappedTopInset() + (height - side) / 2;
+        frame.resizeRelocate(x, y, side, side);
+        Insets insets = frame.getInsets();
+        double inner = Math.max(0, side - insets.getLeft() - insets.getRight());
+        double factor = inner / (gridSize * CELL);
+        scale.setX(factor);
+        scale.setY(factor);
+        drawing.setLayoutX(x + insets.getLeft());
+        drawing.setLayoutY(y + insets.getTop());
+    }
 }
