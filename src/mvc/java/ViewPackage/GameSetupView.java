@@ -2,6 +2,7 @@ package ViewPackage;
 
 import ModelPackage.Difficulty;
 import ModelPackage.PlayerColor;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.ComboBox;
@@ -15,6 +16,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.shape.Circle;
 import javafx.util.StringConverter;
 
 import java.util.ArrayList;
@@ -275,14 +278,31 @@ public final class GameSetupView {
             VBox name = new VBox(5, nameCaption, names.get(index), errors.get(index));
             VBox color = new VBox(5, colorCaption, colors.get(index));
             color.setPrefWidth(150);
-            HBox row = new HBox(16,
-                Ui.label("Player " + (index + 1), "h3"), name, color);
+            Label player = Ui.label("Player " + (index + 1), "h3");
+            player.setGraphic(colorIndicator(colors.get(index)));
+            player.setGraphicTextGap(7);
+            player.setMinWidth(Label.USE_PREF_SIZE);
+            HBox row = new HBox(16, player, name, color);
             row.setAlignment(Pos.CENTER_LEFT);
             HBox.setHgrow(name, Priority.ALWAYS);
             playerRows.getChildren().add(row);
         }
         clearErrors();
         refreshColorChoices();
+    }
+
+    private static StackPane colorIndicator(ComboBox<PlayerColor> selector) {
+        Circle rim = new Circle(11.5, Color.web("#170F26"));
+        rim.setStroke(Color.web("#645573"));
+        rim.setStrokeWidth(1.5);
+        Circle dot = new Circle(9);
+        dot.fillProperty().bind(Bindings.createObjectBinding(() -> {
+            PlayerColor selected = selector.getValue();
+            return selected == null ? Color.TRANSPARENT : Color.web(BoardView.hex(selected));
+        }, selector.valueProperty()));
+        StackPane indicator = new StackPane(rim, dot);
+        indicator.setMouseTransparent(true);
+        return indicator;
     }
 
     /** Keeps previously hidden player rows from introducing duplicate colors. */
