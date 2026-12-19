@@ -305,13 +305,14 @@ public final class AppNavigator {
             return;
         }
 
-        GameView view = new GameView(diceSoundEnabled);
+        GameView view = new GameView(diceSoundEnabled, setup);
         GameController controller = new GameController(manager, view,
                 () -> RulesView.show(stage), this::requestLeaveGame, this::showResults);
         // FR-SET-02: Easy, Medium and Hard can all be started.
         try {
             controller.startGame(settings);
         } catch (IllegalArgumentException | IllegalStateException exception) {
+            view.stopDiceEffects();
             Dialogs.notice(stage, "Game not started",
                     "The game could not be started. Please check the settings and try again.");
             return;

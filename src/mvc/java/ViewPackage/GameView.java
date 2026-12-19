@@ -70,7 +70,7 @@ public final class GameView {
     private final VBox sidePanel = new VBox(12);
     private final ScrollPane sideScroll;
     private static final PseudoClass ROLLING = PseudoClass.getPseudoClass("rolling");
-    private final DiceSound diceSound = new DiceSound();
+    private final DiceSound diceSound;
     private final ToggleButton soundToggle = new ToggleButton();
     private final DiceButton rollButton = new DiceButton();
     private final HBox toolbar = new HBox(10);
@@ -107,6 +107,16 @@ public final class GameView {
      * @param soundEnabled shared preference for dice audio
      */
     public GameView(BooleanProperty soundEnabled) {
+        this(soundEnabled, null);
+    }
+
+    /**
+     * Reuse the output prepared while the players were choosing their settings.
+     * @param soundEnabled shared sound preference
+     * @param setup source of the prepared output, or null for standalone views
+     */
+    public GameView(BooleanProperty soundEnabled, GameSetupView setup) {
+        diceSound = setup == null ? new DiceSound() : setup.takeSound();
         root.setPadding(new Insets(0, 16, 16, 16));
         root.setMinSize(0, 0);
 
@@ -231,7 +241,7 @@ public final class GameView {
         soundToggle.setOnAction(event -> {
             if (!soundToggle.isSelected()) diceSound.stop();
         });
-        // Only acquire a mixer for a game that actually reaches the screen.
+        // Standalone game views may not have passed through setup.
         root.sceneProperty().addListener((obs, previous, scene) -> {
             if (scene != null) diceSound.prepare();
         });
@@ -355,6 +365,7 @@ public final class GameView {
         diceCard.pseudoClassStateChanged(ROLLING, true);
         if (soundToggle.isSelected()) diceSound.play();
         rollButton.animateRoll(() -> {
+            diceSound.stop();
             diceCard.pseudoClassStateChanged(ROLLING, false);
             feedback.setVisible(true);
             rollSummary.setVisible(true);

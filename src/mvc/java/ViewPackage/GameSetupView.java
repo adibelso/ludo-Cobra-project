@@ -33,6 +33,7 @@ import java.util.Map;
  */
 public final class GameSetupView {
     private final ScrollPane root;
+    private DiceSound pendingSound;
     private final ToggleGroup countGroup = new ToggleGroup();
     private final ToggleGroup difficultyGroup = new ToggleGroup();
     private final List<TextField> names = new ArrayList<>();
@@ -175,9 +176,25 @@ public final class GameSetupView {
         centered.setAlignment(Pos.TOP_CENTER);
         // The scroll bar remains only as a fallback for windows smaller than 1024x600.
         root = Ui.scroll(centered);
+        root.sceneProperty().addListener((observable, previous, scene) -> {
+            if (scene != null) {
+                pendingSound = new DiceSound();
+                pendingSound.prepare();
+            } else if (pendingSound != null) {
+                pendingSound.close();
+                pendingSound = null;
+            }
+        });
         root.heightProperty().addListener((observable, oldHeight, height) ->
                 applyDensity(height.doubleValue() > 0 && height.doubleValue() < COMPACT_HEIGHT));
         applyDensity(false);
+    }
+
+    /** {@return the prepared output, transferring ownership to the new game} */
+    DiceSound takeSound() {
+        DiceSound sound = pendingSound;
+        pendingSound = null;
+        return sound == null ? new DiceSound() : sound;
     }
 
     /** {@return root node of this screen} */
