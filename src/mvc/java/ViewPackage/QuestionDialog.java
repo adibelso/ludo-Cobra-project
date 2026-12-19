@@ -10,9 +10,13 @@ import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.StageStyle;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +47,13 @@ public final class QuestionDialog {
     public static int ask(Window owner, String playerName, Difficulty level, String question,
                           List<String> answers) {
         Dialog<Integer> dialog = create(owner, title(level) + " question for " + playerName);
+        dialog.initStyle(StageStyle.UNDECORATED);
+        // Consume native close requests before JavaFX can hide the window without a result.
+        dialog.setOnShown(event -> dialog.getDialogPane().getScene().getWindow()
+                .addEventFilter(WindowEvent.WINDOW_CLOSE_REQUEST, request -> request.consume()));
+        dialog.getDialogPane().addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE) event.consume();
+        });
 
         Label text = Ui.label(question, "h3");
         text.setWrapText(true);

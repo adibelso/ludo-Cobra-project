@@ -23,7 +23,11 @@ import ModelPackage.Square;
 import ModelPackage.StartSquare;
 import ModelPackage.SurpriseSquare;
 import ModelPackage.TurnStatus;
+import javafx.animation.FadeTransition;
 import javafx.geometry.Insets;
+import javafx.scene.effect.DropShadow;
+import javafx.scene.text.Text;
+import javafx.util.Duration;
 import javafx.scene.Cursor;
 import javafx.scene.Group;
 import javafx.scene.control.Label;
@@ -55,12 +59,24 @@ public final class BoardView extends Region {
     private final Group drawing = new Group();
     private final Map<Move, Group> previews = new LinkedHashMap<>();
     private Group visiblePreview;
+    private static final Color PINK = Color.web("#F08BCB");
+    private final Group halos = new Group();
+    private final FadeTransition pulse = new FadeTransition(Duration.millis(700), halos);
     private final Scale scale = new Scale(1, 1, 0, 0);
     private Consumer<Move> onMoveSelected = move -> { };
 
     private record PieceDisplay(Player player, Piece piece, int number) { }
 
     public BoardView() {
+        halos.setMouseTransparent(true);
+        pulse.setFromValue(.55);
+        pulse.setToValue(1);
+        pulse.setAutoReverse(true);
+        pulse.setCycleCount(FadeTransition.INDEFINITE);
+        sceneProperty().addListener((observable, previous, scene) -> {
+            if (scene == null) pulse.stop();
+            else if (!halos.getChildren().isEmpty()) pulse.playFromStart();
+        });
         setMinSize(180, 180);
         setPrefSize(SIZE, SIZE);
         drawing.setManaged(false);
@@ -88,6 +104,8 @@ public final class BoardView extends Region {
                 .max().orElse(GRID_SIZE);
 
         visiblePreview = null;
+        pulse.stop();
+        halos.getChildren().clear();
         previews.clear();
         drawing.getChildren().clear();
 
@@ -98,9 +116,9 @@ public final class BoardView extends Region {
         drawing.getChildren().add(background);
 
         for (PlayerColor color : PlayerColor.values()) {
-            boolean active = game.getPlayers().stream()
-                    .anyMatch(player -> player.getColor() == color);
-            drawCastle(color, active);
+            Player owner = game.getPlayers().stream()
+                    .filter(player -> player.getColor() == color).findFirst().orElse(null);
+            drawCastle(color, owner);
         }
         drawCenter();
 
@@ -109,6 +127,7 @@ public final class BoardView extends Region {
             drawSquare(square, tracks);
         }
 
+        drawing.getChildren().add(halos);
         Map<Integer, List<PieceDisplay>> occupants = new LinkedHashMap<>();
         for (Player player : game.getPlayers()) {
             List<Piece> pieces = player.getPieces();
@@ -130,13 +149,16 @@ public final class BoardView extends Region {
         for (var entry : occupants.entrySet()) {
             drawOccupants(board.getSquare(entry.getKey()), entry.getValue(), game, legalMoves);
         }
+        previews.keySet().stream().map(BoardView::destination).distinct()
+                .forEach(target -> drawing.getChildren().add(destinationOutline(target)));
+        if (!halos.getChildren().isEmpty() && getScene() != null) pulse.playFromStart();
         requestLayout();
     }
 
 
 
-    /** Draws the colour's starting area with an indicator for the active player. */
-    private void drawCastle(PlayerColor color, boolean active) {
+    /** Draws the colour's starting area with fixed slots for returning pieces. */
+    private void drawCastle(PlayerColor color, Player owner) {
         double x = castleX(color);
         double y = castleY(color);
         Group castle = new Group();
@@ -154,10 +176,26 @@ public final class BoardView extends Region {
                     y + (index < 2 ? 2 : 4) * CELL, 19);
             slot.setFill(Color.web(hex(color), .14));
             slot.setStroke(Color.web(hex(color), .55));
+            if (owner != null && !owner.getPieces().get(index).isInCastle()) {
+                slot.setStroke(Color.web(hex(color)));
+                slot.setStrokeWidth(2);
+                slot.getStrokeDashArray().setAll(5.0, 4.0);
+            }
             castle.getChildren().add(slot);
         }
-        castle.setOpacity(active ? 1 : .35);
+        castle.setOpacity(owner == null ? .35 : 1);
         drawing.getChildren().add(castle);
+    }
+
+    private static Text caption(String value, double x, double y, double fontSize, double maxWidth) {
+        Text label = new Text(value);
+        label.setFont(Font.font("Fredoka", FontWeight.BOLD, fontSize));
+        label.setFill(Color.WHITE);
+        var bounds = label.getLayoutBounds();
+        label.setScaleX(Math.min(1, maxWidth / bounds.getWidth()));
+        label.relocate(x - bounds.getWidth() / 2, y - bounds.getHeight() / 2);
+        label.setMouseTransparent(true);
+        return label;
     }
 
     private void drawCenter() {
@@ -169,6 +207,12 @@ public final class BoardView extends Region {
         triangle(PlayerColor.GREEN, low, low, high, low, center, center);
         triangle(PlayerColor.YELLOW, high, low, high, high, center, center);
         triangle(PlayerColor.BLUE, low, high, high, high, center, center);
+
+        // Keep the badge inside the central cell between the four home destinations.
+        Circle badge = new Circle(center, center, CELL / 2 - 2, Color.web("#0E0818"));
+        badge.setStroke(PINK);
+        badge.setStrokeWidth(2);
+        drawing.getChildren().addAll(badge, caption("FINISH", center, center, 9, 31));
     }
 
     private void triangle(PlayerColor color, double... points) {
@@ -295,10 +339,9 @@ public final class BoardView extends Region {
         token.resize(size, size);
         token.relocate(x - size / 2, y - size / 2);
         if (selectable) {
-            Circle halo = new Circle(radius + 3, Color.web("#F08BCB", .35));
-            halo.setStroke(Color.web("#FFB8E4"));
-            halo.setStrokeWidth(2);
-            token.getChildren().add(halo);
+            Circle halo = new Circle(x, y, radius * 1.14, PINK);
+            halo.setEffect(new DropShadow(radius * .55, PINK));
+            halos.getChildren().add(halo);
         }
         Circle body = new Circle(radius, Color.web(hex(item.player().getColor())));
         body.setStroke(Color.WHITE);
@@ -328,22 +371,32 @@ public final class BoardView extends Region {
         drawing.getChildren().add(token);
     }
 
-    /** Outline the piece and actual final path square without changing click targets. */
-    private static Group movePreview(double x, double y, double radius, Move move) {
-        Square target = move.getPath().get(move.getPath().size() - 1);
-        Color pink = Color.web("#F08BCB");
-        Circle ring = new Circle(x, y, radius + 3, Color.TRANSPARENT);
-        ring.setStroke(pink);
-        ring.setStrokeWidth(4);
-        Rectangle outline = new Rectangle(target.getColumn() * CELL + 2, target.getRow() * CELL + 2,
-                CELL - 4, CELL - 4);
-        outline.setFill(Color.TRANSPARENT);
-        outline.setStroke(pink);
-        outline.setStrokeWidth(3);
+    private static Square destination(Move move) {
+        return move.getPath().get(move.getPath().size() - 1);
+    }
+
+    private static Rectangle destinationOutline(Square target) {
+        Rectangle outline = rectangle(target.getColumn() * CELL + 3, target.getRow() * CELL + 3,
+                CELL - 6, CELL - 6, "transparent");
+        outline.setStroke(PINK);
+        outline.setStrokeWidth(2);
         outline.getStrokeDashArray().setAll(6.0, 4.0);
         outline.setArcWidth(10);
         outline.setArcHeight(10);
-        Group overlay = new Group(ring, outline);
+        outline.setMouseTransparent(true);
+        return outline;
+    }
+
+    /** Emphasize the matching piece and destination while the move card is active. */
+    private static Group movePreview(double x, double y, double radius, Move move) {
+        Circle ring = new Circle(x, y, radius + 2, Color.TRANSPARENT);
+        ring.setStroke(PINK);
+        ring.setStrokeWidth(2);
+        Rectangle highlight = destinationOutline(destination(move));
+        highlight.getStrokeDashArray().clear();
+        highlight.setStroke(Color.TRANSPARENT);
+        highlight.setFill(Color.web("#F08BCB", .25));
+        Group overlay = new Group(ring, highlight);
         overlay.setMouseTransparent(true);
         return overlay;
     }
